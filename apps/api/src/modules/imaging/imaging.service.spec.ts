@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 
-import { decodeGrid } from '@stitchcraft/types';
+import { decodeGrid, EMPTY_CELL } from '@hobbygrid/types';
 
 import type { AiProvider } from './ai-provider';
 import { ImagingService } from './imaging.service';
@@ -64,5 +64,69 @@ describe('ImagingService', () => {
     });
     expect(result.cleanup).toBeDefined();
     expect(result.palette.length).toBeGreaterThanOrEqual(2);
+  });
+
+  describe('transparent backgrounds and pixel art', () => {
+    /**
+     * A 4x4 sprite scaled 16x: a 2x2 checkerboard of navy and yellow in the
+     * middle, transparent around it (the colour hidden there is green).
+     */
+    async function sprite(): Promise<Buffer> {
+      const size = 64;
+      const data = Buffer.alloc(size * size * 4);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const cx = Math.floor(x / 16);
+          const cy = Math.floor(y / 16);
+          const inside = cx >= 1 && cx <= 2 && cy >= 1 && cy <= 2;
+          const colour = !inside
+            ? [0, 200, 0, 0]
+            : (cx + cy) % 2 === 0
+              ? [20, 20, 120, 255]
+              : [250, 220, 60, 255];
+          data.set(colour, (y * size + x) * 4);
+        }
+      }
+      return sharp(data, { raw: { width: size, height: size, channels: 4 } })
+        .png()
+        .toBuffer();
+    }
+
+    it('turns the transparent background into empty cells, not white stitches', async () => {
+      const result = await service.convertImageToGrid(await sprite(), {
+        width: 4,
+        height: 4,
+        colorCount: 6,
+      });
+      const rows = decodeGrid(result.grid, 4);
+      expect(
+        rows.map((row) => Array.from(row, (v) => (v === EMPTY_CELL ? '.' : 'x')).join('')),
+      ).toEqual(['....', '.xx.', '.xx.', '....']);
+      // Nothing white or green: only the sprite's two colours.
+      expect(result.palette).toHaveLength(2);
+    });
+
+    it('pixel art: one cell per sprite pixel, with blending and cleanup forced off', async () => {
+      const upscale = jest.fn();
+      const ai: AiProvider = { ...noAi, isConfigured: () => true, upscale };
+      const result = await new ImagingService(ai).convertImageToGrid(await sprite(), {
+        width: 4,
+        height: 4,
+        colorCount: 6,
+        pixelArt: true,
+        dither: 'full',
+        cleanup: true,
+        useAiUpscale: true,
+      });
+      // Cleanup would have recoloured the checkerboard's lone squares.
+      expect(result.cleanup).toBeUndefined();
+      const rows = decodeGrid(result.grid, 4);
+      expect(rows[1][1]).toBe(rows[2][2]);
+      expect(rows[1][2]).toBe(rows[2][1]);
+      expect(rows[1][1]).not.toBe(rows[1][2]);
+      expect(rows[0][0]).toBe(EMPTY_CELL);
+      // An AI upscale would smear the pixels: skipped for pixel art.
+      expect(upscale).not.toHaveBeenCalled();
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { craftProfile } from '@hobbygrid/color';
 import { Inject, Injectable } from '@nestjs/common';
 
 import sharp from 'sharp';
@@ -8,7 +9,7 @@ import {
   ImageAnalysis,
   PatternType,
   VisionAdvice,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { AI_PROVIDER, AiProvider } from './ai-provider';
 import { analyzeImage } from './analyze-image';
@@ -16,6 +17,7 @@ import {
   buildGridFromPixels,
   BuildGridResult,
   conversionCatalogue,
+  effectiveCleanup,
   effectiveDither,
   minPaintAreaCells,
 } from './build-grid-from-pixels';
@@ -37,6 +39,8 @@ export interface ConvertImageOptions {
   beadCatalogueId?: string;
   /** Paint by number also merges areas too small to paint when cleaning up. */
   targetType?: PatternType;
+  /** Pixel art: crisp nearest-neighbour resize, no blending, no cleanup. */
+  pixelArt?: boolean;
 }
 
 @Injectable()
@@ -54,17 +58,22 @@ export class ImagingService {
     if (opts.useAiBackgroundRemoval && this.aiProvider.isConfigured()) {
       working = await this.aiProvider.removeBackground(working);
     }
-    if (opts.useAiUpscale && this.aiProvider.isConfigured()) {
+    // An AI upscale would invent soft in-between pixels: wrong for pixel art.
+    if (opts.useAiUpscale && !opts.pixelArt && this.aiProvider.isConfigured()) {
       working = await this.aiProvider.upscale(working);
     }
 
-    const pixels = await stitchPixels(working, opts.width, opts.height, opts.enhance);
+    const { pixels, transparent } = await stitchPixels(working, opts.width, opts.height, {
+      enhance: opts.enhance,
+      pixelArt: opts.pixelArt,
+    });
     return buildGridFromPixels(pixels, opts.width, opts.height, opts.colorCount, {
-      cleanup: opts.cleanup,
-      dither: effectiveDither(opts.targetType, opts.dither),
+      transparent,
+      cleanup: effectiveCleanup(opts.cleanup, opts.pixelArt),
+      dither: effectiveDither(opts.targetType, opts.dither, opts.pixelArt),
       catalogue: conversionCatalogue(opts.targetType, opts.beadCatalogueId),
       minRegionSize:
-        opts.targetType === 'color_by_number'
+        opts.targetType && craftProfile(opts.targetType).converter.paintRegions
           ? minPaintAreaCells(opts.width * opts.height)
           : undefined,
     });

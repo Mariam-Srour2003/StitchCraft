@@ -11,7 +11,7 @@ import {
   labHistogram,
   nearestDmc,
   srgbToLab,
-} from '@stitchcraft/color';
+} from '@hobbygrid/color';
 
 import { buildGridFromPixels } from '../src/modules/imaging/build-grid-from-pixels';
 import { stitchPixels } from '../src/modules/imaging/stitch-pixels';
@@ -36,7 +36,7 @@ test('conversion speed', async () => {
   ];
   for (const [width, colours] of SIZES) {
     const height = Math.round((width * (meta.height ?? 1)) / (meta.width ?? 1));
-    const pixels = await stitchPixels(image.buffer, width, height);
+    const { pixels } = await stitchPixels(image.buffer, width, height);
     const time = (fn: () => unknown) => {
       const started = performance.now();
       fn();

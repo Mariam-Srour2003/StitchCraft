@@ -5,6 +5,10 @@
  *
  *   pnpm nx run api:bench
  *
+ * Pixel-art variants run only on the pixel-art samples, at the sprite's own
+ * size (one cell per sprite pixel, found with findSpriteSize) and with the
+ * crisp nearest-neighbour resize, as the converter's pixel-art mode does.
+ *
  * Settings (environment variables): BENCH_WIDTH (stitches wide, default 100),
  * BENCH_COLORS (default 30), BENCH_PREVIEW=1 to also write a PNG of every
  * result to apps/api/bench/out/. Results always go to out/results.json.
@@ -16,13 +20,14 @@ import * as fs from 'fs';
 import * as path from 'path';
 import sharp from 'sharp';
 
-import { decodeGrid, EMPTY_CELL } from '@stitchcraft/types';
+import { decodeGrid, EMPTY_CELL } from '@hobbygrid/types';
 
 import {
   buildGridFromPixels,
   type BuildGridOptions,
   conversionCatalogue,
 } from '../src/modules/imaging/build-grid-from-pixels';
+import { findSpriteSize } from '../src/modules/imaging/analyze-image';
 import { stitchPixels } from '../src/modules/imaging/stitch-pixels';
 import { measurePattern, type PatternMetrics } from './metrics';
 import { loadSampleImages } from './sample-images';
@@ -30,6 +35,8 @@ import { loadSampleImages } from './sample-images';
 interface Variant {
   name: string;
   options: BuildGridOptions;
+  /** Pixel-art mode at the sprite's own size; pixel-art samples only. */
+  pixelArt?: boolean;
 }
 
 /** Every option combination worth comparing. Add new engine settings here. */
@@ -47,6 +54,13 @@ const VARIANTS: Variant[] = [
     name: 'Hama Midi beads, blend light',
     options: { catalogue: conversionCatalogue('fuse_bead', 'hama-midi'), dither: 'light' },
   },
+  // Blending and cleanup are always off in pixel-art mode.
+  { name: 'pixel art, sprite size', options: {}, pixelArt: true },
+  {
+    name: 'pixel art, sprite size, Hama Midi beads',
+    options: { catalogue: conversionCatalogue('fuse_bead', 'hama-midi') },
+    pixelArt: true,
+  },
 ];
 
 const WIDTH = Number(process.env['BENCH_WIDTH'] ?? 100);
@@ -60,6 +74,8 @@ interface Row extends PatternMetrics {
   variant: string;
   requested: number;
   ms: number;
+  /** Pixel-art variants only (the others are BENCH_WIDTH wide). */
+  size?: string;
 }
 
 jest.setTimeout(30 * 60 * 1000);
@@ -71,11 +87,18 @@ test('conversion benchmark', async () => {
   for (const image of loadSampleImages()) {
     const meta = await sharp(image.buffer).metadata();
     const height = Math.max(1, Math.round((WIDTH * (meta.height ?? 1)) / (meta.width ?? 1)));
-    const pixels = await stitchPixels(image.buffer, WIDTH, height);
+    const photoPixels = await stitchPixels(image.buffer, WIDTH, height);
+    const sprite = image.kind === 'pixel-art' ? await findSpriteSize(image.buffer) : null;
 
     for (const variant of VARIANTS) {
+      if (variant.pixelArt && !sprite) continue;
+      const w = variant.pixelArt && sprite ? sprite.width : WIDTH;
+      const h = variant.pixelArt && sprite ? sprite.height : height;
+      const { pixels, transparent } = variant.pixelArt
+        ? await stitchPixels(image.buffer, w, h, { pixelArt: true })
+        : photoPixels;
       const started = performance.now();
-      const result = buildGridFromPixels(pixels, WIDTH, height, COLORS, variant.options);
+      const result = buildGridFromPixels(pixels, w, h, COLORS, { ...variant.options, transparent });
       const ms = performance.now() - started;
       rows.push({
         image: image.name,
@@ -83,15 +106,11 @@ test('conversion benchmark', async () => {
         variant: variant.name,
         requested: COLORS,
         ms,
-        ...measurePattern(pixels, WIDTH, height, result.palette, result.grid),
+        ...(variant.pixelArt ? { size: `${w}x${h}` } : {}),
+        ...measurePattern(pixels, w, h, result.palette, result.grid),
       });
       if (PREVIEW) {
-        await writePreview(
-          result,
-          WIDTH,
-          height,
-          path.join(OUT_DIR, `${image.name}-${variant.name}.png`),
-        );
+        await writePreview(result, w, h, path.join(OUT_DIR, `${image.name}-${variant.name}.png`));
       }
     }
   }

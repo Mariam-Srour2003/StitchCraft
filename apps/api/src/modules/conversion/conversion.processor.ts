@@ -2,8 +2,13 @@ import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 
-import { DEFAULT_BEAD_CATALOGUE_ID, defaultBoardPegs, findBeadCatalogue } from '@stitchcraft/color';
-import { ConversionParams, PatternMeta } from '@stitchcraft/types';
+import {
+  craftProfile,
+  DEFAULT_BEAD_CATALOGUE_ID,
+  defaultBoardPegs,
+  findBeadCatalogue,
+} from '@hobbygrid/color';
+import { ConversionParams, PatternMeta } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { ImagingService } from '../imaging/imaging.service';
@@ -46,6 +51,7 @@ export class ConversionsProcessor extends WorkerHost {
       dither: params.dither,
       beadCatalogueId: params.beadCatalogueId,
       targetType: params.targetType,
+      pixelArt: params.pixelArt,
     });
 
     await job.updateProgress(85);
@@ -133,7 +139,7 @@ export class ConversionsProcessor extends WorkerHost {
 
 /** Fuse-bead patterns remember their bead line and pegboard size. */
 function beadMeta(params: ConversionParams): Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs'> {
-  if (params.targetType !== 'fuse_bead') return {};
+  if (craftProfile(params.targetType).palette !== 'beads') return {};
   const catalogue =
     findBeadCatalogue(params.beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID) ??
     findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);

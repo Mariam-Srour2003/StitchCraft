@@ -1,40 +1,66 @@
 import sharp from 'sharp';
 
-import type { Rgb } from '@stitchcraft/types';
+import type { Rgb } from '@hobbygrid/types';
+
+export interface StitchPixelsOptions {
+  /** Stretch contrast, lift saturation and denoise before shrinking. */
+  enhance?: boolean;
+  /**
+   * Pixel art: resize nearest-neighbour so hard edges stay hard and no
+   * in-between colours appear, and skip the denoise (it would round off
+   * single-pixel details).
+   */
+  pixelArt?: boolean;
+}
+
+export interface StitchPixels {
+  /** One colour per cell, row by row. Transparent cells read as white. */
+  pixels: Rgb[];
+  /**
+   * One flag per cell, 1 where the image is transparent (alpha below 50%):
+   * those cells stay empty. Null when nothing is transparent - always for
+   * photos, which have no alpha channel.
+   */
+  transparent: Uint8Array | null;
+}
+
+/** Below this alpha (of 255) a cell counts as transparent and stays empty. */
+export const TRANSPARENT_BELOW = 128;
 
 /**
- * Turns a photo into exactly width x height pixels, one per stitch: applies
- * the EXIF orientation, composites transparency onto white, optionally
- * enhances, and resizes. Shared by the converter and the image advisor so the
- * advisor's preview is what a conversion would really produce.
+ * Turns an image into exactly width x height pixels, one per stitch: applies
+ * the EXIF orientation, optionally enhances, and resizes. Shared by the
+ * converter and the image advisor so the advisor's preview is what a
+ * conversion would really produce.
+ *
+ * Images with transparency are resized with their alpha (sharp premultiplies,
+ * so the hidden background colour doesn't bleed into the edges), and cells
+ * under half opacity are reported as transparent. Everything else - photos,
+ * and images whose alpha channel is fully opaque - takes exactly the old
+ * path: composite onto white, then resize.
  */
 export async function stitchPixels(
   buffer: Buffer,
   width: number,
   height: number,
-  enhance = false,
-): Promise<Rgb[]> {
+  options: StitchPixelsOptions = {},
+): Promise<StitchPixels> {
+  const meta = await sharp(buffer).metadata();
+  if (meta.hasAlpha) {
+    const withAlpha = await resizeWithAlpha(buffer, meta, width, height, options);
+    if (withAlpha) return withAlpha;
+  }
+
   // .rotate() with no angle applies the EXIF orientation, so a phone photo
   // stored sideways with an "rotate me" tag converts the right way up.
-  let image = sharp(buffer).rotate().flatten({ background: '#ffffff' });
-  if (enhance) {
-    const meta = await sharp(buffer).metadata();
-    // EXIF orientations 5-8 swap width and height.
-    const sideways = (meta.orientation ?? 1) >= 5;
-    const sourceWidth = (sideways ? meta.height : meta.width) ?? width;
-    const sourceHeight = (sideways ? meta.width : meta.height) ?? height;
-    // Thread colours read duller than screen colours, and quantizing a
-    // flat, washed-out photo wastes colours on near-identical greys.
-    image = image.normalise({ lower: 1, upper: 99 }).modulate({ saturation: 1.15 });
-    // Sensor/JPEG noise turns into confetti; a small median removes it
-    // without softening edges. Only worth it when we're shrinking a lot.
-    if (sourceWidth >= width * 3 && sourceHeight >= height * 3) image = image.median(3);
-  }
-  const { data, info } = await image
-    .resize(width, height, { fit: 'fill', kernel: 'lanczos3' })
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
+  const image = prepare(
+    sharp(buffer).rotate().flatten({ background: '#ffffff' }),
+    meta,
+    width,
+    height,
+    options,
+  );
+  const { data, info } = await image.removeAlpha().raw().toBuffer({ resolveWithObject: true });
 
   const pixels: Rgb[] = new Array(width * height);
   const channels = info.channels;
@@ -42,5 +68,63 @@ export async function stitchPixels(
     const offset = i * channels;
     pixels[i] = { r: data[offset], g: data[offset + 1], b: data[offset + 2] };
   }
-  return pixels;
+  return { pixels, transparent: null };
+}
+
+/** Enhance (optional) and resize, the same for both paths. */
+function prepare(
+  image: sharp.Sharp,
+  meta: sharp.Metadata,
+  width: number,
+  height: number,
+  { enhance = false, pixelArt = false }: StitchPixelsOptions,
+): sharp.Sharp {
+  if (enhance) {
+    // Thread colours read duller than screen colours, and quantizing a
+    // flat, washed-out photo wastes colours on near-identical greys.
+    image = image.normalise({ lower: 1, upper: 99 }).modulate({ saturation: 1.15 });
+    if (!pixelArt) {
+      // EXIF orientations 5-8 swap width and height.
+      const sideways = (meta.orientation ?? 1) >= 5;
+      const sourceWidth = (sideways ? meta.height : meta.width) ?? width;
+      const sourceHeight = (sideways ? meta.width : meta.height) ?? height;
+      // Sensor/JPEG noise turns into confetti; a small median removes it
+      // without softening edges. Only worth it when we're shrinking a lot.
+      if (sourceWidth >= width * 3 && sourceHeight >= height * 3) image = image.median(3);
+    }
+  }
+  return image.resize(width, height, { fit: 'fill', kernel: pixelArt ? 'nearest' : 'lanczos3' });
+}
+
+/**
+ * The alpha path. Null when no cell comes out transparent, so an opaque PNG
+ * converts exactly like a JPEG.
+ */
+async function resizeWithAlpha(
+  buffer: Buffer,
+  meta: sharp.Metadata,
+  width: number,
+  height: number,
+  options: StitchPixelsOptions,
+): Promise<StitchPixels | null> {
+  const { data, info } = await prepare(sharp(buffer).rotate(), meta, width, height, options)
+    .toColourspace('srgb')
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const channels = info.channels;
+  const pixels: Rgb[] = new Array(width * height);
+  const transparent = new Uint8Array(width * height);
+  let any = false;
+  for (let i = 0; i < pixels.length; i++) {
+    const offset = i * channels;
+    if (data[offset + channels - 1] < TRANSPARENT_BELOW) {
+      transparent[i] = 1;
+      any = true;
+      pixels[i] = { r: 255, g: 255, b: 255 };
+    } else {
+      pixels[i] = { r: data[offset], g: data[offset + 1], b: data[offset + 2] };
+    }
+  }
+  return any ? { pixels, transparent } : null;
 }

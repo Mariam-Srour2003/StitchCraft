@@ -1,6 +1,7 @@
 import {
   assignSymbols,
   beadColorsForConversion,
+  craftProfile,
   createNearestColorMatcher,
   ditherToPalette,
   DEFAULT_BEAD_CATALOGUE_ID,
@@ -12,7 +13,7 @@ import {
   nearestDmc,
   planRareColorMerge,
   srgbToLab,
-} from '@stitchcraft/color';
+} from '@hobbygrid/color';
 import type {
   DitherMode,
   DmcColor,
@@ -20,7 +21,7 @@ import type {
   PaletteEntry,
   PatternType,
   Rgb,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 import {
   countDecodedCells,
   EMPTY_CELL,
@@ -28,7 +29,7 @@ import {
   mergeSmallRegions,
   remapCells,
   removeStrayStitches,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 export interface BuildGridOptions {
   /**
@@ -46,6 +47,13 @@ export interface BuildGridOptions {
   dither?: DitherMode;
   /** Colours to match against: DMC thread by default, or a bead line's colours. */
   catalogue?: readonly DmcColor[];
+  /**
+   * One entry per pixel, non-zero where the image is transparent (see
+   * stitchPixels). Those pixels become empty cells: they take no part in
+   * choosing colours, blending never crosses them, and cleanup leaves them
+   * empty.
+   */
+  transparent?: Uint8Array | null;
 }
 
 /** Share of each stitch's colour miss passed on to its neighbours, per mode. */
@@ -59,7 +67,7 @@ export function conversionCatalogue(
   targetType: PatternType | undefined,
   beadCatalogueId: string | undefined,
 ): readonly DmcColor[] {
-  if (targetType !== 'fuse_bead') return DMC_COLORS;
+  if (!targetType || craftProfile(targetType).palette !== 'beads') return DMC_COLORS;
   const catalogue =
     findBeadCatalogue(beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID) ??
     findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);
@@ -67,12 +75,23 @@ export function conversionCatalogue(
   return beadColorsForConversion(catalogue);
 }
 
-/** Paint by number needs solid areas to paint, so it never blends colours. */
+/**
+ * Paint by number needs solid areas to paint, so it never blends colours;
+ * nor does pixel art, whose every pixel is placed on purpose.
+ */
 export function effectiveDither(
   targetType: PatternType | undefined,
   dither: DitherMode | undefined,
+  pixelArt = false,
 ): DitherMode {
-  return targetType === 'color_by_number' ? 'none' : (dither ?? 'none');
+  if (pixelArt) return 'none';
+  if (targetType && !craftProfile(targetType).converter.allowsDither) return 'none';
+  return dither ?? 'none';
+}
+
+/** Cleanup would "tidy" pixel art's deliberate single pixels, so it is off there. */
+export function effectiveCleanup(cleanup: boolean | undefined, pixelArt = false): boolean {
+  return !pixelArt && !!cleanup;
 }
 
 export interface CleanupReport {
@@ -150,7 +169,18 @@ export function buildGridFromPixels(
     throw new Error(`buildGridFromPixels: expected ${width * height} pixels, got ${pixels.length}`);
   }
 
-  let colors = chooseThreads(pixels, colorCount, options.catalogue);
+  const transparent = options.transparent ?? null;
+  if (transparent && transparent.length !== pixels.length) {
+    throw new Error(
+      `buildGridFromPixels: expected ${pixels.length} transparency flags, got ${transparent.length}`,
+    );
+  }
+  // Transparent pixels are background, not colours to stitch: leave them
+  // out of the palette choice entirely.
+  const opaquePixels = transparent ? pixels.filter((_, i) => !transparent[i]) : pixels;
+  let colors = opaquePixels.length
+    ? chooseThreads(opaquePixels, colorCount, options.catalogue)
+    : [];
 
   // Every pixel goes to its nearest *thread* (or, with blending on, to the
   // thread error diffusion picks). It used to go to its nearest k-means
@@ -159,14 +189,18 @@ export function buildGridFromPixels(
   const threadLabs = colors.map((c) => c.lab);
   const strength = DITHER_STRENGTH[options.dither ?? 'none'];
   let rows: Int16Array[] = [];
-  if (strength > 0) {
-    rows = ditherToPalette(pixels, width, height, threadLabs, strength, srgbToLab);
+  if (colors.length === 0) {
+    // Nothing opaque at all: an empty pattern.
+    for (let y = 0; y < height; y++) rows.push(new Int16Array(width).fill(EMPTY_CELL));
+  } else if (strength > 0) {
+    rows = ditherToPalette(pixels, width, height, threadLabs, strength, srgbToLab, transparent);
   } else {
     const nearestThread = createNearestColorMatcher(threadLabs, srgbToLab);
     for (let y = 0; y < height; y++) {
       const row = new Int16Array(width);
       for (let x = 0; x < width; x++) {
-        row[x] = nearestThread(pixels[y * width + x]);
+        const i = y * width + x;
+        row[x] = transparent?.[i] ? EMPTY_CELL : nearestThread(pixels[i]);
       }
       rows.push(row);
     }
@@ -187,7 +221,7 @@ export function buildGridFromPixels(
     const merge = planRareColorMerge(
       colors.map((c) => c.lab),
       counts,
-      minCellsPerColor(width * height),
+      minCellsPerColor(opaquePixels.length),
     );
     const colorsMerged = merge.filter((target, index) => target !== index).length;
     rows = remapCells(rows, merge);
