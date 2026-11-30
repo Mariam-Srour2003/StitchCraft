@@ -20,7 +20,7 @@ monorepo · pnpm. Full rationale in PLAN.md §1.
 
 ## Prerequisites
 
-- Node 22 (via Corepack, which ships with it — no separate pnpm install needed)
+- Node 20 or newer, the version CI and Docker use (`.nvmrc` pins 20; Corepack ships with it, so no separate pnpm install is needed)
 - PostgreSQL and Redis — either via Docker Compose (below) or installed locally.
   Redis is required from the converter onward: it enqueues conversion jobs
   on a BullMQ queue, which needs a reachable Redis to add or process jobs.
