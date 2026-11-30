@@ -1,8 +1,65 @@
-# StitchCraft
+# Hobbygrid
 
-Cross-stitch, color-by-number & diamond-painting studio: draw patterns by
-hand, or convert a photo into one, then export a printable chart with a
-materials list.
+[![CI](https://github.com/Mariam-Srour2003/Hobbygrid/actions/workflows/ci.yml/badge.svg)](https://github.com/Mariam-Srour2003/Hobbygrid/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/Mariam-Srour2003/Hobbygrid?include_prereleases&sort=semver)](https://github.com/Mariam-Srour2003/Hobbygrid/releases)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+[![Angular](https://img.shields.io/badge/Angular-18-DD0031?logo=angular&logoColor=white)](https://angular.dev)
+[![NestJS](https://img.shields.io/badge/NestJS-E0234E?logo=nestjs&logoColor=white)](https://nestjs.com)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Nx](https://img.shields.io/badge/Nx-monorepo-143055?logo=nx&logoColor=white)](https://nx.dev)
+
+**Hobbygrid turns a photo (or a blank grid) into a pattern you can actually
+make**: a cross-stitch chart, a fuse-bead design, a diamond painting or a
+paint-by-number kit. Draw by hand in the editor or convert a photo, then
+print the chart and take the shopping list to the craft shop.
+
+<!-- screenshot: converter -->
+
+Formerly StitchCraft; renamed once it grew beyond stitching.
+
+## Features
+
+- **Photo to pattern**: upload a photo, pick the craft, size and number of
+  colours; Hobbygrid matches every cell to a real thread, drill or bead
+  colour. A photo check warns about blur, tiny faces and busy backgrounds
+  first.
+- **Pattern editor**: paint, fill, shapes, mirror drawing, lettering,
+  backstitch, half stitches, undo/redo and a live colour legend.
+- **Printable charts**: tiled PDF with rulers and a materials page, plus SVG,
+  PNG and a paint-by-number kit PDF.
+- **Shopping lists**: skeins, drill bags or bead packs per colour, minus what
+  is already in your stash.
+- **Quality benchmark**: `pnpm nx run api:bench` scores the conversion
+  engine on a fixed image set, so changes come with before/after numbers.
+
+## Supported crafts
+
+| Craft            | Colour catalogues                                                    | Exports                                             |
+| ---------------- | -------------------------------------------------------------------- | --------------------------------------------------- |
+| Cross-stitch     | DMC threads                                                          | PDF chart, SVG, PNG, CSV shopping list (skeins)     |
+| Fuse beads       | Perler, Perler Mini, Hama Midi, Hama Mini, Artkal S, Artkal C, Nabbi | PDF chart, SVG, PNG, CSV shopping list (bead packs) |
+| Diamond painting | DMC-numbered drills                                                  | PDF chart, SVG, PNG, CSV shopping list (drill bags) |
+| Paint by number  | DMC colours as paint references                                      | Paint-by-number kit PDF, PDF chart, SVG, PNG        |
+
+Each craft is one profile in
+[`packages/color/src/crafts/craft-profiles.ts`](./packages/color/src/crafts/craft-profiles.ts);
+see [CONTRIBUTING.md](./CONTRIBUTING.md#adding-a-new-craft) to add another.
+
+## Quick start
+
+```sh
+pnpm install
+docker compose up db redis   # Postgres + Redis
+cp .env.example .env && pnpm prisma:migrate
+pnpm dev:api                 # http://localhost:3000/api
+pnpm dev:web                 # http://localhost:4200
+```
+
+Full instructions (Docker-only setup, the optional AI service) are under
+[Getting started](#getting-started) below.
+
+## Project status
 
 All six milestones from [PLAN.md](./PLAN.md) are built: foundation, the
 pattern editor, the classic image converter, diamond-painting mode,
@@ -86,7 +143,7 @@ pnpm dev:api    # http://localhost:3000/api
 pnpm dev:web    # http://localhost:4200 (proxies /api to :3000 in dev)
 ```
 
-Demo login after seeding: `demo@stitchcraft.dev` / `demo-password-123`.
+Demo login after seeding: `demo@hobbygrid.dev` / `demo-password-123`.
 
 To also run the AI service on the host (see `services/ai/README.md` for
 details):
