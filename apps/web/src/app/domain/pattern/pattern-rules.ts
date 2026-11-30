@@ -135,3 +135,11 @@ export function hasPartialStitches(type: PatternType): boolean {
 export function paintsRegions(type: PatternType): boolean {
   return craftProfile(type).converter.paintRegions;
 }
+
+/**
+ * Whether a pattern of this type can be printed as one real-size page per
+ * pegboard (fuse beads): crafts that show board guides are built on boards.
+ */
+export function printsBoardPages(type: PatternType): boolean {
+  return craftProfile(type).boardGuides;
+}

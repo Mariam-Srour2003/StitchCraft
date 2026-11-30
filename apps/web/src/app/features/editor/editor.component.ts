@@ -10,8 +10,9 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { backstitchLength, ExportResponse, isDmcColor } from '@hobbygrid/types';
+import { backstitchLength, BoardPaper, ExportResponse, isDmcColor } from '@hobbygrid/types';
 
+import { downloadBlob } from '@app/core/browser/download';
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { ExportApiService } from '@app/data-access/export-api.service';
@@ -28,6 +29,7 @@ import {
   hasPartialStitches,
   paintsRegions,
   physicalUnit,
+  printsBoardPages,
   usesBeads,
 } from '@app/domain/pattern/pattern-rules';
 import { beadStructure } from '@app/domain/pattern/bead-structure';
@@ -283,6 +285,17 @@ export class EditorComponent {
   protected readonly exportResult = signal<ExportResponse | null>(null);
   protected readonly exportError = signal<string | null>(null);
 
+  /** Pegboard crafts (fuse beads) can print one real-size page per board. */
+  protected readonly showBoardPages = computed(() => printsBoardPages(this.store.type()));
+  protected readonly boardPagesOpen = signal(false);
+  protected readonly boardPaper = signal<BoardPaper>('a4');
+  protected readonly boardPaperOptions: SegmentedToggleOption<BoardPaper>[] = [
+    { value: 'a4', label: 'A4' },
+    { value: 'letter', label: 'US Letter' },
+  ];
+  protected readonly downloadingBoards = signal(false);
+  protected readonly boardPagesError = signal<string | null>(null);
+
   constructor() {
     effect(
       () => {
@@ -396,6 +409,34 @@ export class EditorComponent {
       this.exportError.set('Could not generate the export. Please try again.');
     } finally {
       this.exporting.set(false);
+    }
+  }
+
+  openBoardPages(): void {
+    this.boardPagesError.set(null);
+    this.boardPagesOpen.set(true);
+  }
+
+  closeBoardPages(): void {
+    this.boardPagesOpen.set(false);
+    this.boardPagesError.set(null);
+  }
+
+  async downloadBoardPages(): Promise<void> {
+    const patternId = this.store.patternId();
+    if (!patternId) return;
+
+    const paper = this.boardPaper();
+    this.downloadingBoards.set(true);
+    this.boardPagesError.set(null);
+    try {
+      const pdf = await firstValueFrom(this.exportApi.boardPages(patternId, paper));
+      downloadBlob(`${this.store.name() || 'pattern'} - boards (${paper}).pdf`, pdf);
+      this.boardPagesOpen.set(false);
+    } catch {
+      this.boardPagesError.set('Could not generate the board pages. Please try again.');
+    } finally {
+      this.downloadingBoards.set(false);
     }
   }
 

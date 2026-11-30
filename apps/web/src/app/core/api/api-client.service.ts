@@ -13,6 +13,14 @@ export class ApiClient {
     return this.http.get<T>(this.url(path), { params: this.toHttpParams(params) });
   }
 
+  /** A binary response (PDF downloads), sent with the same auth header as JSON calls. */
+  getBlob(path: string, params?: Record<string, string | number | undefined>): Observable<Blob> {
+    return this.http.get(this.url(path), {
+      params: this.toHttpParams(params),
+      responseType: 'blob',
+    });
+  }
+
   post<T>(path: string, body: unknown): Observable<T> {
     return this.http.post<T>(this.url(path), body);
   }
