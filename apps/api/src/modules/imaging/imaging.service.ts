@@ -1,3 +1,4 @@
+import { craftProfile } from '@hobbygrid/color';
 import { Inject, Injectable } from '@nestjs/common';
 
 import sharp from 'sharp';
@@ -64,7 +65,7 @@ export class ImagingService {
       dither: effectiveDither(opts.targetType, opts.dither),
       catalogue: conversionCatalogue(opts.targetType, opts.beadCatalogueId),
       minRegionSize:
-        opts.targetType === 'color_by_number'
+        opts.targetType && craftProfile(opts.targetType).converter.paintRegions
           ? minPaintAreaCells(opts.width * opts.height)
           : undefined,
     });

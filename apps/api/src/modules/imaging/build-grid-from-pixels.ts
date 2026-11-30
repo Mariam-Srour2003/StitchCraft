@@ -1,6 +1,7 @@
 import {
   assignSymbols,
   beadColorsForConversion,
+  craftProfile,
   createNearestColorMatcher,
   ditherToPalette,
   DEFAULT_BEAD_CATALOGUE_ID,
@@ -59,7 +60,7 @@ export function conversionCatalogue(
   targetType: PatternType | undefined,
   beadCatalogueId: string | undefined,
 ): readonly DmcColor[] {
-  if (targetType !== 'fuse_bead') return DMC_COLORS;
+  if (!targetType || craftProfile(targetType).palette !== 'beads') return DMC_COLORS;
   const catalogue =
     findBeadCatalogue(beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID) ??
     findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);
@@ -72,7 +73,8 @@ export function effectiveDither(
   targetType: PatternType | undefined,
   dither: DitherMode | undefined,
 ): DitherMode {
-  return targetType === 'color_by_number' ? 'none' : (dither ?? 'none');
+  if (targetType && !craftProfile(targetType).converter.allowsDither) return 'none';
+  return dither ?? 'none';
 }
 
 export interface CleanupReport {

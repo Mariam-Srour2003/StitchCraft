@@ -76,7 +76,11 @@ import {
   rectPoints,
   Symmetry,
 } from '@app/domain/grid/shapes';
-import { defaultRenderMode, RenderMode } from '@app/domain/pattern/pattern-rules';
+import {
+  defaultRenderMode,
+  hasPartialStitches,
+  RenderMode,
+} from '@app/domain/pattern/pattern-rules';
 import {
   blankProgress,
   decodeProgress,
@@ -595,7 +599,7 @@ export class EditorStore {
     const tool = this.toolSignal();
     const paletteIndex = this.selectedPaletteIndexSignal();
     // Partial stitches are a cross-stitch technique; drills and paint have no halves.
-    if (!isPartialTool(tool) || paletteIndex === null || this.typeSignal() !== 'cross_stitch') {
+    if (!isPartialTool(tool) || paletteIndex === null || !hasPartialStitches(this.typeSignal())) {
       return;
     }
     const at = partAt(

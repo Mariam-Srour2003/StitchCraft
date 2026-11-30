@@ -25,7 +25,10 @@ import {
   boardPegsFor,
   boldLineInterval,
   cellNoun,
+  hasPartialStitches,
+  paintsRegions,
   physicalUnit,
+  usesBeads,
 } from '@app/domain/pattern/pattern-rules';
 import { beadStructure } from '@app/domain/pattern/bead-structure';
 import { BeadColorSearchComponent } from '@app/shared/bead-color-search/bead-color-search.component';
@@ -178,9 +181,14 @@ export class EditorComponent {
     boldLineInterval(this.store.type(), this.store.meta()),
   );
 
+  /** Half and quarter stitches exist only for crafts that have them (cross-stitch). */
+  protected readonly hasPartialStitches = computed(() => hasPartialStitches(this.store.type()));
+  /** Paint-by-number patterns get the region tidy controls. */
+  protected readonly paintsRegions = computed(() => paintsRegions(this.store.type()));
+
   /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
   protected readonly boardPegs = computed(() =>
-    this.store.type() === 'fuse_bead' ? boardPegsFor(this.store.meta()) : null,
+    usesBeads(this.store.type()) ? boardPegsFor(this.store.meta()) : null,
   );
 
   /**
@@ -188,7 +196,7 @@ export class EditorComponent {
    * their sides touch, so lone and corner-only beads fall off.
    */
   protected readonly beadCheck = computed(() => {
-    if (this.store.type() !== 'fuse_bead') return null;
+    if (!usesBeads(this.store.type())) return null;
     const { loose, pieces } = beadStructure(
       this.store.grid(),
       this.store.width(),
@@ -204,7 +212,7 @@ export class EditorComponent {
 
   /** The bead line a fuse-bead pattern draws its colours from. */
   protected readonly beadCatalogue = computed(() =>
-    this.store.type() === 'fuse_bead' ? beadCatalogueFor(this.store.meta()) : null,
+    usesBeads(this.store.type()) ? beadCatalogueFor(this.store.meta()) : null,
   );
 
   protected readonly paletteDmcCodes = computed(() =>
@@ -428,7 +436,7 @@ export class EditorComponent {
         return this.save();
       case 'tool':
         // D/Q (half/quarter stitch) only exist for cross-stitch patterns, like their buttons.
-        if (isPartialTool(action.tool) && this.store.type() !== 'cross_stitch') return;
+        if (isPartialTool(action.tool) && !hasPartialStitches(this.store.type())) return;
         return this.selectTool(action.tool);
       case 'toggle-highlight': {
         const index = this.store.selectedPaletteIndex();

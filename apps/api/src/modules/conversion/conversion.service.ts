@@ -1,3 +1,4 @@
+import { craftProfile } from '@hobbygrid/color';
 import { InjectQueue } from '@nestjs/bullmq';
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Queue } from 'bullmq';
@@ -43,7 +44,8 @@ export class ConversionsService {
       enhance: dto.enhance,
       cleanup: dto.cleanup,
       dither: dto.dither,
-      beadCatalogueId: dto.targetType === 'fuse_bead' ? dto.beadCatalogueId : undefined,
+      beadCatalogueId:
+        craftProfile(dto.targetType).palette === 'beads' ? dto.beadCatalogueId : undefined,
     };
 
     const conversionJob = await this.prisma.conversionJob.create({

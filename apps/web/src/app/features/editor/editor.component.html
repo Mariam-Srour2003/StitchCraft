@@ -38,7 +38,7 @@
             (valueChange)="selectTool($event)"
             ariaLabel="Backstitch tool"
           />
-          @if (store.type() === 'cross_stitch') {
+          @if (hasPartialStitches()) {
             <sc-segmented-toggle
               [options]="partialTools"
               [value]="store.tool()"
@@ -275,7 +275,7 @@
               </label>
               <sc-button variant="secondary" type="submit">Merge</sc-button>
             </form>
-            @if (store.type() === 'color_by_number') {
+            @if (paintsRegions()) {
               <form
                 class="editor-page__row"
                 (submit)="$event.preventDefault(); tidySmallAreas(areaInput.value)"

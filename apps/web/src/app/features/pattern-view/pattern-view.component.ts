@@ -25,6 +25,7 @@ import {
   defaultRenderMode,
   PATTERN_TYPE_LABELS,
   physicalUnit,
+  usesBeads,
 } from '@app/domain/pattern/pattern-rules';
 import { hoursRemaining, patternStats } from '@app/domain/pattern/pattern-stats';
 import { decodeProgress } from '@app/domain/pattern/progress';
@@ -131,7 +132,7 @@ export class PatternViewComponent {
   /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
   protected readonly boardPegs = computed(() => {
     const p = this.pattern();
-    return p?.type === 'fuse_bead' ? boardPegsFor(p.meta) : null;
+    return p && usesBeads(p.type) ? boardPegsFor(p.meta) : null;
   });
 
   protected readonly buyLabel = computed(() => {
