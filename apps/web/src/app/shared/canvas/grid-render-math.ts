@@ -1,4 +1,4 @@
-import type { PaletteEntry } from '@stitchcraft/types';
+import type { PaletteEntry } from '@hobbygrid/types';
 
 import type { CellPosition } from '@app/domain/grid/cell';
 import type { RenderMode } from '@app/domain/pattern/pattern-rules';
@@ -66,8 +66,28 @@ export function cellSizeForZoom(baseCellSize: number, zoomPercent: number): numb
 }
 
 /**
+ * The column a cell is drawn in when the view is mirrored left-right, or the
+ * cell's own column when it isn't. Its own inverse: the same call maps a
+ * drawn (on-screen) column back to the pattern's column.
+ */
+export function mirrorColumn(x: number, width: number, mirrored: boolean): number {
+  return mirrored ? width - 1 - x : x;
+}
+
+/**
+ * Mirrors a position measured in cells along the x axis - a grid line index,
+ * a corner or a point inside a cell (e.g. 1.25) - rather than a whole column.
+ * Also its own inverse.
+ */
+export function mirrorPointX(x: number, width: number, mirrored: boolean): number {
+  return mirrored ? width - x : x;
+}
+
+/**
  * Maps a pointer position (in canvas-local pixels) to a grid cell, or null if
- * outside the grid bounds. Pure so it's testable without a real canvas/DOM.
+ * outside the grid bounds. With `mirrored`, the canvas shows the pattern
+ * flipped left-right, so the column under the pointer is mapped back to the
+ * pattern's own column. Pure so it's testable without a real canvas/DOM.
  */
 export function pixelToCell(
   px: number,
@@ -75,11 +95,12 @@ export function pixelToCell(
   cellSize: number,
   width: number,
   height: number,
+  mirrored = false,
 ): CellPosition | null {
-  const x = Math.floor(px / cellSize);
+  const screenX = Math.floor(px / cellSize);
   const y = Math.floor(py / cellSize);
-  if (x < 0 || y < 0 || x >= width || y >= height) return null;
-  return { x, y };
+  if (screenX < 0 || y < 0 || screenX >= width || y >= height) return null;
+  return { x: mirrorColumn(screenX, width, mirrored), y };
 }
 
 /** The glyph to draw for a cell in the given mode, or null when the mode doesn't draw text (block/x-stitch). */

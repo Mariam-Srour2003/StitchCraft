@@ -7,7 +7,7 @@ import {
   materialColumnLabel,
   planRareColorMerge,
   srgbToLab,
-} from '@stitchcraft/color';
+} from '@hobbygrid/color';
 import {
   Backstitch,
   backstitchLengthByIndex,
@@ -25,7 +25,7 @@ import {
   Pattern,
   remapCells,
   removeStrayStitches,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
@@ -76,7 +76,12 @@ import {
   rectPoints,
   Symmetry,
 } from '@app/domain/grid/shapes';
-import { defaultRenderMode, RenderMode } from '@app/domain/pattern/pattern-rules';
+import {
+  defaultRenderMode,
+  hasMirrorView,
+  hasPartialStitches,
+  RenderMode,
+} from '@app/domain/pattern/pattern-rules';
 import {
   blankProgress,
   decodeProgress,
@@ -148,6 +153,8 @@ export class EditorStore {
   private readonly stitchModeSignal = signal(false);
   private readonly highlightIndexSignal = signal<number | null>(null);
   private readonly showCenterSignal = signal(true);
+  /** The user's Mirror toggle; display only, never saved. */
+  private readonly mirrorViewSignal = signal(false);
 
   private readonly loadingSignal = signal(false);
   private readonly savingSignal = signal(false);
@@ -186,6 +193,14 @@ export class EditorStore {
   readonly stitchMode = this.stitchModeSignal.asReadonly();
   readonly highlightIndex = this.highlightIndexSignal.asReadonly();
   readonly showCenter = this.showCenterSignal.asReadonly();
+  /** Whether this pattern's craft offers the mirrored (as ironed) view - fuse beads. */
+  readonly canMirror = computed(() => hasMirrorView(this.typeSignal()));
+  /**
+   * Whether the grid is drawn flipped left-right right now. Only changes how
+   * the canvas draws; the grid, saving and every tool still use the
+   * pattern's own columns.
+   */
+  readonly mirrorView = computed(() => this.canMirror() && this.mirrorViewSignal());
 
   readonly loading = this.loadingSignal.asReadonly();
   readonly saving = this.savingSignal.asReadonly();
@@ -314,6 +329,10 @@ export class EditorStore {
 
   setShowCenter(show: boolean): void {
     this.showCenterSignal.set(show);
+  }
+
+  setMirrorView(mirrored: boolean): void {
+    this.mirrorViewSignal.set(mirrored);
   }
 
   // ---- pointer input -----------------------------------------------------------
@@ -595,7 +614,7 @@ export class EditorStore {
     const tool = this.toolSignal();
     const paletteIndex = this.selectedPaletteIndexSignal();
     // Partial stitches are a cross-stitch technique; drills and paint have no halves.
-    if (!isPartialTool(tool) || paletteIndex === null || this.typeSignal() !== 'cross_stitch') {
+    if (!isPartialTool(tool) || paletteIndex === null || !hasPartialStitches(this.typeSignal())) {
       return;
     }
     const at = partAt(

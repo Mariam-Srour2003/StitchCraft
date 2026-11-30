@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { Backstitch, PaletteEntry, PartialStitch } from '@stitchcraft/types';
+import { Backstitch, PaletteEntry, PartialStitch } from '@hobbygrid/types';
 
 import type { EditorTool } from '@app/domain/editor/tools';
 import { isLineTool, isPartialTool } from '@app/domain/editor/tools';
@@ -24,6 +24,7 @@ import {
   DARK_GRID_THEME,
   GridTheme,
   LIGHT_GRID_THEME,
+  mirrorPointX,
   pixelToCell,
   RenderMode,
 } from './grid-render-math';
@@ -73,6 +74,12 @@ export class GridCanvas {
   readonly showCenter = input(false);
   /** Every how many cells to draw a bold guide line; a pegboard's width for fuse beads. */
   readonly boldEvery = input(10);
+  /**
+   * Draw the grid flipped left-right (fuse beads, as ironed). Display only:
+   * pointer positions are mapped back, so events always name the pattern's
+   * own cells and corners.
+   */
+  readonly mirror = input(false);
   /** False for read-only viewers: no pointer input, default cursor. */
   readonly interactive = input(true);
   /** Backstitch lines, drawn on an overlay above the cells. */
@@ -137,6 +144,7 @@ export class GridCanvas {
       const highlightIndex = this.highlightIndex();
       const showCenter = this.showCenter();
       const boldEvery = this.boldEvery();
+      const mirror = this.mirror();
 
       const canvasEl = this.canvasRef().nativeElement;
       const ctx = canvasEl.getContext('2d');
@@ -162,6 +170,7 @@ export class GridCanvas {
         highlightIndex,
         showCenter,
         boldEvery,
+        mirror,
       ].join(':');
       const params: GridRenderParams = {
         grid,
@@ -175,6 +184,7 @@ export class GridCanvas {
         highlightIndex,
         showCenter,
         boldEvery,
+        mirror,
       };
 
       const needsFull =
@@ -230,6 +240,7 @@ export class GridCanvas {
       const drag = this.lineDrag();
       const hover = isLineTool(this.tool() as EditorTool) ? this.hoverCorner() : null;
       const theme = this.resolvedTheme();
+      const mirror = this.mirror();
 
       const overlay = this.overlayRef().nativeElement;
       const ctx = overlay.getContext('2d');
@@ -252,6 +263,7 @@ export class GridCanvas {
         preview: drag ? { ...drag, color: this.previewColor() ?? theme.centerLine } : null,
         marker: hover,
         markerColor: theme.centerLine,
+        mirror,
       });
     });
   }
@@ -328,9 +340,13 @@ export class GridCanvas {
     };
   }
 
+  /** Pointer position in the pattern's own (unmirrored) fractional cells. */
   private pointerInCells(event: PointerEvent): { x: number; y: number } {
     const { px, py } = this.pointerPx(event);
-    return { x: px / this.cellSize(), y: py / this.cellSize() };
+    return {
+      x: mirrorPointX(px / this.cellSize(), this.width(), this.mirror()),
+      y: py / this.cellSize(),
+    };
   }
 
   private cornerAt(event: PointerEvent): CellPosition {
@@ -341,7 +357,7 @@ export class GridCanvas {
   private paintAt(event: PointerEvent): void {
     const { px, py } = this.pointerPx(event);
 
-    const cell = pixelToCell(px, py, this.cellSize(), this.width(), this.height());
+    const cell = pixelToCell(px, py, this.cellSize(), this.width(), this.height(), this.mirror());
     if (!cell) return;
     if (
       this.lastPaintedCell &&

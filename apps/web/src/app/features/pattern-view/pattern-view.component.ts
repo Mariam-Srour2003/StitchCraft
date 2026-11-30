@@ -10,9 +10,9 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { estimateMaterial, materialColumnLabel } from '@stitchcraft/color';
-import type { Pattern } from '@stitchcraft/types';
-import { backstitchLengthByIndex, decodeGrid, partialThreadByIndex } from '@stitchcraft/types';
+import { estimateMaterial, materialColumnLabel } from '@hobbygrid/color';
+import type { Pattern } from '@hobbygrid/types';
+import { backstitchLengthByIndex, decodeGrid, partialThreadByIndex } from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
@@ -23,8 +23,10 @@ import {
   boldLineInterval,
   cellNoun,
   defaultRenderMode,
+  hasMirrorView,
   PATTERN_TYPE_LABELS,
   physicalUnit,
+  usesBeads,
 } from '@app/domain/pattern/pattern-rules';
 import { hoursRemaining, patternStats } from '@app/domain/pattern/pattern-stats';
 import { decodeProgress } from '@app/domain/pattern/progress';
@@ -90,6 +92,8 @@ export class PatternViewComponent {
   protected readonly mode = signal<RenderMode>('symbol');
   protected readonly zoom = signal(100);
   protected readonly showProgress = signal(true);
+  /** The Mirror (as ironed) toggle; display only, never saved. */
+  protected readonly mirrored = signal(false);
 
   protected readonly grid = computed(() => {
     const p = this.pattern();
@@ -128,10 +132,16 @@ export class PatternViewComponent {
     return p ? boldLineInterval(p.type, p.meta) : 10;
   });
 
+  /** Fuse beads can be shown flipped left-right, as the piece lies when ironed from the back. */
+  protected readonly canMirror = computed(() => {
+    const p = this.pattern();
+    return p ? hasMirrorView(p.type) : false;
+  });
+
   /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
   protected readonly boardPegs = computed(() => {
     const p = this.pattern();
-    return p?.type === 'fuse_bead' ? boardPegsFor(p.meta) : null;
+    return p && usesBeads(p.type) ? boardPegsFor(p.meta) : null;
   });
 
   protected readonly buyLabel = computed(() => {

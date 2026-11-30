@@ -85,6 +85,17 @@
           />
           Show progress
         </label>
+        @if (canMirror()) {
+          <button
+            type="button"
+            class="sc-toggle-button"
+            [attr.aria-pressed]="mirrored()"
+            title="Show the design flipped left-right, as it lies when ironed from the back"
+            (click)="mirrored.set(!mirrored())"
+          >
+            Mirror (as ironed)
+          </button>
+        }
       </div>
 
       <div class="view__body">
@@ -99,6 +110,7 @@
             [progress]="progress()"
             [showCenter]="true"
             [boldEvery]="boldEvery()"
+            [mirror]="canMirror() && mirrored()"
             [interactive]="false"
             [backstitches]="p.meta.backstitches ?? []"
             [partialStitches]="p.meta.partialStitches ?? []"

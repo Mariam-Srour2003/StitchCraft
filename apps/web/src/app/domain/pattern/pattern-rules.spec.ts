@@ -2,6 +2,7 @@ import {
   boldLineInterval,
   cellNoun,
   defaultRenderMode,
+  hasMirrorView,
   physicalUnit,
   sizingMeta,
 } from './pattern-rules';
@@ -51,5 +52,12 @@ describe('pattern rules', () => {
     expect(cellNoun('diamond')).toBe('Drills');
     expect(cellNoun('cross_stitch')).toBe('Stitches');
     expect(cellNoun('fuse_bead')).toBe('Beads');
+  });
+
+  it('offers the mirrored (as ironed) view only for fuse beads', () => {
+    expect(hasMirrorView('fuse_bead')).toBe(true);
+    for (const type of ['cross_stitch', 'diamond', 'color_by_number'] as const) {
+      expect(hasMirrorView(type)).toBe(false);
+    }
   });
 });

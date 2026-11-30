@@ -1,12 +1,14 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 
-import type { ExportResponse, Pattern } from '@stitchcraft/types';
+import type { ExportResponse, Pattern } from '@hobbygrid/types';
 
 import { ExportApiService } from '@app/data-access/export-api.service';
 import { PalettesApiService } from '@app/data-access/palettes-api.service';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
+import { GridCanvas } from '@app/shared/canvas/grid-canvas';
 
 import { EditorComponent } from './editor.component';
 
@@ -52,6 +54,129 @@ describe('EditorComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+  });
+
+  describe('fuse beads', () => {
+    async function openBeads(grid: Pattern['grid']): Promise<string> {
+      patternsApi.get.mockReturnValue(
+        of({
+          ...makePattern(),
+          type: 'fuse_bead',
+          grid,
+          meta: { createdFrom: 'blank', beadCatalogueId: 'hama-midi', boardPegs: 14 },
+        } satisfies Pattern),
+      );
+      fixture = TestBed.createComponent(EditorComponent);
+      fixture.componentRef.setInput('id', 'pattern-1');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    }
+
+    it('says when a design holds together', async () => {
+      const text = await openBeads([
+        [
+          [0, 2],
+          [null, 2],
+        ],
+        [
+          [0, 2],
+          [null, 2],
+        ],
+        [[null, 4]],
+        [[null, 4]],
+      ]);
+      expect(text).toContain('irons into one piece');
+      const search = (fixture.nativeElement as HTMLElement).querySelector('input[type="search"]');
+      expect(search?.getAttribute('placeholder')).toContain('Add Hama Midi bead');
+    });
+
+    it('points out beads that will fall off, and separate pieces', async () => {
+      // A 2x2 block plus one bead touching it only at a corner.
+      const text = await openBeads([
+        [
+          [0, 2],
+          [null, 2],
+        ],
+        [
+          [0, 2],
+          [null, 2],
+        ],
+        [
+          [null, 2],
+          [0, 1],
+          [null, 1],
+        ],
+        [[null, 4]],
+      ]);
+      expect(text).toContain('1 bead touches no other bead along a side');
+      expect(text).toContain('column 3, row 3');
+      expect(text).toContain('irons into 2 separate pieces');
+    });
+
+    function mirrorButton(): HTMLButtonElement | undefined {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ).find((b) => b.textContent?.includes('Mirror (as ironed)'));
+    }
+
+    it('offers a Mirror (as ironed) toggle that only changes the drawing', async () => {
+      await openBeads([[[null, 4]], [[null, 4]], [[null, 4]], [[null, 4]]]);
+      const button = mirrorButton();
+      expect(button).toBeDefined();
+      expect(button?.getAttribute('type')).toBe('button');
+      expect(button?.getAttribute('aria-pressed')).toBe('false');
+      const canvas = fixture.debugElement.query(By.directive(GridCanvas))
+        .componentInstance as GridCanvas;
+      expect(canvas.mirror()).toBe(false);
+
+      button?.click();
+      fixture.detectChanges();
+      expect(button?.getAttribute('aria-pressed')).toBe('true');
+      expect(canvas.mirror()).toBe(true);
+      expect(fixture.componentInstance['store'].dirty()).toBe(false); // nothing to save
+
+      button?.click();
+      fixture.detectChanges();
+      expect(button?.getAttribute('aria-pressed')).toBe('false');
+      expect(canvas.mirror()).toBe(false);
+    });
+
+    it('paints the pattern cell under the pointer when mirrored', async () => {
+      await openBeads([[[null, 4]], [[null, 4]], [[null, 4]], [[null, 4]]]);
+      const store = fixture.componentInstance['store'];
+      store.setSelectedPaletteIndex(0);
+      mirrorButton()?.click();
+      fixture.detectChanges();
+
+      // 4x4 grid at 20px cells; stub the on-screen box to match 1:1.
+      const canvasDebug = fixture.debugElement.query(By.directive(GridCanvas));
+      const canvasEl = (canvasDebug.nativeElement as HTMLElement).querySelector('canvas');
+      if (!canvasEl) throw new Error('no canvas');
+      canvasEl.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, width: 80, height: 80 }) as DOMRect;
+      const gridCanvas = canvasDebug.componentInstance as GridCanvas;
+
+      // Leftmost column on screen, second row: the pattern's last column.
+      gridCanvas.onPointerDown({ clientX: 5, clientY: 25, pointerId: 1 } as PointerEvent);
+      gridCanvas.onPointerUp();
+
+      const row = Array.from(store.grid()[1]);
+      expect(row).toEqual([-1, -1, -1, 0]);
+    });
+  });
+
+  it('has no Mirror toggle for cross-stitch', () => {
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).map((b) => b.textContent ?? '');
+    expect(buttons.some((t) => t.includes('Mirror (as ironed)'))).toBe(false);
+    expect(fixture.componentInstance['store'].mirrorView()).toBe(false);
+  });
+
+  it('does not show the bead check for cross-stitch', () => {
+    expect(fixture.nativeElement.textContent).not.toContain('Will it hold together?');
   });
 
   it('loads the pattern for the bound id', () => {

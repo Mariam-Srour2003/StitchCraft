@@ -1,10 +1,12 @@
-import type { PaletteEntry } from '@stitchcraft/types';
+import type { PaletteEntry } from '@hobbygrid/types';
 
 import {
   cellSizeForZoom,
   colorHexForCell,
   glyphForMode,
   isBoldGridLine,
+  mirrorColumn,
+  mirrorPointX,
   pixelToCell,
 } from './grid-render-math';
 
@@ -61,6 +63,45 @@ describe('pixelToCell', () => {
     expect(pixelToCell(0, -1, cellSize, width, height)).toBeNull();
     expect(pixelToCell(50, 0, cellSize, width, height)).toBeNull();
     expect(pixelToCell(0, 50, cellSize, width, height)).toBeNull();
+  });
+
+  it('maps a click on a mirrored canvas back to the pattern column', () => {
+    // On screen the leftmost column shows the pattern's last column.
+    expect(pixelToCell(0, 0, cellSize, width, height, true)).toEqual({ x: 4, y: 0 });
+    expect(pixelToCell(15, 25, cellSize, width, height, true)).toEqual({ x: 3, y: 2 });
+    expect(pixelToCell(49, 49, cellSize, width, height, true)).toEqual({ x: 0, y: 4 });
+    expect(pixelToCell(25, 0, cellSize, width, height, true)).toEqual({ x: 2, y: 0 }); // centre stays
+    expect(pixelToCell(50, 0, cellSize, width, height, true)).toBeNull();
+    expect(pixelToCell(-1, 0, cellSize, width, height, true)).toBeNull();
+  });
+});
+
+describe('mirroring', () => {
+  it('mirrorColumn flips whole columns and is its own inverse', () => {
+    expect(mirrorColumn(0, 5, true)).toBe(4);
+    expect(mirrorColumn(4, 5, true)).toBe(0);
+    expect(mirrorColumn(1, 6, true)).toBe(4);
+    for (let x = 0; x < 7; x++) {
+      expect(mirrorColumn(mirrorColumn(x, 7, true), 7, true)).toBe(x);
+      expect(mirrorColumn(x, 7, false)).toBe(x);
+    }
+  });
+
+  it('mirrorPointX flips grid lines, corners and points inside cells', () => {
+    expect(mirrorPointX(0, 5, true)).toBe(5); // left edge <-> right edge
+    expect(mirrorPointX(2, 5, true)).toBe(3);
+    expect(mirrorPointX(1.25, 5, true)).toBe(3.75); // a quarter into column 1 -> 3/4 into column 3
+    expect(mirrorPointX(mirrorPointX(1.25, 5, true), 5, true)).toBe(1.25);
+    expect(mirrorPointX(1.25, 5, false)).toBe(1.25);
+  });
+
+  it('a drawn cell and a click on it agree in both directions', () => {
+    const cellSize = 10;
+    const width = 6;
+    for (let x = 0; x < width; x++) {
+      const drawnLeft = mirrorColumn(x, width, true) * cellSize;
+      expect(pixelToCell(drawnLeft + 5, 5, cellSize, width, 1, true)).toEqual({ x, y: 0 });
+    }
   });
 });
 

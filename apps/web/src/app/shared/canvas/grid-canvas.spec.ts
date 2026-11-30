@@ -1,7 +1,7 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 
-import type { PaletteEntry } from '@stitchcraft/types';
+import type { PaletteEntry } from '@hobbygrid/types';
 
 import { GridCanvas } from './grid-canvas';
 
@@ -181,6 +181,45 @@ describe('GridCanvas', () => {
       component.onPointerDown(fakePointerEvent(25, 10));
       expect(place).toHaveBeenCalledWith({ x: 1.25, y: 0.5 });
       expect(edit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('mirrored', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('mirror', true);
+      fixture.detectChanges();
+    });
+
+    it('maps clicks back to the pattern column (5 wide: screen column c is pattern column 4 - c)', () => {
+      const spy = jest.fn();
+      component.cellEdit.subscribe(spy);
+      component.onPointerDown(fakePointerEvent(5, 45)); // screen column 0
+      component.onPointerMove(fakePointerEvent(25, 45)); // screen column 1
+      component.onPointerMove(fakePointerEvent(45, 45)); // centre column stays put
+      component.onPointerUp();
+      expect(spy.mock.calls.map(([cell]) => cell)).toEqual([
+        { x: 4, y: 2 },
+        { x: 3, y: 2 },
+        { x: 2, y: 2 },
+      ]);
+    });
+
+    it('maps fractional points and line corners back too', () => {
+      fixture.componentRef.setInput('tool', 'backstitch-erase');
+      fixture.detectChanges();
+      const erase = jest.fn();
+      component.lineErase.subscribe(erase);
+      component.onPointerDown(fakePointerEvent(25, 10));
+      expect(erase).toHaveBeenCalledWith({ x: 3.75, y: 0.5 });
+
+      fixture.componentRef.setInput('tool', 'backstitch');
+      fixture.detectChanges();
+      const lines = jest.fn();
+      component.lineDraw.subscribe(lines);
+      component.onPointerDown(fakePointerEvent(21, 3)); // screen corner (1, 0)
+      component.onPointerMove(fakePointerEvent(43, 18)); // screen corner (2, 1)
+      component.onPointerUp();
+      expect(lines).toHaveBeenCalledWith({ from: { x: 4, y: 0 }, to: { x: 3, y: 1 } });
     });
   });
 });
