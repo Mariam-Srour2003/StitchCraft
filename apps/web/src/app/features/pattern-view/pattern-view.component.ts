@@ -23,6 +23,7 @@ import {
   boldLineInterval,
   cellNoun,
   defaultRenderMode,
+  hasMirrorView,
   PATTERN_TYPE_LABELS,
   physicalUnit,
   usesBeads,
@@ -91,6 +92,8 @@ export class PatternViewComponent {
   protected readonly mode = signal<RenderMode>('symbol');
   protected readonly zoom = signal(100);
   protected readonly showProgress = signal(true);
+  /** The Mirror (as ironed) toggle; display only, never saved. */
+  protected readonly mirrored = signal(false);
 
   protected readonly grid = computed(() => {
     const p = this.pattern();
@@ -127,6 +130,12 @@ export class PatternViewComponent {
   protected readonly boldEvery = computed(() => {
     const p = this.pattern();
     return p ? boldLineInterval(p.type, p.meta) : 10;
+  });
+
+  /** Fuse beads can be shown flipped left-right, as the piece lies when ironed from the back. */
+  protected readonly canMirror = computed(() => {
+    const p = this.pattern();
+    return p ? hasMirrorView(p.type) : false;
   });
 
   /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */

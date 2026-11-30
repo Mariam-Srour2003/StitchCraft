@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
@@ -6,6 +7,7 @@ import type { Pattern } from '@hobbygrid/types';
 import { encodeGrid } from '@hobbygrid/types';
 
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
+import { GridCanvas } from '@app/shared/canvas/grid-canvas';
 
 import { PatternViewComponent } from './pattern-view.component';
 
@@ -83,5 +85,37 @@ describe('PatternViewComponent', () => {
     expect(fixture.componentInstance['progress']()).not.toBeNull();
     fixture.componentInstance['showProgress'].set(false);
     expect(fixture.componentInstance['progress']()).toBeNull();
+  });
+
+  const mirrorButton = (root: HTMLElement) =>
+    Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Mirror (as ironed)'),
+    );
+
+  it('has no Mirror toggle for cross-stitch', async () => {
+    const fixture = await setup();
+    expect(mirrorButton(fixture.nativeElement)).toBeUndefined();
+  });
+
+  it('mirrors a fuse-bead chart with an aria-pressed toggle, without changing the pattern', async () => {
+    const beads: Pattern = {
+      ...pattern,
+      type: 'fuse_bead',
+      meta: { createdFrom: 'blank', beadCatalogueId: 'perler' },
+    };
+    const fixture = await setup(jest.fn().mockReturnValue(of(beads)));
+    const button = mirrorButton(fixture.nativeElement);
+    expect(button).toBeDefined();
+    expect(button?.getAttribute('aria-pressed')).toBe('false');
+    const canvas = fixture.debugElement.query(By.directive(GridCanvas))
+      .componentInstance as GridCanvas;
+    expect(canvas.mirror()).toBe(false);
+
+    button?.click();
+    fixture.detectChanges();
+    expect(button?.getAttribute('aria-pressed')).toBe('true');
+    expect(canvas.mirror()).toBe(true);
+    // The grid handed to the canvas is still the pattern's own, unflipped.
+    expect(Array.from(canvas.grid()[0])).toEqual([0, 0, -1]);
   });
 });
