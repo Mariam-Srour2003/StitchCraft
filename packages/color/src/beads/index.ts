@@ -1,6 +1,8 @@
-import type { BeadCatalogue, DmcColor } from '@stitchcraft/types';
+import type { BeadCatalogue, DmcColor } from '@hobbygrid/types';
 
 import raw from './bead-catalogues.json';
+
+export * from './board-layout';
 
 /**
  * Fuse-bead colour catalogues: Perler, Perler Mini, Hama Midi, Hama Mini,

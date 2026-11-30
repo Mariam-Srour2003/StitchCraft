@@ -3,6 +3,7 @@ import {
   cellNoun,
   defaultRenderMode,
   physicalUnit,
+  printsBoardPages,
   sizingMeta,
 } from './pattern-rules';
 
@@ -51,5 +52,14 @@ describe('pattern rules', () => {
     expect(cellNoun('diamond')).toBe('Drills');
     expect(cellNoun('cross_stitch')).toBe('Stitches');
     expect(cellNoun('fuse_bead')).toBe('Beads');
+  });
+});
+
+describe('printsBoardPages', () => {
+  it('is true only for crafts built on pegboards', () => {
+    expect(printsBoardPages('fuse_bead')).toBe(true);
+    expect(printsBoardPages('cross_stitch')).toBe(false);
+    expect(printsBoardPages('diamond')).toBe(false);
+    expect(printsBoardPages('color_by_number')).toBe(false);
   });
 });

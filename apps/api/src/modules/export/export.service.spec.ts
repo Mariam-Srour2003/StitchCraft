@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { StorageAdapter } from '../storage/storage-adapter';
@@ -98,5 +98,46 @@ describe('ExportService', () => {
       'application/pdf',
       'text/csv',
     ]);
+  });
+
+  describe('boardPages', () => {
+    const beadPattern = {
+      ...ownedPattern,
+      name: 'Sunny Día!',
+      type: 'fuse_bead',
+      width: 30,
+      height: 2,
+      grid: [[[0, 30]], [[0, 30]]],
+      meta: { createdFrom: 'blank', beadCatalogueId: 'hama-midi', boardPegs: 29 },
+    };
+
+    it('returns a board-pages PDF (map + one page per board) without storing it', async () => {
+      prisma.pattern.findUnique.mockResolvedValueOnce(beadPattern);
+
+      const { filename, pdf } = await service.boardPages('user-1', 'pattern-1', 'letter');
+
+      expect(filename).toBe('sunny-dia-boards-letter.pdf');
+      expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+      // 30 wide on 29-peg boards: A1 and a 1-column A2, plus the board map
+      expect((pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length).toBe(3);
+      expect(storage.put).not.toHaveBeenCalled();
+    });
+
+    it('refuses crafts without pegboards', async () => {
+      prisma.pattern.findUnique.mockResolvedValueOnce(ownedPattern);
+      await expect(service.boardPages('user-1', 'pattern-1', 'a4')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
+    it('checks ownership like the other exports', async () => {
+      prisma.pattern.findUnique.mockResolvedValueOnce({
+        ...beadPattern,
+        project: { userId: 'someone-else' },
+      });
+      await expect(service.boardPages('user-1', 'pattern-1', 'a4')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
   });
 });

@@ -38,7 +38,7 @@
             (valueChange)="selectTool($event)"
             ariaLabel="Backstitch tool"
           />
-          @if (store.type() === 'cross_stitch') {
+          @if (hasPartialStitches()) {
             <sc-segmented-toggle
               [options]="partialTools"
               [value]="store.tool()"
@@ -67,6 +67,11 @@
         <sc-button variant="secondary" [disabled]="exporting()" (pressed)="exportPattern()">
           {{ exporting() ? 'Exporting…' : 'Export' }}
         </sc-button>
+        @if (showBoardPages()) {
+          <sc-button variant="secondary" (pressed)="openBoardPages()">
+            Export board pages (PDF)
+          </sc-button>
+        }
       </sc-toolbar>
       <sc-size-readout
         [type]="store.type()"
@@ -228,6 +233,33 @@
           >
         </section>
 
+        @if (beadCheck(); as check) {
+          <section class="editor-page__panel" aria-labelledby="hold-heading">
+            <h2 id="hold-heading">Will it hold together?</h2>
+            @if (check.loose === 0 && check.pieces <= 1) {
+              <p class="editor-page__muted" role="status">
+                Yes: every bead touches another along a side, so it irons into one piece.
+              </p>
+            } @else {
+              @if (check.loose > 0) {
+                <p role="status">
+                  <strong
+                    >{{ check.loose }} {{ check.loose === 1 ? 'bead touches' : 'beads touch' }} no
+                    other bead along a side</strong
+                  >
+                  and will fall off after ironing: {{ check.where }}.
+                </p>
+              }
+              @if (check.pieces > 1) {
+                <p class="editor-page__muted">
+                  It irons into {{ check.pieces }} separate pieces. Fine for letters or a set of
+                  charms; join them with a row of beads if it should be one piece.
+                </p>
+              }
+            }
+          </section>
+        }
+
         @if (!store.stitchMode()) {
           <section class="editor-page__panel" aria-labelledby="tidy-heading">
             <h2 id="tidy-heading">Tidy</h2>
@@ -248,7 +280,7 @@
               </label>
               <sc-button variant="secondary" type="submit">Merge</sc-button>
             </form>
-            @if (store.type() === 'color_by_number') {
+            @if (paintsRegions()) {
               <form
                 class="editor-page__row"
                 (submit)="$event.preventDefault(); tidySmallAreas(areaInput.value)"
@@ -368,6 +400,33 @@
       </aside>
     </div>
   </div>
+
+  @if (boardPagesOpen()) {
+    <sc-modal heading="Board pages (PDF)" (closed)="closeBoardPages()">
+      <p>
+        A board map, then one page per pegboard at real size. Lay a printed page under a clear
+        pegboard and place each bead on its circle.
+      </p>
+      <p>
+        <strong>Print at 100% / Actual size — not "Fit to page".</strong> Check the 5 cm line on the
+        first page with a ruler.
+      </p>
+      <sc-segmented-toggle
+        [options]="boardPaperOptions"
+        [value]="boardPaper()"
+        (valueChange)="boardPaper.set($event)"
+        ariaLabel="Paper size"
+      />
+      @if (boardPagesError()) {
+        <p role="alert">{{ boardPagesError() }}</p>
+      }
+      <div class="editor-page__modal-actions">
+        <sc-button [disabled]="downloadingBoards()" (pressed)="downloadBoardPages()">
+          {{ downloadingBoards() ? 'Preparing…' : 'Download PDF' }}
+        </sc-button>
+      </div>
+    </sc-modal>
+  }
 
   @if (exportResult(); as result) {
     <sc-modal heading="Export ready" (closed)="closeExport()">
