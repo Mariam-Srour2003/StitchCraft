@@ -37,7 +37,7 @@ import {
   VisionAdvice,
 } from '@hobbygrid/types';
 
-import { encodeJpeg, loadImageFile } from '@app/core/browser/image-io';
+import { encodeJpeg, encodePng, loadImageFile } from '@app/core/browser/image-io';
 import { ConversionsApiService } from '@app/data-access/conversions-api.service';
 import {
   applyEdits,
@@ -47,6 +47,7 @@ import {
   downscale,
   editedAspect,
   hasEdits,
+  hasTransparency,
   NO_EDITS,
   PhotoAdjustments,
   PhotoEdits,
@@ -179,6 +180,10 @@ export class ConverterComponent {
   protected readonly cleanup = signal(true);
   protected readonly dither = signal<DitherMode>('none');
   protected readonly beadCatalogueId = signal(DEFAULT_BEAD_CATALOGUE_ID);
+  /** Pixel art: crisp edges, no blending, no cleanup; one cell per sprite pixel if wanted. */
+  protected readonly pixelArt = signal(false);
+  /** The photo has a transparent background (which becomes empty cells). */
+  private readonly transparentPhoto = signal(false);
   /** What one cell is, for the size labels: stitches, drills or beads. */
   protected readonly cellWord = computed(() => cellNoun(this.targetType()).toLowerCase());
   /** The chosen craft matches against a bead line, so the bead-line picker shows. */
@@ -187,6 +192,18 @@ export class ConverterComponent {
   protected readonly allowsBlending = computed(
     () => craftProfile(this.targetType()).converter.allowsDither,
   );
+  /**
+   * Pixel art that is an exact upscale of a smaller sprite: the sprite's own
+   * size, found by the photo check.
+   */
+  protected readonly spriteSize = computed(() =>
+    this.pixelArt() ? (this.analysis()?.spriteSize ?? null) : null,
+  );
+  /** The pattern is already one cell per sprite pixel. */
+  protected readonly usingSpriteSize = computed(() => {
+    const sprite = this.spriteSize();
+    return !!sprite && sprite.width === this.width() && sprite.height === this.height();
+  });
   /** Once the user picks a blending level, changing pattern type stops resetting it. */
   private ditherChosen = false;
 
@@ -240,7 +257,7 @@ export class ConverterComponent {
   protected readonly isEdited = computed(() => hasEdits(this.edits()));
 
   /** One cached upload per set of edits, so checking and converting reuse it. */
-  private uploadCache: { edits: PhotoEdits; blob: Promise<Blob> } | null = null;
+  private uploadCache: { edits: PhotoEdits; png: boolean; blob: Promise<Blob> } | null = null;
 
   constructor() {
     this.conversionsApi
@@ -289,6 +306,7 @@ export class ConverterComponent {
       const working = await loadImageFile(file, WORKING_SIZE);
       this.selectedFile.set(file);
       this.working.set(working);
+      this.transparentPhoto.set(hasTransparency(working));
       this.display.set(downscale(working, DISPLAY_SIZE));
       this.edits.set(NO_EDITS);
       this.cropShape.set('free');
@@ -421,6 +439,20 @@ export class ConverterComponent {
     this.requestAnalysis();
   }
 
+  setPixelArt(on: boolean): void {
+    this.pixelArt.set(on);
+    this.requestAnalysis();
+  }
+
+  /** One cell per sprite pixel: the sprite's own size, exactly. */
+  useSpriteSize(): void {
+    const sprite = this.spriteSize();
+    if (!sprite) return;
+    this.width.set(clampDimension(sprite.width));
+    this.height.set(clampDimension(sprite.height));
+    this.requestAnalysis();
+  }
+
   /** Width / height of the photo as it will be converted. */
   private photoAspect(): number {
     const working = this.working();
@@ -545,25 +577,32 @@ export class ConverterComponent {
       cleanup: this.cleanup(),
       dither: this.dither(),
       ...(this.usesBeads() ? { beadCatalogueId: this.beadCatalogueId() } : {}),
+      ...(this.pixelArt() ? { pixelArt: true } : {}),
     };
   }
 
   /**
    * The photo to send: the original file when nothing was edited (full
    * quality; the API applies its EXIF rotation), otherwise the edited
-   * working copy as a JPEG.
+   * working copy - as a PNG for pixel art (JPEG would smear its hard edges)
+   * or a transparent background (JPEG has none), else as a JPEG.
    */
   private photoForUpload(): Promise<Blob> {
     const file = this.selectedFile();
     const working = this.working();
     const edits = this.edits();
+    const png = this.pixelArt() || this.transparentPhoto();
     if (!file || !working) return Promise.reject(new Error('No photo'));
-    if (this.uploadCache?.edits === edits) return this.uploadCache.blob;
+    if (this.uploadCache?.edits === edits && this.uploadCache.png === png) {
+      return this.uploadCache.blob;
+    }
     const blob =
       !hasEdits(edits) && file.size <= MAX_ORIGINAL_UPLOAD
         ? Promise.resolve<Blob>(file)
-        : encodeJpeg(applyEdits(working, edits));
-    this.uploadCache = { edits, blob };
+        : png
+          ? encodePng(applyEdits(working, edits))
+          : encodeJpeg(applyEdits(working, edits));
+    this.uploadCache = { edits, png, blob };
     return blob;
   }
 

@@ -6,7 +6,7 @@ import { of, Subject, throwError } from 'rxjs';
 
 import type { ConversionJob, ImageAnalysis } from '@hobbygrid/types';
 
-import { encodeJpeg, loadImageFile } from '@app/core/browser/image-io';
+import { encodeJpeg, encodePng, loadImageFile } from '@app/core/browser/image-io';
 import { ConversionsApiService } from '@app/data-access/conversions-api.service';
 import type { RgbaImage } from '@app/domain/image/image-ops';
 
@@ -15,11 +15,13 @@ import { ANALYSIS_DEBOUNCE_MS, ConverterComponent, POLL_INTERVAL_MS } from './co
 jest.mock('@app/core/browser/image-io', () => ({
   loadImageFile: jest.fn(),
   encodeJpeg: jest.fn(),
+  encodePng: jest.fn(),
   paintToCanvas: jest.fn(),
 }));
 
 const loadImage = loadImageFile as jest.Mock;
 const encode = encodeJpeg as jest.Mock;
+const encodeAsPng = encodePng as jest.Mock;
 
 /** A 300x200 photo (3:2). */
 const photo = (): RgbaImage => ({
@@ -105,6 +107,7 @@ describe('ConverterComponent', () => {
   beforeEach(async () => {
     loadImage.mockReset().mockResolvedValue(photo());
     encode.mockReset().mockResolvedValue(new Blob(['jpeg'], { type: 'image/jpeg' }));
+    encodeAsPng.mockReset().mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
 
     conversionsApi = {
       create: jest.fn(),
@@ -304,6 +307,107 @@ describe('ConverterComponent', () => {
     component.setTargetType('color_by_number');
     fixture.detectChanges();
     expect(blendingShown()).toBe(false);
+  });
+
+  describe('pixel art', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const checkbox = () => el().querySelector('[data-testid="pixel-art"]') as HTMLInputElement;
+    const blendingShown = () => el().textContent?.includes('Colour blending') ?? false;
+
+    async function turnOnPixelArt(): Promise<void> {
+      checkbox().checked = true;
+      checkbox().dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+    }
+
+    it('is a checkbox with a one-line hint, off by default and not sent when off', async () => {
+      await selectPhoto();
+      await settle();
+      expect(checkbox()).not.toBeNull();
+      expect(checkbox().checked).toBe(false);
+      expect(checkbox().closest('label')?.textContent).toContain('keep hard edges');
+      expect(conversionsApi.analyze.mock.calls[0][1]).not.toHaveProperty('pixelArt');
+    });
+
+    it('when checked: re-checks the photo in pixel-art mode, hides blending, disables clean up', async () => {
+      await selectPhoto();
+      fixture.detectChanges();
+      expect(blendingShown()).toBe(true);
+      conversionsApi.analyze.mockClear();
+
+      await turnOnPixelArt();
+
+      expect(component['pixelArt']()).toBe(true);
+      expect(conversionsApi.analyze).toHaveBeenCalledTimes(1);
+      expect(conversionsApi.analyze.mock.calls[0][1]).toMatchObject({ pixelArt: true });
+      expect(blendingShown()).toBe(false);
+      const cleanupBox = Array.from(el().querySelectorAll('input[type="checkbox"]')).find((box) =>
+        box.closest('label')?.textContent?.includes('Clean up'),
+      ) as HTMLInputElement;
+      expect(cleanupBox.disabled).toBe(true);
+      expect(cleanupBox.checked).toBe(false);
+
+      component.setPixelArt(false);
+      fixture.detectChanges();
+      expect(blendingShown()).toBe(true);
+      expect(cleanupBox.disabled).toBe(false);
+      expect(cleanupBox.checked).toBe(true);
+    });
+
+    it('shows the detected sprite size and uses it as the pattern size', async () => {
+      conversionsApi.analyze.mockImplementation(() =>
+        of(makeAnalysis({ spriteSize: { width: 16, height: 16 } })),
+      );
+      await selectPhoto();
+      await settle();
+      fixture.detectChanges();
+      // Only in pixel-art mode.
+      expect(el().querySelector('[data-testid="sprite-size"]')).toBeNull();
+
+      await turnOnPixelArt();
+      const panel = el().querySelector('[data-testid="sprite-size"]') as HTMLElement;
+      expect(panel.textContent).toContain('16×16 sprite');
+      const button = panel.querySelector('button') as HTMLButtonElement;
+      expect(button.textContent).toContain('Use 16 × 16');
+
+      button.click();
+      fixture.detectChanges();
+      expect([component['width'](), component['height']()]).toEqual([16, 16]);
+      expect(panel.querySelector('button')).toBeNull();
+      expect(panel.textContent).toContain('One cell per sprite pixel');
+    });
+
+    it('sends pixelArt with the conversion', async () => {
+      conversionsApi.create.mockReturnValueOnce(of({ jobId: 'job-1' }));
+      conversionsApi.get.mockReturnValue(of(makeJob()));
+      await selectPhoto();
+      component.setPixelArt(true);
+      await component.startConversion();
+      expect(conversionsApi.create.mock.calls[0][2]).toMatchObject({ pixelArt: true });
+    });
+
+    it('uploads an edited picture as a PNG, so hard edges stay hard', async () => {
+      await selectPhoto();
+      component.setPixelArt(true);
+      component.rotate(90);
+      await settle();
+      expect(encodeAsPng).toHaveBeenCalledTimes(1);
+      expect(encode).not.toHaveBeenCalled();
+      expect(conversionsApi.analyze.mock.calls.at(-1)?.[0].type).toBe('image/png');
+    });
+  });
+
+  it('uploads an edited picture with a transparent background as a PNG, keeping it', async () => {
+    const transparent = photo();
+    transparent.data.fill(0, 3, 4); // first pixel fully transparent
+    loadImage.mockResolvedValueOnce(transparent);
+    await selectPhoto();
+    component.setAdjustment('brightness', 20);
+    await settle();
+    expect(encodeAsPng).toHaveBeenCalledTimes(1);
+    expect(encode).not.toHaveBeenCalled();
   });
 
   it('"apply all" crops first, then sizes to the new shape', async () => {

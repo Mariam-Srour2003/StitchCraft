@@ -217,7 +217,8 @@
           <label class="converter-page__check">
             <input
               type="checkbox"
-              [checked]="cleanup()"
+              [checked]="cleanup() && !pixelArt()"
+              [disabled]="pixelArt()"
               (change)="setCleanup($any($event.target).checked)"
             />
             <span
@@ -226,7 +227,34 @@
             >
           </label>
 
-          @if (allowsBlending()) {
+          <label class="converter-page__check">
+            <input
+              type="checkbox"
+              data-testid="pixel-art"
+              [checked]="pixelArt()"
+              (change)="setPixelArt($any($event.target).checked)"
+            />
+            <span
+              ><strong>Pixel art</strong> - keep hard edges and exact colours: no blending, no clean
+              up</span
+            >
+          </label>
+          @if (spriteSize(); as sprite) {
+            <div class="converter-page__sprite" data-testid="sprite-size">
+              <span class="converter-page__hint"
+                >This looks like a {{ sprite.width }}×{{ sprite.height }} sprite scaled up.</span
+              >
+              @if (usingSpriteSize()) {
+                <span class="converter-page__hint">One cell per sprite pixel.</span>
+              } @else {
+                <sc-button variant="secondary" (pressed)="useSpriteSize()"
+                  >Use {{ sprite.width }} × {{ sprite.height }} (one per pixel)</sc-button
+                >
+              }
+            </div>
+          }
+
+          @if (allowsBlending() && !pixelArt()) {
             <div class="converter-page__field">
               <span>Colour blending</span>
               <sc-segmented-toggle

@@ -5,7 +5,12 @@ import sharp from 'sharp';
 import type { AnalyzeImageParams } from '@hobbygrid/types';
 
 import type { ImageMeasurements } from './analyze-image';
-import { adviseFromMeasurements, analyzeImage, headAndShoulders } from './analyze-image';
+import {
+  adviseFromMeasurements,
+  analyzeImage,
+  findSpriteSize,
+  headAndShoulders,
+} from './analyze-image';
 
 const target = (over: Partial<AnalyzeImageParams> = {}): AnalyzeImageParams => ({
   targetType: 'cross_stitch',
@@ -132,6 +137,27 @@ describe('adviseFromMeasurements', () => {
     expect(result.suggested).toMatchObject({ cleanup: true, enhance: true });
   });
 
+  describe('pixel art', () => {
+    it('never suggests cleanup or warns about single pixels, which are deliberate', () => {
+      const t = target({ pixelArt: true, width: 16, height: 16, dither: 'full' });
+      const result = adviseFromMeasurements(goodPhoto({ confetti: 0.3 }), t);
+      const found = result.advice.map((a) => a.code);
+      expect(found).not.toContain('confetti');
+      expect(found).not.toContain('blending');
+      expect(found).not.toContain('small-pattern');
+      expect(result.advice.some((a) => a.fix?.kind === 'cleanup')).toBe(false);
+    });
+
+    it('passes on the detected sprite size, only in pixel-art mode', () => {
+      const m = goodPhoto({ spriteSize: { width: 16, height: 16 } });
+      expect(adviseFromMeasurements(m, target({ pixelArt: true })).spriteSize).toEqual({
+        width: 16,
+        height: 16,
+      });
+      expect(adviseFromMeasurements(m, target()).spriteSize).toBeUndefined();
+    });
+  });
+
   it('for paint by number, warns about tiny regions instead of confetti', () => {
     const pbn = target({ targetType: 'color_by_number', colorCount: 30 });
     const result = adviseFromMeasurements(goodPhoto({ averageRegionSize: 2, confetti: 0.3 }), pbn);
@@ -205,5 +231,49 @@ describe('analyzeImage (real photo)', () => {
     const result = await analyzeImage(tiny, target({ width: 40, height: 40 }));
     expect(result.faces).toEqual([]);
     expect(result.advice[0].code).toBe('low-resolution');
+  });
+
+  describe('pixel art and transparency', () => {
+    /** A 4x4 sprite (red square on a transparent ground) scaled 16x. */
+    const sprite = () => {
+      const size = 64;
+      const data = Buffer.alloc(size * size * 4);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const inside = x >= 16 && x < 48 && y >= 16 && y < 48;
+          data.set(inside ? [220, 30, 30, 255] : [0, 0, 0, 0], (y * size + x) * 4);
+        }
+      }
+      return sharp(data, { raw: { width: size, height: size, channels: 4 } })
+        .png()
+        .toBuffer();
+    };
+
+    it('detects the sprite size in pixel-art mode', async () => {
+      const result = await analyzeImage(
+        await sprite(),
+        target({ width: 64, height: 64, pixelArt: true }),
+      );
+      expect(result.spriteSize).toEqual({ width: 4, height: 4 });
+      const plain = await analyzeImage(await sprite(), target({ width: 64, height: 64 }));
+      expect(plain.spriteSize).toBeUndefined();
+    });
+
+    it('findSpriteSize: null for a photo', async () => {
+      expect(await findSpriteSize(photo)).toBeNull();
+      expect(await findSpriteSize(await sprite())).toEqual({ width: 4, height: 4 });
+    });
+
+    it('leaves the transparent background empty (transparent) in the preview', async () => {
+      const result = await analyzeImage(await sprite(), target({ width: 4, height: 4 }));
+      expect(result.metrics.colorsUsed).toBe(1);
+      const png = Buffer.from(result.preview.dataUrl.split(',')[1], 'base64');
+      const { data, info } = await sharp(png)
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const alpha = (x: number, y: number) => data[(y * info.width + x) * info.channels + 3];
+      expect([alpha(0, 0), alpha(1, 1), alpha(3, 3)]).toEqual([0, 255, 0]);
+    });
   });
 });

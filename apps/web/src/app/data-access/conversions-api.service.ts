@@ -65,5 +65,6 @@ function imageForm(file: Blob, fileName: string, params: AnalyzeImageParams): Fo
   if (params.enhance !== undefined) formData.append('enhance', String(params.enhance));
   if (params.cleanup !== undefined) formData.append('cleanup', String(params.cleanup));
   if (params.dither !== undefined) formData.append('dither', params.dither);
+  if (params.pixelArt !== undefined) formData.append('pixelArt', String(params.pixelArt));
   return formData;
 }

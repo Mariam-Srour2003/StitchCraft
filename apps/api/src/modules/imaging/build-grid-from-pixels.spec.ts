@@ -1,11 +1,21 @@
+import { DMC_COLORS } from '@hobbygrid/color';
 import type { Rgb } from '@hobbygrid/types';
-import { decodeGrid } from '@hobbygrid/types';
+import { decodeGrid, EMPTY_CELL } from '@hobbygrid/types';
 
 import {
   buildGridFromPixels,
   conversionCatalogue,
+  effectiveCleanup,
   effectiveDither,
 } from './build-grid-from-pixels';
+
+const dmc = (code: string) => {
+  const color = DMC_COLORS.find((c) => c.code === code);
+  if (!color) throw new Error(`DMC ${code} missing`);
+  return color;
+};
+const DMC_310 = dmc('310');
+const DMC_B5200 = dmc('B5200');
 
 function solidBlock(color: Rgb, count: number): Rgb[] {
   return Array.from({ length: count }, () => ({ ...color }));
@@ -226,5 +236,135 @@ describe('buildGridFromPixels', () => {
     expect(pbn.cleanup?.regionsMerged).toBe(1);
     const rows = decodeGrid(pbn.grid, 10);
     expect(rows[4][1]).toBe(rows[0][0]); // clump is red now
+  });
+
+  describe('transparent pixels', () => {
+    const RED = { r: 220, g: 20, b: 20 };
+    const BLUE = { r: 20, g: 20, b: 220 };
+    const WHITE = { r: 255, g: 255, b: 255 };
+    const GREEN = { r: 20, g: 200, b: 40 };
+
+    /** 10x10: a red square with a blue stripe, on a transparent border two cells wide. */
+    function sprite(hidden: Rgb = WHITE) {
+      const pixels: Rgb[] = [];
+      const transparent = new Uint8Array(100);
+      for (let y = 0; y < 10; y++) {
+        for (let x = 0; x < 10; x++) {
+          const inside = x >= 2 && x < 8 && y >= 2 && y < 8;
+          if (!inside) transparent[y * 10 + x] = 1;
+          pixels.push(!inside ? hidden : y === 4 ? BLUE : RED);
+        }
+      }
+      return { pixels, transparent };
+    }
+
+    it('become empty cells', () => {
+      const { pixels, transparent } = sprite();
+      const { grid, palette } = buildGridFromPixels(pixels, 10, 10, 4, { transparent });
+      const rows = decodeGrid(grid, 10);
+      for (let y = 0; y < 10; y++) {
+        for (let x = 0; x < 10; x++) {
+          const empty = rows[y][x] === EMPTY_CELL;
+          expect(empty).toBe(!!transparent[y * 10 + x]);
+        }
+      }
+      expect(palette).toHaveLength(2);
+    });
+
+    it('take no part in choosing the palette', () => {
+      // The same threads as converting the opaque square alone: neither a
+      // loud green hidden under the transparency nor white (no white border
+      // of beads around a sprite) costs a colour.
+      const inner = sprite().pixels.filter((_, i) => !sprite().transparent[i]);
+      const alone = buildGridFromPixels(inner, 6, 6, 3).palette.map((p) => p.color.code);
+      expect(alone).toHaveLength(2);
+      for (const hidden of [GREEN, WHITE]) {
+        const { pixels, transparent } = sprite(hidden);
+        const { palette } = buildGridFromPixels(pixels, 10, 10, 3, { transparent });
+        expect(palette.map((p) => p.color.code)).toEqual(alone);
+      }
+    });
+
+    it('blending neither leaks into them nor carries error across them', () => {
+      // Dark grey on the left, light grey on the right, a transparent column
+      // between: with blending and no gap the right column picks up the left
+      // column's error and some of its stitches go dark.
+      const width = 3;
+      const height = 30;
+      const pixels: Rgb[] = [];
+      const transparent = new Uint8Array(width * height);
+      for (let y = 0; y < height; y++) {
+        pixels.push({ r: 100, g: 100, b: 100 }, { r: 0, g: 0, b: 0 }, { r: 200, g: 200, b: 200 });
+        transparent[y * width + 1] = 1;
+      }
+      const catalogue = [DMC_310, DMC_B5200];
+      const { grid, palette } = buildGridFromPixels(pixels, width, height, 2, {
+        transparent,
+        dither: 'full',
+        catalogue,
+      });
+      const rows = decodeGrid(grid, width);
+      const white = palette.findIndex((p) => p.color.code === 'B5200');
+      expect(rows.every((row) => row[1] === EMPTY_CELL)).toBe(true);
+      expect(rows.every((row) => row[2] === white)).toBe(true);
+      expect(new Set(rows.map((row) => row[0])).size).toBe(2); // the grey still blends
+    });
+
+    it('stay empty through cleanup, and never fill a lone stitch next to them', () => {
+      const { pixels, transparent } = sprite();
+      // A single blue stitch on the red, touching the transparent border.
+      pixels[2 * 10 + 2] = BLUE;
+      const result = buildGridFromPixels(pixels, 10, 10, 4, {
+        transparent,
+        cleanup: true,
+        minRegionSize: 3,
+      });
+      const rows = decodeGrid(result.grid, 10);
+      for (let i = 0; i < 100; i++) {
+        expect(rows[Math.floor(i / 10)][i % 10] === EMPTY_CELL).toBe(!!transparent[i]);
+      }
+      expect(result.cleanup?.strayStitchesRemoved).toBe(1);
+    });
+
+    it('an image that is all transparent becomes an empty pattern', () => {
+      const result = buildGridFromPixels(solidBlock(RED, 4), 2, 2, 4, {
+        transparent: new Uint8Array([1, 1, 1, 1]),
+        cleanup: true,
+        dither: 'full',
+      });
+      expect(result.palette).toEqual([]);
+      expect(decodeGrid(result.grid, 2).every((row) => row.every((v) => v === EMPTY_CELL))).toBe(
+        true,
+      );
+    });
+
+    it('with no transparent pixel, converts exactly as without a mask', () => {
+      const pixels = Array.from({ length: 400 }, (_, i) => ({
+        r: (i * 7) % 256,
+        g: (i * 13) % 256,
+        b: (i * 29) % 256,
+      }));
+      for (const options of [{}, { dither: 'light' as const, cleanup: true }]) {
+        expect(
+          buildGridFromPixels(pixels, 20, 20, 8, { ...options, transparent: new Uint8Array(400) }),
+        ).toEqual(buildGridFromPixels(pixels, 20, 20, 8, options));
+      }
+    });
+
+    it('rejects a mask of the wrong length', () => {
+      expect(() =>
+        buildGridFromPixels(solidBlock(RED, 4), 2, 2, 2, { transparent: new Uint8Array(3) }),
+      ).toThrow();
+    });
+  });
+
+  describe('pixel art', () => {
+    it('never blends and never cleans up', () => {
+      expect(effectiveDither('cross_stitch', 'full', true)).toBe('none');
+      expect(effectiveDither('diamond', 'light', false)).toBe('light');
+      expect(effectiveCleanup(true, true)).toBe(false);
+      expect(effectiveCleanup(true, false)).toBe(true);
+      expect(effectiveCleanup(undefined)).toBe(false);
+    });
   });
 });

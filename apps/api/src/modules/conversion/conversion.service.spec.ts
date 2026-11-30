@@ -80,6 +80,17 @@ describe('ConversionsService', () => {
       expect(jobOptions.jobId).toBe('job-1'); // DB row id and BullMQ job id are kept in sync
     });
 
+    it('stores the pixel-art setting with the job params', async () => {
+      prisma.project.findUnique.mockResolvedValue({ id: 'proj-1', userId: 'user-1' });
+      prisma.conversionJob.create.mockResolvedValue({ id: 'job-1' });
+
+      await service.create('user-1', { ...dto, pixelArt: true }, file);
+      expect(prisma.conversionJob.create.mock.calls[0][0].data.params.pixelArt).toBe(true);
+
+      await service.create('user-1', dto, file);
+      expect(prisma.conversionJob.create.mock.calls[1][0].data.params.pixelArt).toBeUndefined();
+    });
+
     it('derives the pattern name from the uploaded filename', async () => {
       prisma.project.findUnique.mockResolvedValueOnce({ id: 'proj-1', userId: 'user-1' });
       prisma.conversionJob.create.mockResolvedValueOnce({ id: 'job-1' });
