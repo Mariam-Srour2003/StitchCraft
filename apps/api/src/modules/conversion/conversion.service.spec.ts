@@ -2,7 +2,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { StorageAdapter } from '../storage/storage-adapter';
-import { ConversionsService } from './conversion.service';
+import { ConversionsService, storageSafeFileName } from './conversion.service';
 
 describe('ConversionsService', () => {
   let service: ConversionsService;
@@ -127,6 +127,20 @@ describe('ConversionsService', () => {
       const job = await service.findOne('user-1', 'job-1');
       expect(job.progress).toBe(42);
       expect(job.resultPatternId).toBeUndefined();
+    });
+  });
+
+  describe('storageSafeFileName', () => {
+    it('keeps ordinary names', () => {
+      expect(storageSafeFileName('cat.png')).toBe('cat.png');
+    });
+
+    it('cannot steer the storage key elsewhere', () => {
+      expect(storageSafeFileName('../../etc/passwd')).toBe('passwd');
+      expect(storageSafeFileName('..\\..\\boot.ini')).toBe('boot.ini');
+      expect(storageSafeFileName('..')).toBe('upload');
+      expect(storageSafeFileName('my photo\u0000.png')).toBe('my_photo_.png');
+      expect(storageSafeFileName('')).toBe('upload');
     });
   });
 });

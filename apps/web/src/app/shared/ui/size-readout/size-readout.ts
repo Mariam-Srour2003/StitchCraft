@@ -1,8 +1,8 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { boardsNeeded } from '@stitchcraft/color';
-import { PatternType } from '@stitchcraft/types';
+import { boardsNeeded, craftProfile } from '@hobbygrid/color';
+import { PatternType } from '@hobbygrid/types';
 
 import { cellNoun } from '@app/domain/pattern/pattern-rules';
 
@@ -29,7 +29,7 @@ export class SizeReadout {
 
   protected readonly boards = computed(() => {
     const pegs = this.boardPegs();
-    return this.type() === 'fuse_bead' && pegs
+    return craftProfile(this.type()).boardGuides && pegs
       ? boardsNeeded(this.width(), this.height(), pegs)
       : null;
   });
@@ -39,8 +39,13 @@ export class SizeReadout {
   );
 
   protected readonly unitLabel = computed(() => {
-    if (this.type() === 'diamond') return `${this.unitSize()}mm drills`;
-    if (this.type() === 'fuse_bead') return `${this.unitSize()}mm beads`;
-    return `${this.unitSize()}-count Aida`;
+    switch (craftProfile(this.type()).sizing) {
+      case 'drill-size':
+        return `${this.unitSize()}mm drills`;
+      case 'bead-line':
+        return `${this.unitSize()}mm beads`;
+      case 'fabric-count':
+        return `${this.unitSize()}-count Aida`;
+    }
   });
 }

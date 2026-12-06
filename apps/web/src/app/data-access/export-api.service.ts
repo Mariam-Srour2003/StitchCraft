@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { ExportResponse } from '@stitchcraft/types';
+import { ExportResponse } from '@hobbygrid/types';
 
 import { ApiClient } from '@app/core/api/api-client.service';
 
@@ -11,5 +11,10 @@ export class ExportApiService {
 
   create(patternId: string): Observable<ExportResponse> {
     return this.api.post<ExportResponse>(`/exports/${patternId}`, {});
+  }
+
+  /** Fresh signed links for the pattern's last export (links expire; see ExportResponse). */
+  links(patternId: string): Observable<ExportResponse> {
+    return this.api.get<ExportResponse>(`/exports/${patternId}`);
   }
 }

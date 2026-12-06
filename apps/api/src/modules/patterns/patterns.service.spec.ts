@@ -1,8 +1,17 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 
-import { decodeGrid } from '@stitchcraft/types';
+import { decodeGrid } from '@hobbygrid/types';
 
+import type { FakeRecords } from '../../../test/fake-stored-records';
+import {
+  allKeys,
+  asPrismaService,
+  fakePrisma,
+  putAll,
+  tempStorage,
+} from '../../../test/fake-stored-records';
 import type { PrismaService } from '../../prisma/prisma.service';
+import { StoredFilesService } from '../storage/stored-files.service';
 import { PatternsService } from './patterns.service';
 
 describe('PatternsService', () => {
@@ -29,7 +38,10 @@ describe('PatternsService', () => {
         delete: jest.fn(),
       },
     };
-    service = new PatternsService(prisma as unknown as PrismaService);
+    service = new PatternsService(
+      prisma as unknown as PrismaService,
+      {} as unknown as StoredFilesService, // not used outside remove (tested below)
+    );
   });
 
   describe('create', () => {
@@ -374,6 +386,116 @@ describe('PatternsService', () => {
           grid: [[[null, 2]], [[null, 2]]],
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('remove (stored files)', () => {
+    const photo = 'uploads/user-1/abc-cat.jpg';
+    let storage: Awaited<ReturnType<typeof tempStorage>>['storage'];
+    let cleanup: () => Promise<void>;
+    let records: FakeRecords;
+    let db: ReturnType<typeof fakePrisma>;
+    let storedFiles: StoredFilesService;
+    let patterns: PatternsService;
+
+    beforeEach(async () => {
+      ({ storage, cleanup } = await tempStorage());
+      records = {
+        projects: [{ id: 'proj-1', userId: 'user-1', sourceImageRef: null }],
+        patterns: [
+          { id: 'pat-1', projectId: 'proj-1', meta: { sourceConversionJobId: 'job-1' } },
+          { id: 'pat-2', projectId: 'proj-1', meta: { createdFrom: 'blank' } },
+        ],
+        conversionJobs: [
+          {
+            id: 'job-1',
+            userId: 'user-1',
+            status: 'completed',
+            params: { sourceImageRef: photo },
+            resultPatternId: 'pat-1',
+          },
+        ],
+      };
+      db = fakePrisma(records);
+      storedFiles = new StoredFilesService(asPrismaService(db), storage);
+      patterns = new PatternsService(asPrismaService(db), storedFiles);
+      await putAll(storage, [
+        'exports/pat-1/chart.pdf',
+        'exports/pat-1/materials.csv',
+        'exports/pat-2/chart.pdf',
+        photo,
+      ]);
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(async () => {
+      jest.restoreAllMocks();
+      await cleanup();
+    });
+
+    it('deletes the row, then its exports and its source photo', async () => {
+      await patterns.remove('user-1', 'pat-1');
+
+      expect(records.patterns.map((p) => p.id)).toEqual(['pat-2']);
+      expect(await allKeys(storage)).toEqual(['exports/pat-2/chart.pdf']);
+    });
+
+    it('deletes the row before touching any file', async () => {
+      const order: string[] = [];
+      db.pattern.delete.mockImplementationOnce(async () => {
+        order.push('row');
+        records.patterns = records.patterns.filter((p) => p.id !== 'pat-1');
+      });
+      jest.spyOn(storage, 'deleteFolder').mockImplementation(async () => {
+        order.push('files');
+      });
+
+      await patterns.remove('user-1', 'pat-1');
+
+      expect(db.$transaction).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(['row', 'files']);
+    });
+
+    it('keeps the photo while a duplicate made from the same conversion still exists', async () => {
+      records.patterns.push({
+        id: 'pat-1-copy',
+        projectId: 'proj-1',
+        meta: { sourceConversionJobId: 'job-1' },
+      });
+
+      await patterns.remove('user-1', 'pat-1');
+
+      expect(await allKeys(storage)).toEqual(['exports/pat-2/chart.pdf', photo]);
+
+      // ...and deletes it with the last pattern that used it.
+      await patterns.remove('user-1', 'pat-1-copy');
+      expect(await allKeys(storage)).toEqual(['exports/pat-2/chart.pdf']);
+    });
+
+    it('still succeeds (row gone, error logged) when storage fails', async () => {
+      jest.spyOn(storage, 'deleteFolder').mockRejectedValue(new Error('EACCES'));
+      jest.spyOn(storage, 'delete').mockRejectedValue(new Error('EACCES'));
+      const errors = jest.spyOn(Logger.prototype, 'error');
+
+      await expect(patterns.remove('user-1', 'pat-1')).resolves.toBeUndefined();
+
+      expect(records.patterns.map((p) => p.id)).toEqual(['pat-2']);
+      expect(errors).toHaveBeenCalledWith(expect.stringContaining('EACCES'));
+    });
+
+    it('leaves every file alone when the row cannot be deleted', async () => {
+      db.pattern.delete.mockRejectedValueOnce(new Error('db down'));
+
+      await expect(patterns.remove('user-1', 'pat-1')).rejects.toThrow('db down');
+
+      expect(await allKeys(storage)).toContain('exports/pat-1/chart.pdf');
+      expect(await allKeys(storage)).toContain(photo);
+    });
+
+    it("refuses another user's pattern and deletes nothing", async () => {
+      await expect(patterns.remove('intruder', 'pat-1')).rejects.toBeInstanceOf(ForbiddenException);
+      expect(records.patterns).toHaveLength(2);
+      expect(await allKeys(storage)).toHaveLength(4);
     });
   });
 });
