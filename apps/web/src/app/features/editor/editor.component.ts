@@ -10,7 +10,8 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { backstitchLength, ExportResponse, isDmcColor } from '@stitchcraft/types';
+import { compatibleCatalogues, convertPattern } from '@hobbygrid/color';
+import { backstitchLength, catalogueLabel, ExportResponse, isDmcColor } from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
@@ -25,8 +26,18 @@ import {
   boardPegsFor,
   boldLineInterval,
   cellNoun,
+  hasPartialStitches,
+  paintsRegions,
   physicalUnit,
+  usesBeads,
 } from '@app/domain/pattern/pattern-rules';
+import {
+  beadName,
+  DELTA_E_HINT,
+  formatDeltaE,
+  matchQualityTone,
+} from '@app/domain/pattern/bead-substitutes';
+import { beadStructure } from '@app/domain/pattern/bead-structure';
 import { BeadColorSearchComponent } from '@app/shared/bead-color-search/bead-color-search.component';
 import { GridCanvas, GridCanvasTool } from '@app/shared/canvas/grid-canvas';
 import {
@@ -37,6 +48,7 @@ import {
   RenderMode,
 } from '@app/shared/canvas/grid-render-math';
 import { DmcThreadSearchComponent } from '@app/shared/dmc-thread-search/dmc-thread-search.component';
+import { Badge } from '@app/shared/ui/badge/badge';
 import { Button } from '@app/shared/ui/button/button';
 import { ColorPicker } from '@app/shared/ui/color-picker/color-picker';
 import { IconButton } from '@app/shared/ui/icon-button/icon-button';
@@ -110,6 +122,7 @@ const ZOOM_STEP = 25;
   selector: 'sc-editor',
   standalone: true,
   imports: [
+    Badge,
     BeadColorSearchComponent,
     Button,
     ColorPicker,
@@ -177,15 +190,105 @@ export class EditorComponent {
     boldLineInterval(this.store.type(), this.store.meta()),
   );
 
+  /** Half and quarter stitches exist only for crafts that have them (cross-stitch). */
+  protected readonly hasPartialStitches = computed(() => hasPartialStitches(this.store.type()));
+  /** Paint-by-number patterns get the region tidy controls. */
+  protected readonly paintsRegions = computed(() => paintsRegions(this.store.type()));
+
   /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
   protected readonly boardPegs = computed(() =>
-    this.store.type() === 'fuse_bead' ? boardPegsFor(this.store.meta()) : null,
+    usesBeads(this.store.type()) ? boardPegsFor(this.store.meta()) : null,
   );
+
+  /**
+   * Fuse beads: will it hold together once ironed? Beads fuse only where
+   * their sides touch, so lone and corner-only beads fall off.
+   */
+  protected readonly beadCheck = computed(() => {
+    if (!usesBeads(this.store.type())) return null;
+    const { loose, pieces } = beadStructure(
+      this.store.grid(),
+      this.store.width(),
+      this.store.height(),
+    );
+    const shown = loose.slice(0, 6).map((c) => `column ${c.x + 1}, row ${c.y + 1}`);
+    return {
+      loose: loose.length,
+      pieces,
+      where: shown.join('; ') + (loose.length > shown.length ? '; …' : ''),
+    };
+  });
 
   /** The bead line a fuse-bead pattern draws its colours from. */
   protected readonly beadCatalogue = computed(() =>
-    this.store.type() === 'fuse_bead' ? beadCatalogueFor(this.store.meta()) : null,
+    usesBeads(this.store.type()) ? beadCatalogueFor(this.store.meta()) : null,
   );
+
+  // ---- Switch bead brand ------------------------------------------------------
+
+  protected readonly deltaEHint = DELTA_E_HINT;
+  protected readonly formatDeltaE = formatDeltaE;
+  protected readonly beadName = beadName;
+  protected readonly qualityTone = matchQualityTone;
+  protected readonly colorLabel = catalogueLabel;
+
+  /** Whether the "Switch bead brand" dialog is open. */
+  protected readonly switchOpen = signal(false);
+  protected readonly switchTargetId = signal<string | null>(null);
+  /** What the last switch did, shown under the palette. */
+  protected readonly switchMessage = signal<string | null>(null);
+
+  /** Bead lines this pattern can move to: same bead size, so the same pegboards. */
+  protected readonly switchOptions = computed(() => {
+    const current = this.beadCatalogue();
+    return current ? compatibleCatalogues(current) : [];
+  });
+
+  protected readonly switchTarget = computed(
+    () => this.switchOptions().find((c) => c.id === this.switchTargetId()) ?? null,
+  );
+
+  /** What switching would do to each palette colour, before anything changes. */
+  protected readonly switchPreview = computed(() => {
+    const target = this.switchTarget();
+    if (!target) return null;
+    const palette = this.store.palette();
+    const conversion = convertPattern(
+      palette.map((entry) => entry.color),
+      target,
+    );
+    return {
+      target,
+      conversion,
+      rows: conversion.steps.map((step) => ({ entry: palette[step.from], step })),
+      merges: conversion.merges.map((merge) => ({
+        color: merge.color,
+        symbols: merge.from.map((i) => palette[i].symbol),
+      })),
+    };
+  });
+
+  openSwitch(): void {
+    this.switchTargetId.set(this.switchOptions()[0]?.id ?? null);
+    this.switchMessage.set(null);
+    this.switchOpen.set(true);
+  }
+
+  closeSwitch(): void {
+    this.switchOpen.set(false);
+  }
+
+  confirmSwitch(): void {
+    const target = this.switchTarget();
+    const from = this.beadCatalogue();
+    if (!target || !from) return;
+    if (this.store.switchBeadLine(target)) {
+      this.switchMessage.set(
+        `Switched to ${target.line} beads. Undo brings back the ${from.line} colours.`,
+      );
+    }
+    this.switchOpen.set(false);
+  }
 
   protected readonly paletteDmcCodes = computed(() =>
     this.store.palette().flatMap((entry) => (isDmcColor(entry.color) ? [entry.color.code] : [])),
@@ -408,7 +511,7 @@ export class EditorComponent {
         return this.save();
       case 'tool':
         // D/Q (half/quarter stitch) only exist for cross-stitch patterns, like their buttons.
-        if (isPartialTool(action.tool) && this.store.type() !== 'cross_stitch') return;
+        if (isPartialTool(action.tool) && !hasPartialStitches(this.store.type())) return;
         return this.selectTool(action.tool);
       case 'toggle-highlight': {
         const index = this.store.selectedPaletteIndex();

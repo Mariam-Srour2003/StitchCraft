@@ -1,3 +1,4 @@
+import { craftProfile } from '@hobbygrid/color';
 import { Inject, Injectable } from '@nestjs/common';
 
 import sharp from 'sharp';
@@ -8,7 +9,7 @@ import {
   ImageAnalysis,
   PatternType,
   VisionAdvice,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { AI_PROVIDER, AiProvider } from './ai-provider';
 import { analyzeImage } from './analyze-image';
@@ -64,7 +65,7 @@ export class ImagingService {
       dither: effectiveDither(opts.targetType, opts.dither),
       catalogue: conversionCatalogue(opts.targetType, opts.beadCatalogueId),
       minRegionSize:
-        opts.targetType === 'color_by_number'
+        opts.targetType && craftProfile(opts.targetType).converter.paintRegions
           ? minPaintAreaCells(opts.width * opts.height)
           : undefined,
     });

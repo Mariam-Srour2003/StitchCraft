@@ -38,7 +38,7 @@
             (valueChange)="selectTool($event)"
             ariaLabel="Backstitch tool"
           />
-          @if (store.type() === 'cross_stitch') {
+          @if (hasPartialStitches()) {
             <sc-segmented-toggle
               [options]="partialTools"
               [value]="store.tool()"
@@ -226,7 +226,40 @@
           <sc-button variant="secondary" (pressed)="store.removeUnusedColors()"
             >Remove unused colors</sc-button
           >
+          @if (switchOptions().length > 0 && !store.stitchMode()) {
+            <sc-button variant="secondary" (pressed)="openSwitch()">Switch bead brand…</sc-button>
+          }
+          @if (switchMessage(); as message) {
+            <p class="editor-page__muted" role="status">{{ message }}</p>
+          }
         </section>
+
+        @if (beadCheck(); as check) {
+          <section class="editor-page__panel" aria-labelledby="hold-heading">
+            <h2 id="hold-heading">Will it hold together?</h2>
+            @if (check.loose === 0 && check.pieces <= 1) {
+              <p class="editor-page__muted" role="status">
+                Yes: every bead touches another along a side, so it irons into one piece.
+              </p>
+            } @else {
+              @if (check.loose > 0) {
+                <p role="status">
+                  <strong
+                    >{{ check.loose }} {{ check.loose === 1 ? 'bead touches' : 'beads touch' }} no
+                    other bead along a side</strong
+                  >
+                  and will fall off after ironing: {{ check.where }}.
+                </p>
+              }
+              @if (check.pieces > 1) {
+                <p class="editor-page__muted">
+                  It irons into {{ check.pieces }} separate pieces. Fine for letters or a set of
+                  charms; join them with a row of beads if it should be one piece.
+                </p>
+              }
+            }
+          </section>
+        }
 
         @if (!store.stitchMode()) {
           <section class="editor-page__panel" aria-labelledby="tidy-heading">
@@ -248,7 +281,7 @@
               </label>
               <sc-button variant="secondary" type="submit">Merge</sc-button>
             </form>
-            @if (store.type() === 'color_by_number') {
+            @if (paintsRegions()) {
               <form
                 class="editor-page__row"
                 (submit)="$event.preventDefault(); tidySmallAreas(areaInput.value)"
@@ -368,6 +401,114 @@
       </aside>
     </div>
   </div>
+
+  @if (switchOpen() && beadCatalogue(); as current) {
+    <sc-modal heading="Switch bead brand" (closed)="closeSwitch()">
+      <div class="editor-page__switch">
+        <p>
+          Swap every color for the closest bead in another line. Only lines with the same bead size
+          as {{ current.line }} ({{ current.beadSizeMm }} mm) are listed, so your pegboards still
+          fit. Nothing changes until you confirm, and Undo takes it back.
+        </p>
+        <label class="editor-page__inline-label">
+          Switch from {{ current.line }} to
+          <select
+            [value]="switchTargetId() ?? ''"
+            (change)="switchTargetId.set($any($event.target).value)"
+          >
+            @for (option of switchOptions(); track option.id) {
+              <option [value]="option.id">{{ option.line }}</option>
+            }
+          </select>
+        </label>
+
+        @if (switchPreview(); as preview) {
+          @if (preview.rows.length === 0) {
+            <p class="editor-page__muted">This pattern has no colors yet.</p>
+          } @else {
+            <p role="status">
+              Average difference ΔE {{ formatDeltaE(preview.conversion.averageDeltaE) }}, largest ΔE
+              {{ formatDeltaE(preview.conversion.maxDeltaE) }}. {{ preview.rows.length }}
+              {{ preview.rows.length === 1 ? 'color becomes' : 'colors become' }}
+              {{ preview.conversion.palette.length }}.
+            </p>
+            <div
+              class="editor-page__switch-table"
+              tabindex="0"
+              role="region"
+              aria-label="Color changes"
+            >
+              <table class="sc-table">
+                <caption class="sc-visually-hidden">
+                  Each
+                  {{
+                    current.line
+                  }}
+                  color and the
+                  {{
+                    preview.target.line
+                  }}
+                  bead it becomes
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Now ({{ current.line }})</th>
+                    <th scope="col">Becomes ({{ preview.target.line }})</th>
+                    <th scope="col" class="sc-num">ΔE</th>
+                    <th scope="col">Match</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of preview.rows; track row.step.from) {
+                    <tr>
+                      <th scope="row">
+                        <span class="sc-chip" [style.background]="row.entry.color.hex"></span>
+                        {{ row.entry.symbol }} · {{ colorLabel(row.entry.color) }}
+                      </th>
+                      <td>
+                        <span
+                          class="sc-chip"
+                          [style.background]="row.step.substitute.color.hex"
+                        ></span>
+                        {{ beadName(row.step.substitute.color) }}
+                      </td>
+                      <td class="sc-num">{{ formatDeltaE(row.step.substitute.deltaE) }}</td>
+                      <td>
+                        <sc-badge [tone]="qualityTone(row.step.substitute.quality)">{{
+                          row.step.substitute.quality
+                        }}</sc-badge>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (preview.merges.length > 0) {
+              <div class="editor-page__switch-merges">
+                <p>
+                  <strong
+                    >{{ preview.merges.length }}
+                    {{ preview.merges.length === 1 ? 'bead is' : 'beads are' }} shared by several
+                    colors</strong
+                  >, so those colors merge into one:
+                </p>
+                <ul>
+                  @for (merge of preview.merges; track merge.color.code) {
+                    <li>{{ merge.symbols.join(' + ') }} → {{ beadName(merge.color) }}</li>
+                  }
+                </ul>
+              </div>
+            }
+          }
+          <p class="editor-page__muted">{{ deltaEHint }}</p>
+          <div class="editor-page__row">
+            <sc-button (pressed)="confirmSwitch()">Switch to {{ preview.target.line }}</sc-button>
+            <sc-button variant="secondary" (pressed)="closeSwitch()">Cancel</sc-button>
+          </div>
+        }
+      </div>
+    </sc-modal>
+  }
 
   @if (exportResult(); as result) {
     <sc-modal heading="Export ready" (closed)="closeExport()">

@@ -2,9 +2,9 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { findDmcByCode } from '@stitchcraft/color';
-import type { Pattern } from '@stitchcraft/types';
-import { encodeGrid } from '@stitchcraft/types';
+import { findBeadCatalogue, findDmcByCode } from '@hobbygrid/color';
+import type { Pattern } from '@hobbygrid/types';
+import { encodeGrid } from '@hobbygrid/types';
 
 import { AuthStore } from '@app/core/auth/auth.store';
 import { PatternLibraryService } from '@app/data-access/pattern-library.service';
@@ -35,8 +35,24 @@ function pattern(id: string, row: (number | null)[], done = false): Pattern {
   };
 }
 
+function beads(id: string, beadCatalogueId: string, codes: string[]): Pattern {
+  const line = findBeadCatalogue(beadCatalogueId);
+  return {
+    ...pattern(id, []),
+    type: 'fuse_bead',
+    width: codes.length,
+    palette: codes.map((code, index) => {
+      const color = line?.colors.find((c) => c.code === code);
+      if (!color) throw new Error(`${beadCatalogueId} ${code} missing`);
+      return { index, symbol: String.fromCharCode(65 + index), color };
+    }),
+    grid: encodeGrid([codes.map((_, i) => i)]),
+    meta: { createdFrom: 'blank', beadCatalogueId },
+  };
+}
+
 describe('ShoppingComponent', () => {
-  const setup = async () => {
+  const setup = async (extra: Pattern[] = []) => {
     localStorage.clear();
     const project = { id: 'p', name: 'Proj', patternIds: [] };
     await TestBed.configureTestingModule({
@@ -52,6 +68,7 @@ describe('ShoppingComponent', () => {
               patterns: [
                 { project, pattern: pattern('a', [0, 1]) },
                 { project, pattern: pattern('done', [1], true) },
+                ...extra.map((p) => ({ project, pattern: p })),
               ],
             }),
           },
@@ -98,5 +115,74 @@ describe('ShoppingComponent', () => {
     expect(fixture.componentInstance['list']().threads).toEqual([]);
     fixture.componentInstance.selectAll(true);
     expect(fixture.componentInstance['selected']().size).toBe(2);
+  });
+
+  describe('bead substitutes', () => {
+    const el = (fixture: { nativeElement: unknown }) => fixture.nativeElement as HTMLElement;
+    const select = (fixture: { nativeElement: unknown }) =>
+      el(fixture).querySelector<HTMLSelectElement>('select');
+
+    it('offers only lines with the same bead size, and no column until one is chosen', async () => {
+      const fixture = await setup([beads('b', 'perler', ['80-19001', '80-15199'])]);
+      const options = [...(select(fixture)?.options ?? [])].map((o) => o.textContent?.trim());
+      expect(options).toEqual(['No substitutes', 'Hama Midi', 'Artkal S', 'Nabbi']);
+      expect(el(fixture).textContent).not.toContain('Nearest');
+    });
+
+    it('adds a column with the nearest bead and how close it is', async () => {
+      const fixture = await setup([beads('b', 'perler', ['80-19001', '80-15199'])]);
+      const picker = select(fixture);
+      if (!picker) throw new Error('no substitute picker');
+      picker.value = 'hama-midi';
+      picker.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      const table = [...el(fixture).querySelectorAll('table')].find((t) =>
+        t.textContent?.includes('Packs of 1,000'),
+      );
+      const headers = [...(table?.querySelectorAll('th[scope="col"]') ?? [])].map((th) =>
+        th.textContent?.trim(),
+      );
+      expect(headers).toEqual(['Bead', 'Beads', 'Packs of 1,000', 'Nearest Hama Midi bead']);
+      const cells = [...(table?.querySelectorAll('tbody tr') ?? [])].map((row) =>
+        row.querySelector('td:last-child')?.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+      expect(cells[0]).toMatch(/^H01 White Close ?ΔE 3\.\d$/);
+      expect(cells[1]).toMatch(/^H10 Green /);
+      expect(table?.querySelectorAll('sc-badge')).toHaveLength(2);
+      expect(el(fixture).textContent).toContain('ΔE measures how different two colors look');
+    });
+
+    it('marks beads already in the chosen line or of another size', async () => {
+      const fixture = await setup([
+        beads('b', 'perler', ['80-19001']),
+        beads('c', 'hama-midi', ['H01']),
+        beads('d', 'hama-mini', ['H01']),
+      ]);
+      const options = [...(select(fixture)?.options ?? [])].map((o) => o.value);
+      expect(options).toEqual([
+        '',
+        'perler',
+        'perler-mini',
+        'hama-midi',
+        'artkal-s',
+        'artkal-c',
+        'nabbi',
+      ]);
+      fixture.componentInstance.setSubstituteLine('hama-midi');
+      fixture.detectChanges();
+      const cells = fixture.componentInstance['substitutes']();
+      expect(cells.get('Hama Midi H01')).toEqual({ kind: 'same' });
+      expect(cells.get('Hama Mini H01')).toEqual({ kind: 'other-size' });
+      expect(cells.get('Perler 80-19001')?.kind).toBe('match');
+      const text = el(fixture).textContent ?? '';
+      expect(text).toContain('Already Hama Midi');
+      expect(text).toContain('Different bead size');
+    });
+
+    it('hides the picker when there are no fuse beads', async () => {
+      const fixture = await setup();
+      expect(el(fixture).textContent).not.toContain('Show substitutes in');
+    });
   });
 });

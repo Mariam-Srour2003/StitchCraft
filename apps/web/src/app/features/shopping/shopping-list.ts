@@ -1,13 +1,14 @@
 import {
   backstitchSkeinFraction,
   beadPacksNeeded,
+  craftProfile,
   drillBagsNeeded,
   skeinFraction,
-} from '@stitchcraft/color';
-import type { DmcColor, Pattern } from '@stitchcraft/types';
-import { backstitchLengthByIndex, isDmcColor, partialThreadByIndex } from '@stitchcraft/types';
+} from '@hobbygrid/color';
+import type { DmcColor, Pattern } from '@hobbygrid/types';
+import { backstitchLengthByIndex, isDmcColor, partialThreadByIndex } from '@hobbygrid/types';
 
-import { beadCatalogueFor } from '@app/domain/pattern/pattern-rules';
+import { beadCatalogueFor, usesBeads } from '@app/domain/pattern/pattern-rules';
 import { patternStats } from '@app/domain/pattern/pattern-stats';
 
 export interface ShoppingLine {
@@ -24,6 +25,8 @@ export interface ShoppingLine {
   toBuy: number;
   /** Which selected patterns use it. */
   patterns: string[];
+  /** Fuse beads: the bead line (BeadCatalogue id) the bead comes from; null otherwise. */
+  beadCatalogueId: string | null;
 }
 
 export interface ShoppingList {
@@ -42,6 +45,7 @@ interface Accumulator {
   count: number;
   skeins: number;
   patterns: Set<string>;
+  beadCatalogueId: string | null;
 }
 
 /**
@@ -67,15 +71,9 @@ export function buildShoppingList(
 
   for (const pattern of patterns) {
     const stats = patternStats(pattern);
-    const group =
-      pattern.type === 'diamond'
-        ? groups.drills
-        : pattern.type === 'fuse_bead'
-          ? groups.beads
-          : pattern.type === 'cross_stitch'
-            ? groups.threads
-            : groups.paints;
-    const beadLine = pattern.type === 'fuse_bead' ? beadCatalogueFor(pattern.meta).line : null;
+    const group = groups[craftProfile(pattern.type).shopping.group];
+    const beadCatalogue = usesBeads(pattern.type) ? beadCatalogueFor(pattern.meta) : null;
+    const beadLine = beadCatalogue?.line ?? null;
     const fabricCount = pattern.meta.fabricCount ?? options.defaultFabricCount ?? 14;
     const lineLengths = backstitchLengthByIndex(pattern.meta.backstitches, pattern.palette.length);
     const partials = partialThreadByIndex(pattern.meta.partialStitches, pattern.palette.length);
@@ -101,6 +99,7 @@ export function buildShoppingList(
           count: 0,
           skeins: 0,
           patterns: new Set<string>(),
+          beadCatalogueId: beadCatalogue?.id ?? null,
         } satisfies Accumulator);
       acc.count += count;
       acc.skeins +=
@@ -133,6 +132,7 @@ export function buildShoppingList(
           owned: have,
           toBuy: Math.max(0, Math.ceil(needed - have)),
           patterns: [...acc.patterns],
+          beadCatalogueId: acc.beadCatalogueId,
         };
       })
       .sort((a, b) => b.count - a.count);
