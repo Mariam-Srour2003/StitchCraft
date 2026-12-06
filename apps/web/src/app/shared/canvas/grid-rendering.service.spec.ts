@@ -1,4 +1,5 @@
 import type { PaletteEntry } from '@hobbygrid/types';
+import { confettiMap } from '@hobbygrid/types';
 
 import type { GridTheme } from './grid-render-math';
 import type { GridRenderParams } from './grid-rendering.service';
@@ -15,6 +16,10 @@ const theme: GridTheme = {
   dimOverlay: 'DIM',
   regionLine: '#REGION',
   regionText: '#REGTXT',
+  confettiHeat: ['HEAT0', 'HEAT1', 'HEAT2', 'HEAT3'],
+  confettiMark: '#MARK',
+  confettiMarkFill: '#MARKFILL',
+  confettiFocus: '#FOCUS',
 };
 
 const palette: PaletteEntry[] = [
@@ -58,6 +63,7 @@ function createMockCtx() {
     fill: jest.fn(() => fillPathCalls.push({ fillStyle: ctx.fillStyle })),
     setLineDash: jest.fn(),
     arc: jest.fn(),
+    strokeRect: jest.fn(),
     lineCap: '',
     globalAlpha: 1,
   };
@@ -306,6 +312,54 @@ describe('GridRenderingService', () => {
       // quarter from the bottom-right corner of cell (2,2) to its centre
       expect(mock.ctx.moveTo).toHaveBeenCalledWith(30, 30);
       expect(mock.ctx.lineTo).toHaveBeenCalledWith(25, 25);
+    });
+  });
+
+  describe('renderConfetti', () => {
+    // 4x2 grid, blocks of 2: the 1 at (1,0) and the 2 at (3,1) are lone stitches.
+    const grid = [Int16Array.from([0, 1, 0, 0]), Int16Array.from([0, 0, -1, 2])];
+    const map = confettiMap(grid, 4, 2, 2);
+    const params = { width: 4, height: 2, cellSize: 10, theme };
+
+    it('tints blocks by density, marks each lone stitch and leaves clean blocks alone', () => {
+      const mock = createMockCtx();
+      new GridRenderingService().renderConfetti(mock.ctx, { ...params, map });
+      expect(mock.clearRectCalls).toEqual([{ x: 0, y: 0, w: 40, h: 20 }]);
+      // block (0,0): 1 lone of 4 stitches = 25% -> step 2; block (2,0): 1 of 3 = 33% -> step 3
+      expect(mock.fillRectCalls).toEqual([
+        { x: 0, y: 0, w: 20, h: 20, fillStyle: 'HEAT2' },
+        { x: 20, y: 0, w: 20, h: 20, fillStyle: 'HEAT3' },
+      ]);
+      // one dot per lone stitch, centred in its cell, drawn as one path
+      expect(mock.ctx.arc).toHaveBeenCalledTimes(2);
+      expect(mock.ctx.arc).toHaveBeenCalledWith(15, 5, expect.any(Number), 0, Math.PI * 2);
+      expect(mock.ctx.arc).toHaveBeenCalledWith(35, 15, expect.any(Number), 0, Math.PI * 2);
+      expect(mock.fillPathCalls).toEqual([{ fillStyle: '#MARKFILL' }]);
+      expect(mock.strokeCalls.map((c) => c.strokeStyle)).toEqual(['#MARK']);
+    });
+
+    it('draws nothing but a clear when the overlay is off', () => {
+      const mock = createMockCtx();
+      new GridRenderingService().renderConfetti(mock.ctx, { ...params, map: null });
+      expect(mock.clearRectCalls).toHaveLength(1);
+      expect(mock.fillRectCalls).toEqual([]);
+      expect(mock.ctx.arc).not.toHaveBeenCalled();
+    });
+
+    it('skips a map computed for another grid size (mid-resize)', () => {
+      const mock = createMockCtx();
+      new GridRenderingService().renderConfetti(mock.ctx, { ...params, width: 5, map });
+      expect(mock.fillRectCalls).toEqual([]);
+    });
+
+    it('outlines the focused area', () => {
+      const mock = createMockCtx();
+      new GridRenderingService().renderConfetti(mock.ctx, {
+        ...params,
+        map: null,
+        focus: { x: 2, y: 0, width: 2, height: 2 },
+      });
+      expect(mock.ctx.strokeRect).toHaveBeenCalledWith(21, 1, 18, 18);
     });
   });
 });

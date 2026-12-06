@@ -131,6 +131,8 @@
         [backstitches]="store.backstitches()"
         [partialStitches]="store.partialStitches()"
         [previewColor]="selectedEntry()?.color?.hex ?? null"
+        [confettiOverlay]="confettiOverlay()"
+        [focusArea]="showConfetti() ? confettiFocus() : null"
         (cellEdit)="onCellEdit($event)"
         (strokeEnd)="store.endStroke()"
         (lineDraw)="store.addBackstitch($event.from, $event.to)"
@@ -357,6 +359,45 @@
             />
             Show centre lines
           </label>
+          @if (confettiSummary(); as summary) {
+            <div class="editor-page__confetti">
+              <div class="editor-page__row">
+                <sc-button
+                  variant="secondary"
+                  [toggled]="showConfetti()"
+                  (pressed)="toggleConfetti()"
+                  >Show confetti</sc-button
+                >
+                <span>{{ summary }}</span>
+              </div>
+              <p class="editor-page__muted">
+                Lone stitches with no neighbour of their colour; each one is a thread change. Darker
+                areas have more. <em>Tidy</em> can recolor them.
+              </p>
+              @if (confettiAreas().length > 0) {
+                <h3 id="confetti-areas-heading">Worst areas</h3>
+                <ol aria-labelledby="confetti-areas-heading">
+                  @for (area of confettiAreas(); track area.block.x + ':' + area.block.y) {
+                    <li>
+                      <button
+                        type="button"
+                        [attr.aria-current]="
+                          showConfetti() &&
+                          confettiFocus()?.x === area.block.x &&
+                          confettiFocus()?.y === area.block.y
+                            ? 'true'
+                            : null
+                        "
+                        (click)="focusConfettiArea(area.block)"
+                      >
+                        {{ area.label }}
+                      </button>
+                    </li>
+                  }
+                </ol>
+              }
+            </div>
+          }
         </section>
 
         @if (backstitchSummary().lines > 0) {

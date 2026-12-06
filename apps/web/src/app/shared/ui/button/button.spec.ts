@@ -27,6 +27,17 @@ describe('Button', () => {
     expect(nativeButton().className).toContain('sc-button--danger');
   });
 
+  it('sets aria-pressed only for toggle buttons', () => {
+    expect(nativeButton().hasAttribute('aria-pressed')).toBe(false);
+    fixture.componentRef.setInput('toggled', false);
+    fixture.detectChanges();
+    expect(nativeButton().getAttribute('aria-pressed')).toBe('false');
+    fixture.componentRef.setInput('toggled', true);
+    fixture.detectChanges();
+    expect(nativeButton().getAttribute('aria-pressed')).toBe('true');
+    expect(nativeButton().className).toContain('sc-button--toggled');
+  });
+
   it('emits `pressed` when clicked', () => {
     const spy = jest.fn();
     fixture.componentInstance.pressed.subscribe(spy);

@@ -8,6 +8,8 @@ import { ExportApiService } from '@app/data-access/export-api.service';
 import { PalettesApiService } from '@app/data-access/palettes-api.service';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 
+import type { GridCanvas } from '@app/shared/canvas/grid-canvas';
+
 import { EditorComponent } from './editor.component';
 
 function makePattern(): Pattern {
@@ -414,5 +416,114 @@ describe('EditorComponent', () => {
     converted.componentInstance['convertedNoteDismissed'].set(true);
     converted.detectChanges();
     expect(converted.nativeElement.textContent).not.toContain('Your photo is now a pattern.');
+  });
+
+  describe('confetti', () => {
+    // 4x4: red everywhere, one lone blue at column 2, row 2 and one at column 4, row 4.
+    const twoColours: Pattern['palette'] = [
+      { index: 0, symbol: 'A', color: { hex: '#FF0000', rgb: { r: 255, g: 0, b: 0 } } },
+      { index: 1, symbol: 'B', color: { hex: '#0000FF', rgb: { r: 0, g: 0, b: 255 } } },
+    ];
+    const confettiGrid: Pattern['grid'] = [
+      [[0, 4]],
+      [
+        [0, 1],
+        [1, 1],
+        [0, 2],
+      ],
+      [[0, 4]],
+      [
+        [0, 3],
+        [1, 1],
+      ],
+    ];
+
+    async function open(type: Pattern['type']): Promise<ComponentFixture<EditorComponent>> {
+      patternsApi.get.mockReturnValue(
+        of({ ...makePattern(), type, palette: twoColours, grid: confettiGrid } satisfies Pattern),
+      );
+      const opened = TestBed.createComponent(EditorComponent);
+      opened.componentRef.setInput('id', 'pattern-1');
+      opened.detectChanges();
+      await opened.whenStable();
+      opened.detectChanges();
+      return opened;
+    }
+
+    const toggle = (f: ComponentFixture<EditorComponent>) =>
+      Array.from((f.nativeElement as HTMLElement).querySelectorAll('button')).find(
+        (b) => b.textContent?.trim() === 'Show confetti',
+      );
+    const areas = (f: ComponentFixture<EditorComponent>) =>
+      Array.from(
+        (f.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.editor-page__confetti ol button',
+        ),
+      );
+
+    it.each(['cross_stitch', 'color_by_number'] as const)(
+      'offers the toggle with the count as text for %s',
+      async (type) => {
+        const opened = await open(type);
+        expect(toggle(opened)).toBeDefined();
+        expect(opened.nativeElement.textContent).toContain('Confetti: 2 stitches, 12.5%');
+      },
+    );
+
+    it.each(['diamond', 'fuse_bead'] as const)(
+      'has no confetti toggle for %s (placed piece by piece)',
+      async (type) => {
+        const opened = await open(type);
+        expect(toggle(opened)).toBeUndefined();
+        expect(opened.nativeElement.textContent).not.toContain('Confetti:');
+      },
+    );
+
+    it('toggles the overlay with aria-pressed and passes the map to the canvas only while on', async () => {
+      const opened = await open('cross_stitch');
+      const canvas = opened.debugElement.query((el) => el.name === 'sc-grid-canvas')
+        .componentInstance as GridCanvas;
+      expect(toggle(opened)?.getAttribute('aria-pressed')).toBe('false');
+      expect(canvas.confettiOverlay()).toBeNull();
+
+      toggle(opened)?.click();
+      opened.detectChanges();
+      expect(toggle(opened)?.getAttribute('aria-pressed')).toBe('true');
+      expect(canvas.confettiOverlay()?.count).toBe(2);
+
+      toggle(opened)?.click();
+      opened.detectChanges();
+      expect(canvas.confettiOverlay()).toBeNull();
+    });
+
+    it('updates the count live as the pattern is edited', async () => {
+      const opened = await open('cross_stitch');
+      const store = opened.componentInstance['store'];
+      store.setSelectedPaletteIndex(0);
+      store.paintCell(1, 1); // the middle blue stitch becomes red
+      store.endStroke();
+      opened.detectChanges();
+      expect(opened.nativeElement.textContent).toContain('Confetti: 1 stitch, 6.3%');
+    });
+
+    it('lists the worst areas, and clicking one shows, outlines and scrolls to it', async () => {
+      const opened = await open('cross_stitch');
+      const list = areas(opened);
+      expect(list.map((b) => b.textContent?.trim())).toEqual([
+        'Columns 1–4, rows 1–4: 2 lone stitches',
+      ]);
+      const canvas = opened.debugElement.query((el) => el.name === 'sc-grid-canvas')
+        .componentInstance as GridCanvas;
+      const scroll = jest.spyOn(canvas, 'scrollToCell').mockImplementation(() => undefined);
+
+      list[0].click();
+      opened.detectChanges();
+
+      expect(scroll).toHaveBeenCalledWith(2, 2);
+      expect(canvas.confettiOverlay()).not.toBeNull();
+      expect(canvas.focusArea()).toMatchObject({ x: 0, y: 0, width: 4, height: 4 });
+      expect(areas(opened)[0].getAttribute('aria-current')).toBe('true');
+      expect(toggle(opened)?.getAttribute('aria-pressed')).toBe('true');
+    });
   });
 });

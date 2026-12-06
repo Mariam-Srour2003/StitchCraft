@@ -7,10 +7,17 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { backstitchLength, ExportResponse, isDmcColor } from '@hobbygrid/types';
+import {
+  backstitchLength,
+  ConfettiBlock,
+  confettiMap,
+  ExportResponse,
+  isDmcColor,
+} from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
@@ -25,6 +32,7 @@ import {
   boardPegsFor,
   boldLineInterval,
   cellNoun,
+  countsConfetti,
   hasPartialStitches,
   paintsRegions,
   physicalUnit,
@@ -143,6 +151,7 @@ export class EditorComponent {
   readonly converted = input<string | undefined>(undefined);
 
   protected readonly store = inject(EditorStore);
+  private readonly canvas = viewChild(GridCanvas);
   private readonly confirmer = inject(ConfirmService);
   private readonly exportApi = inject(ExportApiService);
   private readonly settings = inject(SettingsStore);
@@ -185,6 +194,39 @@ export class EditorComponent {
   protected readonly hasPartialStitches = computed(() => hasPartialStitches(this.store.type()));
   /** Paint-by-number patterns get the region tidy controls. */
   protected readonly paintsRegions = computed(() => paintsRegions(this.store.type()));
+
+  /**
+   * Confetti (lone stitches, each a thread change) for crafts where they
+   * cost extra; null for crafts placed piece by piece. Recomputed on every
+   * edit - one pass over the grid, a few ms on 300x300.
+   */
+  protected readonly confetti = computed(() =>
+    countsConfetti(this.store.type())
+      ? confettiMap(this.store.grid(), this.store.width(), this.store.height())
+      : null,
+  );
+  /** Whether the heat map is drawn on the canvas. */
+  protected readonly showConfetti = signal(false);
+  /** The area picked from the worst-areas list, outlined on the canvas. */
+  protected readonly confettiFocus = signal<ConfettiBlock | null>(null);
+  /** What the canvas draws: the map while the toggle is on, otherwise nothing. */
+  protected readonly confettiOverlay = computed(() =>
+    this.showConfetti() ? this.confetti() : null,
+  );
+  /** "Confetti: 214 stitches, 3.1%" - the count as text, next to the toggle. */
+  protected readonly confettiSummary = computed(() => {
+    const map = this.confetti();
+    if (!map) return null;
+    const percent = (map.share * 100).toFixed(1);
+    return `Confetti: ${map.count} ${map.count === 1 ? 'stitch' : 'stitches'}, ${percent}%`;
+  });
+  /** The worst areas, in words, for the list under the toggle. */
+  protected readonly confettiAreas = computed(() =>
+    (this.confetti()?.worst ?? []).map((block) => ({
+      block,
+      label: `${span('Columns', 'Column', block.x, block.width)}, ${span('rows', 'row', block.y, block.height)}: ${block.count} lone ${block.count === 1 ? 'stitch' : 'stitches'}`,
+    })),
+  );
 
   /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
   protected readonly boardPegs = computed(() =>
@@ -298,6 +340,19 @@ export class EditorComponent {
       // writes inside an effect by default even across a microtask boundary.
       { allowSignalWrites: true },
     );
+  }
+
+  toggleConfetti(): void {
+    const show = !this.showConfetti();
+    this.showConfetti.set(show);
+    if (!show) this.confettiFocus.set(null);
+  }
+
+  /** Shows the heat map, outlines the area and scrolls the canvas to centre it. */
+  focusConfettiArea(block: ConfettiBlock): void {
+    this.showConfetti.set(true);
+    this.confettiFocus.set(block);
+    this.canvas()?.scrollToCell(block.x + block.width / 2, block.y + block.height / 2);
   }
 
   onCellEdit(cell: CellPosition): void {
@@ -451,6 +506,11 @@ export class EditorComponent {
         return this.store.clearHighlight();
     }
   }
+}
+
+/** "Columns 41–50" (1-based, inclusive), or "Column 50" for a one-cell-wide edge block. */
+function span(plural: string, singular: string, start: number, length: number): string {
+  return length === 1 ? `${singular} ${start + 1}` : `${plural} ${start + 1}–${start + length}`;
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {

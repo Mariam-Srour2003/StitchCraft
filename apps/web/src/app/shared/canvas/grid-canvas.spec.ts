@@ -2,8 +2,10 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 
 import type { PaletteEntry } from '@hobbygrid/types';
+import { confettiMap } from '@hobbygrid/types';
 
 import { GridCanvas } from './grid-canvas';
+import { GridRenderingService } from './grid-rendering.service';
 
 function fakePointerEvent(clientX: number, clientY: number): PointerEvent {
   return { clientX, clientY, pointerId: 1 } as PointerEvent;
@@ -181,6 +183,75 @@ describe('GridCanvas', () => {
       component.onPointerDown(fakePointerEvent(25, 10));
       expect(place).toHaveBeenCalledWith({ x: 1.25, y: 0.5 });
       expect(edit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('confetti overlay', () => {
+    function fakeCtx() {
+      return {
+        setTransform: jest.fn(),
+        clearRect: jest.fn(),
+        fillRect: jest.fn(),
+        beginPath: jest.fn(),
+        moveTo: jest.fn(),
+        lineTo: jest.fn(),
+        arc: jest.fn(),
+        fill: jest.fn(),
+        stroke: jest.fn(),
+        strokeRect: jest.fn(),
+        setLineDash: jest.fn(),
+        fillText: jest.fn(),
+      } as unknown as CanvasRenderingContext2D;
+    }
+
+    it('draws the confetti map on its own canvas only while the input is set', () => {
+      const ctx = fakeCtx();
+      HTMLCanvasElement.prototype.getContext = jest.fn(
+        () => ctx,
+      ) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+      const renderer = TestBed.inject(GridRenderingService);
+      const confetti = jest.spyOn(renderer, 'renderConfetti');
+      const cells = jest.spyOn(renderer, 'renderAll');
+
+      const grid = [0, 1, 2, 3, 4].map((y) => Int16Array.from([0, 0, y === 2 ? 1 : 0, 0, 0]));
+      fixture.componentRef.setInput('grid', grid);
+      fixture.detectChanges();
+      cells.mockClear();
+      confetti.mockClear();
+
+      const map = confettiMap(grid, 5, 5);
+      fixture.componentRef.setInput('confettiOverlay', map);
+      fixture.componentRef.setInput('focusArea', { x: 0, y: 0, width: 5, height: 5 });
+      fixture.detectChanges();
+
+      expect(confetti).toHaveBeenLastCalledWith(
+        ctx,
+        expect.objectContaining({ map, focus: { x: 0, y: 0, width: 5, height: 5 }, cellSize: 20 }),
+      );
+      expect(cells).not.toHaveBeenCalled(); // toggling the overlay never repaints the cells
+
+      fixture.componentRef.setInput('confettiOverlay', null);
+      fixture.detectChanges();
+      expect(confetti).toHaveBeenLastCalledWith(ctx, expect.objectContaining({ map: null }));
+    });
+
+    it('stacks the confetti canvas between the cells and the line overlay, hidden from assistive tech', () => {
+      const canvases = fixture.debugElement.nativeElement.querySelectorAll('canvas');
+      expect(canvases).toHaveLength(3);
+      expect(canvases[1].getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('scrolls a cell to the middle of the visible area', () => {
+      const scroller: HTMLElement =
+        fixture.debugElement.nativeElement.querySelector('.sc-grid-canvas');
+      Object.defineProperty(scroller, 'clientWidth', { value: 40 });
+      Object.defineProperty(scroller, 'clientHeight', { value: 30 });
+      const scrollTo = jest.fn();
+      scroller.scrollTo = scrollTo as unknown as typeof scroller.scrollTo;
+
+      component.scrollToCell(3, 2.5); // 20px cells: (60, 50) minus half the view
+
+      expect(scrollTo).toHaveBeenCalledWith({ left: 40, top: 35, behavior: 'smooth' });
     });
   });
 });

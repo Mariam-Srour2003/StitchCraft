@@ -3,8 +3,12 @@ import type { PaletteEntry } from '@hobbygrid/types';
 import {
   cellSizeForZoom,
   colorHexForCell,
+  CONFETTI_HEAT_THRESHOLDS,
+  confettiHeatStep,
+  DARK_GRID_THEME,
   glyphForMode,
   isBoldGridLine,
+  LIGHT_GRID_THEME,
   pixelToCell,
 } from './grid-render-math';
 
@@ -95,5 +99,27 @@ describe('colorHexForCell', () => {
   it('returns null for an out-of-range index (e.g. an empty cell)', () => {
     expect(colorHexForCell(-1, palette)).toBeNull();
     expect(colorHexForCell(99, palette)).toBeNull();
+  });
+});
+
+describe('confettiHeatStep', () => {
+  it('leaves blocks without confetti untinted', () => {
+    expect(confettiHeatStep(0)).toBe(-1);
+    expect(confettiHeatStep(Number.NaN)).toBe(-1);
+  });
+
+  it('bins density into rising steps', () => {
+    expect(confettiHeatStep(0.01)).toBe(0);
+    expect(confettiHeatStep(0.05)).toBe(1);
+    expect(confettiHeatStep(0.2)).toBe(2);
+    expect(confettiHeatStep(0.3)).toBe(3);
+    expect(confettiHeatStep(1)).toBe(3);
+  });
+
+  it('has one semi-transparent colour per step in both themes', () => {
+    for (const theme of [LIGHT_GRID_THEME, DARK_GRID_THEME]) {
+      expect(theme.confettiHeat).toHaveLength(CONFETTI_HEAT_THRESHOLDS.length);
+      for (const colour of theme.confettiHeat) expect(colour).toMatch(/^rgba\(.*0\.\d+\)$/);
+    }
   });
 });
