@@ -38,7 +38,7 @@
             (valueChange)="selectTool($event)"
             ariaLabel="Backstitch tool"
           />
-          @if (store.type() === 'cross_stitch') {
+          @if (hasPartialStitches()) {
             <sc-segmented-toggle
               [options]="partialTools"
               [value]="store.tool()"
@@ -64,6 +64,12 @@
         <sc-button variant="secondary" [disabled]="store.saving()" (pressed)="save()">
           {{ store.saving() ? 'Saving…' : store.dirty() ? 'Save' : 'Saved' }}
         </sc-button>
+        <sc-segmented-toggle
+          [options]="paperOptions"
+          [value]="exportPaper()"
+          (valueChange)="exportPaper.set($event)"
+          ariaLabel="Paper size for the printable PDF chart"
+        />
         <sc-button variant="secondary" [disabled]="exporting()" (pressed)="exportPattern()">
           {{ exporting() ? 'Exporting…' : 'Export' }}
         </sc-button>
@@ -228,6 +234,33 @@
           >
         </section>
 
+        @if (beadCheck(); as check) {
+          <section class="editor-page__panel" aria-labelledby="hold-heading">
+            <h2 id="hold-heading">Will it hold together?</h2>
+            @if (check.loose === 0 && check.pieces <= 1) {
+              <p class="editor-page__muted" role="status">
+                Yes: every bead touches another along a side, so it irons into one piece.
+              </p>
+            } @else {
+              @if (check.loose > 0) {
+                <p role="status">
+                  <strong
+                    >{{ check.loose }} {{ check.loose === 1 ? 'bead touches' : 'beads touch' }} no
+                    other bead along a side</strong
+                  >
+                  and will fall off after ironing: {{ check.where }}.
+                </p>
+              }
+              @if (check.pieces > 1) {
+                <p class="editor-page__muted">
+                  It irons into {{ check.pieces }} separate pieces. Fine for letters or a set of
+                  charms; join them with a row of beads if it should be one piece.
+                </p>
+              }
+            }
+          </section>
+        }
+
         @if (!store.stitchMode()) {
           <section class="editor-page__panel" aria-labelledby="tidy-heading">
             <h2 id="tidy-heading">Tidy</h2>
@@ -248,7 +281,7 @@
               </label>
               <sc-button variant="secondary" type="submit">Merge</sc-button>
             </form>
-            @if (store.type() === 'color_by_number') {
+            @if (paintsRegions()) {
               <form
                 class="editor-page__row"
                 (submit)="$event.preventDefault(); tidySmallAreas(areaInput.value)"
@@ -372,7 +405,11 @@
   @if (exportResult(); as result) {
     <sc-modal heading="Export ready" (closed)="closeExport()">
       <ul class="editor-page__export-links">
-        <li><a [href]="result.pdfUrl" target="_blank" rel="noopener">Printable PDF chart</a></li>
+        <li>
+          <a [href]="result.pdfUrl" target="_blank" rel="noopener"
+            >Printable PDF chart ({{ exportedPaperLabel() }})</a
+          >
+        </li>
         <li>
           <a [href]="result.paintByNumberPdfUrl" target="_blank" rel="noopener"
             >Paint-by-number sheet (PDF)</a
