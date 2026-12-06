@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 
 import {
   encodeGrid,
@@ -14,13 +15,17 @@ import {
 } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
+import { StoredFilesService } from '../storage/stored-files.service';
 import { CreatePatternDto } from './dto/create-pattern.dto';
 import { UpdatePatternDto } from './dto/update-pattern.dto';
 import { toPatternDto } from './patterns.mapper';
 
 @Injectable()
 export class PatternsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storedFiles: StoredFilesService,
+  ) {}
 
   async findOne(userId: string, id: string): Promise<Pattern> {
     const pattern = await this.getOwned(userId, id);
@@ -108,9 +113,19 @@ export class PatternsService {
     return toPatternDto(pattern);
   }
 
+  /**
+   * Deletes the pattern, then its exports and its source photo (unless a
+   * duplicate or another record still uses the photo). The row goes first;
+   * a storage failure afterwards is logged by StoredFilesService and never
+   * fails the request.
+   */
   async remove(userId: string, id: string): Promise<void> {
-    await this.getOwned(userId, id);
-    await this.prisma.pattern.delete({ where: { id } });
+    const pattern = await this.getOwned(userId, id);
+    const files = await this.storedFiles.filesOf(userId, [pattern]);
+    await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      await tx.pattern.delete({ where: { id } });
+    });
+    await this.storedFiles.remove(files);
   }
 
   /**

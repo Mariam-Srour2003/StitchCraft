@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import sharp from 'sharp';
 
 import { ExportResponse, Pattern } from '@hobbygrid/types';
@@ -6,6 +6,7 @@ import { ExportResponse, Pattern } from '@hobbygrid/types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { toPatternDto } from '../patterns/patterns.mapper';
 import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage-adapter';
+import { exportFolder, exportKeys } from '../storage/storage-keys';
 import { buildChartPdf } from './build-chart-pdf';
 import { buildChartSvg } from './build-chart-svg';
 import { buildMaterialsListCsv } from './build-materials-list';
@@ -13,6 +14,8 @@ import { buildPaintByNumberPdf } from './build-paint-by-number-pdf';
 
 @Injectable()
 export class ExportService {
+  private readonly logger = new Logger(ExportService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
@@ -35,8 +38,31 @@ export class ExportService {
       this.storage.put(keys.paintByNumberPdf, pbnPdf, 'application/pdf'),
       this.storage.put(keys.materialsList, Buffer.from(csv), 'text/csv'),
     ]);
+    await this.removeStaleExportFiles(pattern.id);
 
     return this.signedLinks(pattern.id);
+  }
+
+  /**
+   * Only the latest export is kept: regenerating overwrites the same keys,
+   * and this deletes anything else left in the pattern's export folder (e.g.
+   * a file an older version of the export wrote). Failures are logged, not
+   * thrown - the new export is already in place.
+   */
+  private async removeStaleExportFiles(patternId: string): Promise<void> {
+    const current = new Set(Object.values(exportKeys(patternId)));
+    try {
+      const stored = await this.storage.list(exportFolder(patternId));
+      for (const file of stored) {
+        if (!current.has(file.key)) await this.storage.delete(file.key);
+      }
+    } catch (err) {
+      this.logger.error(
+        `Could not remove old export files of pattern ${patternId}: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
   }
 
   /**
@@ -85,15 +111,4 @@ export class ExportService {
 
     return toPatternDto(pattern);
   }
-}
-
-function exportKeys(patternId: string) {
-  const prefix = `exports/${patternId}`;
-  return {
-    svg: `${prefix}/chart.svg`,
-    png: `${prefix}/chart.png`,
-    pdf: `${prefix}/chart.pdf`,
-    paintByNumberPdf: `${prefix}/paint-by-number.pdf`,
-    materialsList: `${prefix}/materials.csv`,
-  };
 }

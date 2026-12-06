@@ -146,6 +146,24 @@ response that needs one. Set `STORAGE_URL_SECRET` to a long random value
 instance. `STORAGE_URL_TTL_SECONDS` sets how long a link lasts (default 900,
 15 minutes).
 
+Deleting a pattern deletes its exports (`exports/<patternId>/`) and the photo
+it was converted from (`uploads/<userId>/...`), unless another pattern - e.g.
+a duplicate - or a running conversion still uses that photo; deleting a
+project does the same for all its patterns. Rows are deleted first, files
+after: if storage fails, the request still succeeds and the error is logged.
+Regenerating an export overwrites the previous files. A conversion keeps its
+uploaded photo for as long as a pattern made from it exists; the photo of a
+failed conversion is left for the orphan sweep. To delete files that no
+record needs any more (e.g. from before deletes cleaned up), run from the
+repo root:
+
+```bash
+pnpm nx run api:clean-orphaned-files                     # dry run: lists them
+pnpm nx run api:clean-orphaned-files --args="--delete"   # deletes them
+```
+
+It skips files changed in the last hour (`--min-age-hours=N` to change that).
+
 ## What's implemented
 
 Everything in PLAN.md's milestone list (M0-M12) is built. How the code is

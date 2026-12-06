@@ -54,6 +54,13 @@
         "cwd": "apps/api"
       }
     },
+    "clean-orphaned-files": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npm run storage:clean-orphans --",
+        "cwd": "apps/api"
+      }
+    },
     "bench": {
       "executor": "nx:run-commands",
       "options": {
