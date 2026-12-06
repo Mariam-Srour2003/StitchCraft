@@ -1,4 +1,4 @@
-import { craftProfile } from '@hobbygrid/color';
+import { buildGridFromPixels, BuildGridResult, conversionOptions } from '@hobbygrid/color';
 import { Inject, Injectable } from '@nestjs/common';
 
 import sharp from 'sharp';
@@ -13,13 +13,6 @@ import {
 
 import { AI_PROVIDER, AiProvider } from './ai-provider';
 import { analyzeImage } from './analyze-image';
-import {
-  buildGridFromPixels,
-  BuildGridResult,
-  conversionCatalogue,
-  effectiveDither,
-  minPaintAreaCells,
-} from './build-grid-from-pixels';
 import { stitchPixels } from './stitch-pixels';
 
 export interface ConvertImageOptions {
@@ -60,15 +53,13 @@ export class ImagingService {
     }
 
     const pixels = await stitchPixels(working, opts.width, opts.height, opts.enhance);
-    return buildGridFromPixels(pixels, opts.width, opts.height, opts.colorCount, {
-      cleanup: opts.cleanup,
-      dither: effectiveDither(opts.targetType, opts.dither),
-      catalogue: conversionCatalogue(opts.targetType, opts.beadCatalogueId),
-      minRegionSize:
-        opts.targetType && craftProfile(opts.targetType).converter.paintRegions
-          ? minPaintAreaCells(opts.width * opts.height)
-          : undefined,
-    });
+    return buildGridFromPixels(
+      pixels,
+      opts.width,
+      opts.height,
+      opts.colorCount,
+      conversionOptions(opts, opts.width * opts.height),
+    );
   }
 
   /**

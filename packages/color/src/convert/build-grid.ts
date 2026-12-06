@@ -1,19 +1,14 @@
-import {
-  assignSymbols,
-  beadColorsForConversion,
-  craftProfile,
-  createNearestColorMatcher,
-  ditherToPalette,
-  DEFAULT_BEAD_CATALOGUE_ID,
-  DMC_COLORS,
-  fillPalette,
-  findBeadCatalogue,
-  kMeansQuantize,
-  labHistogram,
-  nearestDmc,
-  planRareColorMerge,
-  srgbToLab,
-} from '@hobbygrid/color';
+import { beadColorsForConversion, DEFAULT_BEAD_CATALOGUE_ID, findBeadCatalogue } from '../beads';
+import { planRareColorMerge } from '../cleanup/merge-rare-colors';
+import { craftProfile } from '../crafts/craft-profiles';
+import { ditherToPalette } from '../dither/error-diffusion';
+import { DMC_COLORS } from '../dmc';
+import { createNearestColorMatcher } from '../match/nearest-color-index';
+import { nearestDmc } from '../match/nearest-dmc';
+import { fillPalette, labHistogram } from '../palette/fill-palette';
+import { kMeansQuantize } from '../quantize/k-means';
+import { srgbToLab } from '../space/srgb-lab';
+import { assignSymbols } from '../symbols/symbol-assign';
 import type {
   DitherMode,
   DmcColor,
@@ -77,6 +72,45 @@ export function effectiveDither(
   return dither ?? 'none';
 }
 
+/** The converter settings that decide how pixels become a pattern. */
+export interface ConversionSettings {
+  targetType?: PatternType;
+  cleanup?: boolean;
+  dither?: DitherMode;
+  /** Fuse beads only: the bead line to match colours against. */
+  beadCatalogueId?: string;
+}
+
+/**
+ * Turns converter settings into buildGridFromPixels options, the craft's
+ * rules applied (no blending for paint by number, bead colours for fuse
+ * beads, paint areas big enough to paint). `patternCells` is the size of the
+ * real pattern; when the grid being built is a smaller stand-in (a preview),
+ * pass its size as `gridCells` and the area threshold shrinks with it.
+ */
+export function conversionOptions(
+  settings: ConversionSettings,
+  patternCells: number,
+  gridCells = patternCells,
+): BuildGridOptions {
+  const paintRegions = settings.targetType
+    ? craftProfile(settings.targetType).converter.paintRegions
+    : false;
+  let minRegionSize: number | undefined;
+  if (paintRegions) {
+    minRegionSize =
+      gridCells >= patternCells
+        ? minPaintAreaCells(patternCells)
+        : Math.max(2, Math.round((minPaintAreaCells(patternCells) * gridCells) / patternCells));
+  }
+  return {
+    cleanup: settings.cleanup,
+    dither: effectiveDither(settings.targetType, settings.dither),
+    catalogue: conversionCatalogue(settings.targetType, settings.beadCatalogueId),
+    minRegionSize,
+  };
+}
+
 export interface CleanupReport {
   strayStitchesRemoved: number;
   colorsMerged: number;
@@ -138,8 +172,10 @@ export function chooseThreads(
  * blended) ->
  * (cleanup) -> assign symbols -> build the grid. Pure (no
  * sharp/I-O), so it's unit-testable against synthetic pixel arrays instead of
- * real image files. `ImagingService.convertImageToGrid` wraps this with the
- * sharp-based pixel extraction step.
+ * real image files. Shared by the API (`ImagingService.convertImageToGrid`
+ * wraps it with the sharp-based pixel extraction step) and the web
+ * converter's live preview (a web worker resizes in the browser), so both
+ * run exactly the same conversion.
  */
 export function buildGridFromPixels(
   pixels: readonly Rgb[],

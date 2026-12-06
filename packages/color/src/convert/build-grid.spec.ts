@@ -4,8 +4,12 @@ import { decodeGrid } from '@hobbygrid/types';
 import {
   buildGridFromPixels,
   conversionCatalogue,
+  conversionOptions,
+  DITHER_STRENGTH,
   effectiveDither,
-} from './build-grid-from-pixels';
+  minPaintAreaCells,
+} from './build-grid';
+import { DMC_COLORS } from '../dmc';
 
 function solidBlock(color: Rgb, count: number): Rgb[] {
   return Array.from({ length: count }, () => ({ ...color }));
@@ -226,5 +230,47 @@ describe('buildGridFromPixels', () => {
     expect(pbn.cleanup?.regionsMerged).toBe(1);
     const rows = decodeGrid(pbn.grid, 10);
     expect(rows[4][1]).toBe(rows[0][0]); // clump is red now
+  });
+});
+
+describe('conversionOptions', () => {
+  it('applies the craft rules to the converter settings', () => {
+    const options = conversionOptions(
+      { targetType: 'cross_stitch', cleanup: true, dither: 'light' },
+      100 * 100,
+    );
+    expect(options).toEqual({
+      cleanup: true,
+      dither: 'light',
+      catalogue: DMC_COLORS,
+      minRegionSize: undefined,
+    });
+  });
+
+  it('never blends for paint by number, and sets a paint-area threshold', () => {
+    const options = conversionOptions({ targetType: 'color_by_number', dither: 'full' }, 200 * 200);
+    expect(options.dither).toBe('none');
+    expect(options.minRegionSize).toBe(minPaintAreaCells(200 * 200));
+  });
+
+  it('shrinks the paint-area threshold for a smaller stand-in grid, never below 2', () => {
+    const full = minPaintAreaCells(500 * 500);
+    const half = conversionOptions({ targetType: 'color_by_number' }, 500 * 500, 250 * 250);
+    expect(half.minRegionSize).toBe(Math.max(2, Math.round(full / 4)));
+    const tiny = conversionOptions({ targetType: 'color_by_number' }, 500 * 500, 10 * 10);
+    expect(tiny.minRegionSize).toBe(2);
+  });
+
+  it('matches fuse beads against the chosen bead line', () => {
+    const options = conversionOptions(
+      { targetType: 'fuse_bead', beadCatalogueId: 'hama-midi' },
+      100,
+    );
+    expect(options.catalogue).toEqual(conversionCatalogue('fuse_bead', 'hama-midi'));
+    expect(options.catalogue).not.toBe(DMC_COLORS);
+  });
+
+  it('has a blending strength for every mode', () => {
+    expect(DITHER_STRENGTH).toEqual({ none: 0, light: 0.5, full: 1 });
   });
 });

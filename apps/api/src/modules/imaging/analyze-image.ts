@@ -1,6 +1,12 @@
 import sharp from 'sharp';
 
-import { craftProfile } from '@hobbygrid/color';
+import {
+  buildGridFromPixels,
+  conversionCatalogue,
+  craftProfile,
+  effectiveDither,
+  minPaintAreaCells,
+} from '@hobbygrid/color';
 
 import type {
   AdviceFix,
@@ -20,12 +26,6 @@ import {
   removeStrayStitches,
 } from '@hobbygrid/types';
 
-import {
-  buildGridFromPixels,
-  conversionCatalogue,
-  effectiveDither,
-  minPaintAreaCells,
-} from './build-grid-from-pixels';
 import cascadeJson from './faces/frontalface-alt2.json';
 import type { Box, GrayImage, HaarCascade } from './faces/haar-cascade';
 import { detectMultiScale, toGray } from './faces/haar-cascade';
