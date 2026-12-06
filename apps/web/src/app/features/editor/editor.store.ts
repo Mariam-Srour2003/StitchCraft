@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 
 import {
   assignSymbols,
+  convertPattern,
   estimateMaterial,
   materialColumnLabel,
   planRareColorMerge,
@@ -11,6 +12,7 @@ import {
 import {
   Backstitch,
   backstitchLengthByIndex,
+  BeadCatalogue,
   CustomColor,
   decodeGrid,
   DmcColor,
@@ -77,9 +79,11 @@ import {
   Symmetry,
 } from '@app/domain/grid/shapes';
 import {
+  beadCatalogueFor,
   defaultRenderMode,
   hasPartialStitches,
   RenderMode,
+  usesBeads,
 } from '@app/domain/pattern/pattern-rules';
 import {
   blankProgress,
@@ -101,6 +105,8 @@ interface PatternSnapshot {
   progress: Int16Array[];
   backstitches: Backstitch[];
   partialStitches: readonly PartialStitch[];
+  /** Fuse beads: the bead line the palette comes from (undefined for other crafts). */
+  beadCatalogueId: string | undefined;
 }
 
 /** A change to the partial stitches, carried by the step that made it. */
@@ -834,6 +840,37 @@ export class EditorStore {
     });
   }
 
+  /**
+   * Fuse beads: swaps every palette colour for the closest bead in another
+   * line (see `convertPattern`) and makes that the pattern's bead line - one
+   * undo step. Colours that become the same bead merge into one palette
+   * entry, which keeps the first one's symbol. Returns false (and changes
+   * nothing) for other crafts or when `target` is already the line.
+   */
+  switchBeadLine(target: BeadCatalogue): boolean {
+    const before = this.snapshot();
+    if (before.beadCatalogueId === undefined || before.beadCatalogueId === target.id) return false;
+    const conversion = convertPattern(
+      before.palette.map((entry) => entry.color),
+      target,
+    );
+    const palette: PaletteEntry[] = conversion.palette.map((color, index) => {
+      const first = conversion.steps.find((step) => step.to === index);
+      return { index, color, symbol: before.palette[first?.from ?? index]?.symbol ?? '?' };
+    });
+    const remap = Int16Array.from(conversion.steps, (step) => step.to);
+    this.remapSelection(remap); // before restore(), which clears out-of-range selections
+    this.commitSnapshot(before, {
+      ...before,
+      palette,
+      grid: before.grid.map((row) => row.map((v) => (v >= 0 ? remap[v] : v))),
+      backstitches: remapLines(before.backstitches, remap),
+      partialStitches: remapPartials(before.partialStitches, remap),
+      beadCatalogueId: target.id,
+    });
+    return true;
+  }
+
   private remapSelection(remap: Int16Array): void {
     const map = (i: number | null) =>
       i === null || remap[i] === undefined || remap[i] < 0 ? null : remap[i];
@@ -883,6 +920,9 @@ export class EditorStore {
             progress,
             backstitches: this.backstitchesSignal(),
             partialStitches: [...this.partialsSignal()],
+            ...(usesBeads(this.typeSignal()) && {
+              beadCatalogueId: beadCatalogueFor(this.metaSignal()).id,
+            }),
           },
         }),
       );
@@ -956,6 +996,9 @@ export class EditorStore {
       progress: this.progressSignal(),
       backstitches: this.backstitchesSignal(),
       partialStitches: this.partialsSignal(),
+      beadCatalogueId: usesBeads(this.typeSignal())
+        ? beadCatalogueFor(this.metaSignal()).id
+        : undefined,
     };
   }
 
@@ -967,6 +1010,12 @@ export class EditorStore {
     this.progressSignal.set(snapshot.progress);
     this.backstitchesSignal.set(snapshot.backstitches);
     this.partialsSignal.set(snapshot.partialStitches);
+    if (
+      snapshot.beadCatalogueId !== undefined &&
+      snapshot.beadCatalogueId !== this.metaSignal().beadCatalogueId
+    ) {
+      this.metaSignal.update((meta) => ({ ...meta, beadCatalogueId: snapshot.beadCatalogueId }));
+    }
     const selected = this.selectedPaletteIndexSignal();
     if (selected !== null && selected >= snapshot.palette.length) {
       this.selectedPaletteIndexSignal.set(null);

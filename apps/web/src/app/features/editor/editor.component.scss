@@ -207,4 +207,29 @@
       color: var(--sc-color-text-muted);
     }
   }
+
+  &__switch {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sc-space-3);
+    max-width: 40rem;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__switch-table {
+    max-height: 22rem;
+    overflow: auto;
+
+    th[scope='row'] {
+      font-weight: normal;
+    }
+  }
+
+  &__switch-merges ul {
+    margin: var(--sc-space-1) 0 0;
+    padding-left: var(--sc-space-4);
+  }
 }

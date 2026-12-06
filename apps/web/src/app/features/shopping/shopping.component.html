@@ -173,14 +173,33 @@
         }
 
         @if (list().beads.length > 0) {
-          <section class="sc-card">
-            <h2>Fuse beads</h2>
+          <section class="sc-card" aria-labelledby="beads-heading">
+            <div class="shopping__section-head">
+              <h2 id="beads-heading">Fuse beads</h2>
+              @if (substituteOptions().length > 0) {
+                <label class="shopping__toggle sc-no-print">
+                  Show substitutes in…
+                  <select
+                    [value]="substituteLineId() ?? ''"
+                    (change)="setSubstituteLine($any($event.target).value)"
+                  >
+                    <option value="">No substitutes</option>
+                    @for (option of substituteOptions(); track option.id) {
+                      <option [value]="option.id">{{ option.line }}</option>
+                    }
+                  </select>
+                </label>
+              }
+            </div>
             <table class="sc-table">
               <thead>
                 <tr>
                   <th scope="col">Bead</th>
                   <th scope="col" class="sc-num">Beads</th>
                   <th scope="col" class="sc-num">Packs of 1,000</th>
+                  @if (substituteLine(); as target) {
+                    <th scope="col">Nearest {{ target.line }} bead</th>
+                  }
                 </tr>
               </thead>
               <tbody>
@@ -194,6 +213,34 @@
                     <td class="sc-num">
                       <strong>{{ line.needed }}</strong>
                     </td>
+                    @if (substituteLine(); as target) {
+                      <td class="shopping__substitute">
+                        @if (substitutes().get(line.key); as cell) {
+                          @if (cell.kind === 'match') {
+                            <span
+                              class="sc-chip"
+                              [style.background]="cell.substitute.color.hex"
+                            ></span>
+                            {{ beadName(cell.substitute.color) }}
+                            <sc-badge [tone]="qualityTone(cell.substitute.quality)">{{
+                              cell.substitute.quality
+                            }}</sc-badge>
+                            <span class="sc-muted"
+                              >ΔE {{ formatDeltaE(cell.substitute.deltaE) }}</span
+                            >
+                            @if (!cell.substitute.sameFinish) {
+                              <span class="sc-muted"
+                                >({{ cell.substitute.color.finish }} finish)</span
+                              >
+                            }
+                          } @else if (cell.kind === 'same') {
+                            <span class="sc-muted">Already {{ target.line }}</span>
+                          } @else {
+                            <span class="sc-muted">Different bead size</span>
+                          }
+                        }
+                      </td>
+                    }
                   </tr>
                 }
               </tbody>
@@ -201,6 +248,9 @@
             <p class="sc-muted">
               Includes 5% spare. Pack sizes vary by brand; the bead counts are exact.
             </p>
+            @if (substituteLine()) {
+              <p class="sc-muted">{{ deltaEHint }}</p>
+            }
           </section>
         }
 

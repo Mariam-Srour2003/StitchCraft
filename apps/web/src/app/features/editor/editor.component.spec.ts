@@ -2,7 +2,8 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
-import type { ExportResponse, Pattern } from '@hobbygrid/types';
+import { findBeadCatalogue } from '@hobbygrid/color';
+import type { DmcColor, ExportResponse, Pattern } from '@hobbygrid/types';
 
 import { ExportApiService } from '@app/data-access/export-api.service';
 import { PalettesApiService } from '@app/data-access/palettes-api.service';
@@ -112,6 +113,122 @@ describe('EditorComponent', () => {
       expect(text).toContain('column 3, row 3');
       expect(text).toContain('irons into 2 separate pieces');
     });
+  });
+
+  describe('switch bead brand', () => {
+    const perler = (code: string): DmcColor => {
+      const found = findBeadCatalogue('perler')?.colors.find((c) => c.code === code);
+      if (!found) throw new Error(`${code} missing`);
+      return found;
+    };
+    const el = () => fixture.nativeElement as HTMLElement;
+    const button = (label: string) =>
+      [...el().querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(label));
+    const codes = () =>
+      fixture.componentInstance['store'].palette().map((e) => (e.color as DmcColor).code);
+    const store = () => fixture.componentInstance['store'];
+
+    beforeEach(async () => {
+      patternsApi.get.mockReturnValue(
+        of({
+          ...makePattern(),
+          type: 'fuse_bead',
+          palette: [
+            { index: 0, symbol: 'A', color: perler('80-19001') },
+            { index: 1, symbol: 'B', color: perler('80-15199') },
+            { index: 2, symbol: 'C', color: perler('80-19010') },
+          ],
+          grid: [
+            [
+              [0, 1],
+              [1, 1],
+              [2, 1],
+              [null, 1],
+            ],
+            [[null, 4]],
+            [[null, 4]],
+            [[null, 4]],
+          ],
+          meta: { createdFrom: 'blank', beadCatalogueId: 'perler', boardPegs: 29 },
+        } satisfies Pattern),
+      );
+      fixture = TestBed.createComponent(EditorComponent);
+      fixture.componentRef.setInput('id', 'pattern-1');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    });
+
+    const open = () => {
+      button('Switch bead brand')?.click();
+      fixture.detectChanges();
+      return el().querySelector('[role="dialog"]') as HTMLElement | null;
+    };
+
+    it('offers only lines of the same bead size and previews the change', () => {
+      const dialog = open();
+      expect(dialog).not.toBeNull();
+      const options = [...(dialog?.querySelectorAll('option') ?? [])].map((o) => o.textContent);
+      expect(options).toEqual(['Hama Midi', 'Artkal S', 'Nabbi']);
+
+      const rows = [...(dialog?.querySelectorAll('tbody tr') ?? [])].map((row) =>
+        [...row.querySelectorAll('th, td')].map((cell) => cell.textContent?.trim()),
+      );
+      expect(rows).toHaveLength(3);
+      expect(rows[0][0]).toContain('Perler 80-19001 — White');
+      expect(rows[0][1]).toBe('H01 White');
+      expect(rows[0][3]).toBe('Close');
+      expect(rows[1][1]).toBe('H10 Green');
+      expect(rows[2][1]).toBe('H10 Green');
+      expect(dialog?.querySelectorAll('th[scope="col"]').length).toBe(4);
+      expect(dialog?.textContent).toContain('B + C → H10 Green');
+      expect(dialog?.textContent).toContain('3 colors become 2');
+    });
+
+    it('updates the preview when another line is chosen', () => {
+      const dialog = open();
+      const select = dialog?.querySelector('select') as HTMLSelectElement;
+      select.value = 'nabbi';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(dialog?.querySelector('thead')?.textContent).toContain('Becomes (Nabbi)');
+      expect(button('Switch to Nabbi')).toBeDefined();
+    });
+
+    it('changes nothing on cancel', () => {
+      open();
+      button('Cancel')?.click();
+      fixture.detectChanges();
+      expect(el().querySelector('[role="dialog"]')).toBeNull();
+      expect(codes()).toEqual(['80-19001', '80-15199', '80-19010']);
+      expect(store().meta().beadCatalogueId).toBe('perler');
+      expect(store().canUndo()).toBe(false);
+    });
+
+    it('applies on confirm, and undo restores the palette and bead line', () => {
+      open();
+      button('Switch to Hama Midi')?.click();
+      fixture.detectChanges();
+      expect(el().querySelector('[role="dialog"]')).toBeNull();
+      expect(codes()).toEqual(['H01', 'H10']);
+      expect(store().meta().beadCatalogueId).toBe('hama-midi');
+      expect(el().textContent).toContain('Switched to Hama Midi beads.');
+      const search = el().querySelector('input[type="search"]');
+      expect(search?.getAttribute('placeholder')).toContain('Hama Midi');
+
+      el().querySelector<HTMLButtonElement>('button[aria-label^="Undo"]')?.click();
+      fixture.detectChanges();
+      expect(codes()).toEqual(['80-19001', '80-15199', '80-19010']);
+      expect(store().meta().beadCatalogueId).toBe('perler');
+      expect(el().querySelector('input[type="search"]')?.getAttribute('placeholder')).toContain(
+        'Perler',
+      );
+    });
+  });
+
+  it('does not offer to switch bead brand for cross-stitch', () => {
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
+    expect(buttons.some((b) => b.textContent?.includes('Switch bead brand'))).toBe(false);
   });
 
   it('does not show the bead check for cross-stitch', () => {
