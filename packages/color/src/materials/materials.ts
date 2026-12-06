@@ -1,4 +1,6 @@
-import type { PatternType } from '@stitchcraft/types';
+import type { PatternType } from '@hobbygrid/types';
+
+import { craftProfile } from '../crafts/craft-profiles';
 
 /**
  * Shopping-quantity estimates: how many skeins of floss (cross-stitch) or bags
@@ -88,9 +90,10 @@ export function estimateMaterial(
     partialStitches?: number;
   } = {},
 ): MaterialEstimate | null {
-  if (type === 'diamond') return { quantity: drillBagsNeeded(count), unit: 'bag' };
-  if (type === 'fuse_bead') return { quantity: beadPacksNeeded(count), unit: 'pack' };
-  if (type === 'cross_stitch') {
+  const unit = craftProfile(type).shopping.unit;
+  if (unit === 'bag') return { quantity: drillBagsNeeded(count), unit: 'bag' };
+  if (unit === 'pack') return { quantity: beadPacksNeeded(count), unit: 'pack' };
+  if (unit === 'skein') {
     const fabricCount = options.fabricCount ?? 14;
     // Cross stitches and backstitch in the same color come off the same skeins,
     // so their fractions are added before rounding up once.
@@ -117,10 +120,7 @@ export function skeinFraction(stitchCount: number, fabricCount: number, strands?
 export function materialColumnLabel(
   type: PatternType,
 ): 'Skeins' | 'Drill bags' | 'Bead packs' | null {
-  if (type === 'diamond') return 'Drill bags';
-  if (type === 'fuse_bead') return 'Bead packs';
-  if (type === 'cross_stitch') return 'Skeins';
-  return null;
+  return craftProfile(type).shopping.columnLabel;
 }
 
 /**
