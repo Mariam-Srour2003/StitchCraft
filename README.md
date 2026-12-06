@@ -1,8 +1,11 @@
-# StitchCraft
+# Hobbygrid
 
-Cross-stitch, color-by-number & diamond-painting studio: draw patterns by
-hand, or convert a photo into one, then export a printable chart with a
-materials list.
+A studio for hobbies made on a grid: cross-stitch, fuse beads (Perler, Hama,
+Artkal), diamond painting and color-by-number. Draw patterns by hand, or
+convert a photo into one, then export a printable chart with a materials
+list.
+
+Formerly StitchCraft; renamed once it grew beyond stitching.
 
 All six milestones from [PLAN.md](./PLAN.md) are built: foundation, the
 pattern editor, the classic image converter, diamond-painting mode,
@@ -86,7 +89,7 @@ pnpm dev:api    # http://localhost:3000/api
 pnpm dev:web    # http://localhost:4200 (proxies /api to :3000 in dev)
 ```
 
-Demo login after seeding: `demo@stitchcraft.dev` / `demo-password-123`.
+Demo login after seeding: `demo@hobbygrid.dev` / `demo-password-123`.
 
 To also run the AI service on the host (see `services/ai/README.md` for
 details):
@@ -133,6 +136,15 @@ See [.env.example](./.env.example) for the full list (database, Redis, JWT
 secrets, CORS origin, local storage path, optional AI service URL).
 `docker-compose.yml` sets these directly for containerized services;
 `.env` is only read when running `apps/api` on the host.
+
+Uploaded photos and exports are private. The API serves them at
+`/api/storage/<key>` only through signed links that expire
+(`?expires=<unix seconds>&sig=<HMAC-SHA256>`), handed out fresh in each API
+response that needs one. Set `STORAGE_URL_SECRET` to a long random value
+(`openssl rand -hex 32`) in production - the API refuses to start with
+`NODE_ENV=production` and no secret - and keep it the same across every API
+instance. `STORAGE_URL_TTL_SECONDS` sets how long a link lasts (default 900,
+15 minutes).
 
 ## What's implemented
 

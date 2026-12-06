@@ -43,6 +43,7 @@ services:
       PORT: 3000
       STORAGE_LOCAL_DIR: /workspace/apps/api/storage
       STORAGE_PUBLIC_BASE_URL: http://localhost:3000/api/storage
+      STORAGE_URL_SECRET: dev-storage-url-secret-change-me
       # Uncomment if also running the optional `ai` profile below:
       # AI_SERVICE_URL: http://ai:8000
     ports:
