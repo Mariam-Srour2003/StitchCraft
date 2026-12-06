@@ -1,6 +1,7 @@
 import {
   boldLineInterval,
   cellNoun,
+  countsConfetti,
   defaultRenderMode,
   physicalUnit,
   sizingMeta,
@@ -51,5 +52,12 @@ describe('pattern rules', () => {
     expect(cellNoun('diamond')).toBe('Drills');
     expect(cellNoun('cross_stitch')).toBe('Stitches');
     expect(cellNoun('fuse_bead')).toBe('Beads');
+  });
+
+  it('counts confetti only for crafts that are not placed piece by piece', () => {
+    expect(countsConfetti('cross_stitch')).toBe(true);
+    expect(countsConfetti('color_by_number')).toBe(true);
+    expect(countsConfetti('diamond')).toBe(false);
+    expect(countsConfetti('fuse_bead')).toBe(false);
   });
 });

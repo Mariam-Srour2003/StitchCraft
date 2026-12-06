@@ -8,9 +8,38 @@ export interface StrayStitchResult<Row> {
 }
 
 /**
- * Finds "confetti": stitches with no neighbour of their own colour among the
- * 8 surrounding cells. On a photo conversion these are almost always noise -
- * a single stitch of a thread that costs a start, an end and a thread change
+ * The one definition of a stray ("confetti") stitch, shared by the Tidy
+ * clean-up and the editor's confetti map: a stitched cell with no neighbour
+ * of its own colour among the 8 surrounding cells, and at least one stitched
+ * neighbour. Empty cells are never stray and never count as a neighbour
+ * colour; a stitch surrounded only by empty cells is not stray (it was
+ * probably placed on purpose).
+ */
+export function isStrayStitch(rows: readonly ArrayLike<number>[], x: number, y: number): boolean {
+  // Called for every cell of the chart on each edit (the confetti map), so
+  // this stays a tight loop: plain comparisons, no Math.min/max or `?.`.
+  const row = rows[y];
+  if (row === undefined) return false;
+  const color = row[x];
+  if (color === undefined || color === EMPTY_CELL) return false;
+  let stitchedNeighbour = false;
+  for (let dy = -1; dy <= 1; dy++) {
+    const neighbourRow = rows[y + dy];
+    if (neighbourRow === undefined) continue;
+    const last = x + 1 < neighbourRow.length ? x + 1 : neighbourRow.length - 1;
+    for (let nx = x > 0 ? x - 1 : 0; nx <= last; nx++) {
+      if (dy === 0 && nx === x) continue;
+      const neighbour = neighbourRow[nx];
+      if (neighbour === color) return false;
+      if (neighbour !== EMPTY_CELL) stitchedNeighbour = true;
+    }
+  }
+  return stitchedNeighbour;
+}
+
+/**
+ * Recolours "confetti" (see `isStrayStitch`). On a photo conversion these
+ * are almost always noise - a single stitch of a thread that costs a start, an end and a thread change
  * for one cross - so each one takes the colour most of its neighbours have.
  *
  * Decisions are made against the original grid, not the grid as it is being
@@ -31,12 +60,10 @@ export function removeStrayStitches(rows: readonly Int16Array[]): StrayStitchRes
     const row = rows[y];
     let copy: Int16Array | null = null;
     for (let x = 0; x < row.length; x++) {
-      const color = row[x];
-      if (color === EMPTY_CELL) continue;
+      if (!isStrayStitch(rows, x, y)) continue;
 
       counts.clear();
-      let sameColor = false;
-      for (let dy = -1; dy <= 1 && !sameColor; dy++) {
+      for (let dy = -1; dy <= 1; dy++) {
         const neighbourRow = rows[y + dy];
         if (!neighbourRow) continue;
         for (let dx = -1; dx <= 1; dx++) {
@@ -44,14 +71,9 @@ export function removeStrayStitches(rows: readonly Int16Array[]): StrayStitchRes
           const nx = x + dx;
           if (nx < 0 || nx >= neighbourRow.length) continue;
           const neighbour = neighbourRow[nx];
-          if (neighbour === color) {
-            sameColor = true;
-            break;
-          }
           if (neighbour !== EMPTY_CELL) counts.set(neighbour, (counts.get(neighbour) ?? 0) + 1);
         }
       }
-      if (sameColor || counts.size === 0) continue;
 
       // Most common neighbour colour; ties go to the lower palette index so
       // the result is deterministic.

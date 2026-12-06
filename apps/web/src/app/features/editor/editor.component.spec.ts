@@ -2,11 +2,13 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
-import type { ExportResponse, Pattern } from '@stitchcraft/types';
+import type { ExportResponse, Pattern } from '@hobbygrid/types';
 
 import { ExportApiService } from '@app/data-access/export-api.service';
 import { PalettesApiService } from '@app/data-access/palettes-api.service';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
+
+import type { GridCanvas } from '@app/shared/canvas/grid-canvas';
 
 import { EditorComponent } from './editor.component';
 
@@ -52,6 +54,70 @@ describe('EditorComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+  });
+
+  describe('fuse beads', () => {
+    async function openBeads(grid: Pattern['grid']): Promise<string> {
+      patternsApi.get.mockReturnValue(
+        of({
+          ...makePattern(),
+          type: 'fuse_bead',
+          grid,
+          meta: { createdFrom: 'blank', beadCatalogueId: 'hama-midi', boardPegs: 14 },
+        } satisfies Pattern),
+      );
+      fixture = TestBed.createComponent(EditorComponent);
+      fixture.componentRef.setInput('id', 'pattern-1');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    }
+
+    it('says when a design holds together', async () => {
+      const text = await openBeads([
+        [
+          [0, 2],
+          [null, 2],
+        ],
+        [
+          [0, 2],
+          [null, 2],
+        ],
+        [[null, 4]],
+        [[null, 4]],
+      ]);
+      expect(text).toContain('irons into one piece');
+      const search = (fixture.nativeElement as HTMLElement).querySelector('input[type="search"]');
+      expect(search?.getAttribute('placeholder')).toContain('Add Hama Midi bead');
+    });
+
+    it('points out beads that will fall off, and separate pieces', async () => {
+      // A 2x2 block plus one bead touching it only at a corner.
+      const text = await openBeads([
+        [
+          [0, 2],
+          [null, 2],
+        ],
+        [
+          [0, 2],
+          [null, 2],
+        ],
+        [
+          [null, 2],
+          [0, 1],
+          [null, 1],
+        ],
+        [[null, 4]],
+      ]);
+      expect(text).toContain('1 bead touches no other bead along a side');
+      expect(text).toContain('column 3, row 3');
+      expect(text).toContain('irons into 2 separate pieces');
+    });
+  });
+
+  it('does not show the bead check for cross-stitch', () => {
+    expect(fixture.nativeElement.textContent).not.toContain('Will it hold together?');
   });
 
   it('loads the pattern for the bound id', () => {
@@ -350,5 +416,114 @@ describe('EditorComponent', () => {
     converted.componentInstance['convertedNoteDismissed'].set(true);
     converted.detectChanges();
     expect(converted.nativeElement.textContent).not.toContain('Your photo is now a pattern.');
+  });
+
+  describe('confetti', () => {
+    // 4x4: red everywhere, one lone blue at column 2, row 2 and one at column 4, row 4.
+    const twoColours: Pattern['palette'] = [
+      { index: 0, symbol: 'A', color: { hex: '#FF0000', rgb: { r: 255, g: 0, b: 0 } } },
+      { index: 1, symbol: 'B', color: { hex: '#0000FF', rgb: { r: 0, g: 0, b: 255 } } },
+    ];
+    const confettiGrid: Pattern['grid'] = [
+      [[0, 4]],
+      [
+        [0, 1],
+        [1, 1],
+        [0, 2],
+      ],
+      [[0, 4]],
+      [
+        [0, 3],
+        [1, 1],
+      ],
+    ];
+
+    async function open(type: Pattern['type']): Promise<ComponentFixture<EditorComponent>> {
+      patternsApi.get.mockReturnValue(
+        of({ ...makePattern(), type, palette: twoColours, grid: confettiGrid } satisfies Pattern),
+      );
+      const opened = TestBed.createComponent(EditorComponent);
+      opened.componentRef.setInput('id', 'pattern-1');
+      opened.detectChanges();
+      await opened.whenStable();
+      opened.detectChanges();
+      return opened;
+    }
+
+    const toggle = (f: ComponentFixture<EditorComponent>) =>
+      Array.from((f.nativeElement as HTMLElement).querySelectorAll('button')).find(
+        (b) => b.textContent?.trim() === 'Show confetti',
+      );
+    const areas = (f: ComponentFixture<EditorComponent>) =>
+      Array.from(
+        (f.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.editor-page__confetti ol button',
+        ),
+      );
+
+    it.each(['cross_stitch', 'color_by_number'] as const)(
+      'offers the toggle with the count as text for %s',
+      async (type) => {
+        const opened = await open(type);
+        expect(toggle(opened)).toBeDefined();
+        expect(opened.nativeElement.textContent).toContain('Confetti: 2 stitches, 12.5%');
+      },
+    );
+
+    it.each(['diamond', 'fuse_bead'] as const)(
+      'has no confetti toggle for %s (placed piece by piece)',
+      async (type) => {
+        const opened = await open(type);
+        expect(toggle(opened)).toBeUndefined();
+        expect(opened.nativeElement.textContent).not.toContain('Confetti:');
+      },
+    );
+
+    it('toggles the overlay with aria-pressed and passes the map to the canvas only while on', async () => {
+      const opened = await open('cross_stitch');
+      const canvas = opened.debugElement.query((el) => el.name === 'sc-grid-canvas')
+        .componentInstance as GridCanvas;
+      expect(toggle(opened)?.getAttribute('aria-pressed')).toBe('false');
+      expect(canvas.confettiOverlay()).toBeNull();
+
+      toggle(opened)?.click();
+      opened.detectChanges();
+      expect(toggle(opened)?.getAttribute('aria-pressed')).toBe('true');
+      expect(canvas.confettiOverlay()?.count).toBe(2);
+
+      toggle(opened)?.click();
+      opened.detectChanges();
+      expect(canvas.confettiOverlay()).toBeNull();
+    });
+
+    it('updates the count live as the pattern is edited', async () => {
+      const opened = await open('cross_stitch');
+      const store = opened.componentInstance['store'];
+      store.setSelectedPaletteIndex(0);
+      store.paintCell(1, 1); // the middle blue stitch becomes red
+      store.endStroke();
+      opened.detectChanges();
+      expect(opened.nativeElement.textContent).toContain('Confetti: 1 stitch, 6.3%');
+    });
+
+    it('lists the worst areas, and clicking one shows, outlines and scrolls to it', async () => {
+      const opened = await open('cross_stitch');
+      const list = areas(opened);
+      expect(list.map((b) => b.textContent?.trim())).toEqual([
+        'Columns 1–4, rows 1–4: 2 lone stitches',
+      ]);
+      const canvas = opened.debugElement.query((el) => el.name === 'sc-grid-canvas')
+        .componentInstance as GridCanvas;
+      const scroll = jest.spyOn(canvas, 'scrollToCell').mockImplementation(() => undefined);
+
+      list[0].click();
+      opened.detectChanges();
+
+      expect(scroll).toHaveBeenCalledWith(2, 2);
+      expect(canvas.confettiOverlay()).not.toBeNull();
+      expect(canvas.focusArea()).toMatchObject({ x: 0, y: 0, width: 4, height: 4 });
+      expect(areas(opened)[0].getAttribute('aria-current')).toBe('true');
+      expect(toggle(opened)?.getAttribute('aria-pressed')).toBe('true');
+    });
   });
 });

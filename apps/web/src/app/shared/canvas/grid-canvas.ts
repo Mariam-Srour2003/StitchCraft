@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { Backstitch, PaletteEntry, PartialStitch } from '@stitchcraft/types';
+import { Backstitch, ConfettiMap, PaletteEntry, PartialStitch } from '@hobbygrid/types';
 
 import type { EditorTool } from '@app/domain/editor/tools';
 import { isLineTool, isPartialTool } from '@app/domain/editor/tools';
@@ -27,7 +27,7 @@ import {
   pixelToCell,
   RenderMode,
 } from './grid-render-math';
-import { GridRenderingService, GridRenderParams } from './grid-rendering.service';
+import { CellArea, GridRenderingService, GridRenderParams } from './grid-rendering.service';
 
 const BASE_CELL_SIZE = 20;
 
@@ -81,6 +81,14 @@ export class GridCanvas {
   readonly partialStitches = input<readonly PartialStitch[]>([]);
   /** Color of the line being drawn with the backstitch tool. */
   readonly previewColor = input<string | null>(null);
+  /**
+   * Confetti heat map to draw over the cells (lone stitches marked, blocks
+   * tinted by density), or null to hide it. Drawn on its own canvas, so
+   * toggling it never repaints the cells.
+   */
+  readonly confettiOverlay = input<ConfettiMap | null>(null);
+  /** An area to outline on the confetti canvas, e.g. one picked from a list. */
+  readonly focusArea = input<CellArea | null>(null);
 
   /**
    * Emitted for every cell touched during an active pointer-down drag
@@ -98,6 +106,8 @@ export class GridCanvas {
 
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly overlayRef = viewChild.required<ElementRef<HTMLCanvasElement>>('overlay');
+  private readonly confettiRef = viewChild.required<ElementRef<HTMLCanvasElement>>('confetti');
+  private readonly scrollerRef = viewChild.required<ElementRef<HTMLElement>>('scroller');
   /** In-progress backstitch drag (start corner and current end corner), drawn as a preview. */
   private readonly lineDrag = signal<{ from: CellPosition; to: CellPosition } | null>(null);
   /** Corner under the pointer while a line tool is active, so users see where a line will snap. */
@@ -123,6 +133,7 @@ export class GridCanvas {
   constructor() {
     this.watchColorScheme();
     this.renderOverlayOnChange();
+    this.renderConfettiOnChange();
 
     effect(() => {
       // Track every input this component's render depends on.
@@ -254,6 +265,49 @@ export class GridCanvas {
         markerColor: theme.centerLine,
       });
     });
+  }
+
+  /** The confetti canvas sits between the cells and the line overlay. */
+  private renderConfettiOnChange(): void {
+    effect(() => {
+      const width = this.width();
+      const height = this.height();
+      const cellSize = this.cellSize();
+      const map = this.confettiOverlay();
+      const focus = this.focusArea();
+      const theme = this.resolvedTheme();
+
+      const canvas = this.confettiRef().nativeElement;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const dpr = Math.max(1, Math.min(3, globalThis.devicePixelRatio || 1));
+      const bitmapWidth = Math.round(width * cellSize * dpr);
+      const bitmapHeight = Math.round(height * cellSize * dpr);
+      if (canvas.width !== bitmapWidth) canvas.width = bitmapWidth;
+      if (canvas.height !== bitmapHeight) canvas.height = bitmapHeight;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      this.renderer.renderConfetti(ctx, { width, height, cellSize, theme, map, focus });
+    });
+  }
+
+  /**
+   * Scrolls the canvas so the given cell (fractional cells are fine, e.g.
+   * the middle of an area) sits in the middle of the visible part, then
+   * brings the canvas itself into view if the page has scrolled it away.
+   */
+  scrollToCell(x: number, y: number): void {
+    const scroller = this.scrollerRef().nativeElement;
+    const cellSize = this.cellSize();
+    const left = Math.max(0, x * cellSize - scroller.clientWidth / 2);
+    const top = Math.max(0, y * cellSize - scroller.clientHeight / 2);
+    if (typeof scroller.scrollTo === 'function') {
+      scroller.scrollTo({ left, top, behavior: 'smooth' });
+    } else {
+      scroller.scrollLeft = left;
+      scroller.scrollTop = top;
+    }
+    scroller.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }
 
   private watchColorScheme(): void {

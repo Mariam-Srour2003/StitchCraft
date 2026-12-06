@@ -3,15 +3,17 @@ import { Injectable } from '@angular/core';
 import {
   Backstitch,
   computeRegions,
+  ConfettiMap,
   isRegionEdge,
   PaletteEntry,
   PART_SEGMENT,
   PartialStitch,
   RegionMap,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import {
   colorHexForCell,
+  confettiHeatStep,
   glyphForMode,
   GridTheme,
   isBoldGridLine,
@@ -19,7 +21,7 @@ import {
 } from './grid-render-math';
 
 export interface GridRenderParams {
-  /** Decoded grid rows; a cell value of -1 (EMPTY_CELL from @stitchcraft/types) means unpainted. */
+  /** Decoded grid rows; a cell value of -1 (EMPTY_CELL from @hobbygrid/types) means unpainted. */
   grid: readonly (Int16Array | number[])[];
   width: number;
   height: number;
@@ -54,6 +56,25 @@ export interface LineRenderParams {
   /** A grid corner to mark (where the next line will snap). */
   marker?: { x: number; y: number } | null;
   markerColor?: string;
+}
+
+/** A rectangle of cells (the confetti area picked from the editor's list). */
+export interface CellArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface ConfettiRenderParams {
+  width: number;
+  height: number;
+  cellSize: number;
+  theme: GridTheme;
+  /** The confetti to show, or null to show none. */
+  map: ConfettiMap | null;
+  /** An area to outline, e.g. the one picked from the worst-areas list. */
+  focus?: CellArea | null;
 }
 
 /**
@@ -433,6 +454,65 @@ export class GridRenderingService {
         Math.PI * 2,
       );
       ctx.fill();
+    }
+  }
+
+  /**
+   * The confetti heat map, on its own canvas above the cells: each block
+   * tinted by its share of lone stitches (a sequential, semi-transparent
+   * scale from the theme), every lone stitch marked with a ringed dot, and
+   * the focused area outlined.
+   */
+  renderConfetti(ctx: CanvasRenderingContext2D, params: ConfettiRenderParams): void {
+    const { width, height, cellSize, theme, map, focus } = params;
+    ctx.clearRect(0, 0, width * cellSize, height * cellSize);
+
+    if (map && map.width === width && map.height === height) {
+      const steps = theme.confettiHeat;
+      for (const block of map.blocks) {
+        const step = confettiHeatStep(block.density);
+        if (step < 0) continue;
+        ctx.fillStyle = steps[Math.min(step, steps.length - 1)];
+        ctx.fillRect(
+          block.x * cellSize,
+          block.y * cellSize,
+          block.width * cellSize,
+          block.height * cellSize,
+        );
+      }
+
+      if (map.count > 0) {
+        // One path for every dot, so thousands of them cost one fill and one stroke.
+        const radius = Math.max(1.5, cellSize * 0.22);
+        const half = cellSize / 2;
+        ctx.beginPath();
+        for (let i = 0; i < map.lone.length; i++) {
+          if (map.lone[i] === 0) continue;
+          const cx = (i % width) * cellSize + half;
+          const cy = Math.floor(i / width) * cellSize + half;
+          ctx.moveTo(cx + radius, cy);
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        }
+        ctx.fillStyle = theme.confettiMarkFill;
+        ctx.fill();
+        ctx.strokeStyle = theme.confettiMark;
+        ctx.lineWidth = Math.max(1, cellSize * 0.08);
+        ctx.stroke();
+      }
+    }
+
+    if (focus) {
+      const inset = 1;
+      ctx.strokeStyle = theme.confettiFocus;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(
+        focus.x * cellSize + inset,
+        focus.y * cellSize + inset,
+        focus.width * cellSize - inset * 2,
+        focus.height * cellSize - inset * 2,
+      );
+      ctx.setLineDash([]);
     }
   }
 }

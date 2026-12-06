@@ -1,4 +1,4 @@
-import type { PaletteEntry } from '@stitchcraft/types';
+import type { PaletteEntry } from '@hobbygrid/types';
 
 import type { CellPosition } from '@app/domain/grid/cell';
 import type { RenderMode } from '@app/domain/pattern/pattern-rules';
@@ -24,6 +24,17 @@ export interface GridTheme {
   /** Region outlines and numbers in paint-by-number mode. */
   regionLine: string;
   regionText: string;
+  /**
+   * Confetti heat map: a sequential scale (one hue, light to dark; brighter
+   * on the dark theme), semi-transparent so the pattern shows through. One
+   * entry per step of `CONFETTI_HEAT_THRESHOLDS`.
+   */
+  confettiHeat: readonly string[];
+  /** Outline of the dot marking a lone stitch, and its fill. */
+  confettiMark: string;
+  confettiMarkFill: string;
+  /** Outline around the area picked from the confetti list. */
+  confettiFocus: string;
 }
 
 export const LIGHT_GRID_THEME: GridTheme = {
@@ -37,6 +48,15 @@ export const LIGHT_GRID_THEME: GridTheme = {
   dimOverlay: 'rgba(255, 255, 255, 0.78)',
   regionLine: '#3b3530',
   regionText: '#5a524b',
+  confettiHeat: [
+    'rgba(254, 178, 76, 0.30)',
+    'rgba(253, 141, 60, 0.38)',
+    'rgba(227, 26, 28, 0.44)',
+    'rgba(128, 0, 38, 0.52)',
+  ],
+  confettiMark: '#1b1612',
+  confettiMarkFill: '#ffffff',
+  confettiFocus: '#1f5fbf',
 };
 
 export const DARK_GRID_THEME: GridTheme = {
@@ -50,7 +70,32 @@ export const DARK_GRID_THEME: GridTheme = {
   dimOverlay: 'rgba(20, 18, 16, 0.8)',
   regionLine: '#3b3530',
   regionText: '#5a524b',
+  confettiHeat: [
+    'rgba(255, 237, 160, 0.22)',
+    'rgba(254, 204, 92, 0.32)',
+    'rgba(253, 141, 60, 0.42)',
+    'rgba(255, 80, 80, 0.52)',
+  ],
+  confettiMark: '#ffffff',
+  confettiMarkFill: '#14110f',
+  confettiFocus: '#7ab8ff',
 };
+
+/**
+ * Lower bounds of each confetti heat step, as a share of a block's stitches
+ * that are lone: any confetti at all, 5%, 15% and 30%.
+ */
+export const CONFETTI_HEAT_THRESHOLDS: readonly number[] = [0, 0.05, 0.15, 0.3];
+
+/** Which heat step a block's confetti density falls in, or -1 for none (no tint). */
+export function confettiHeatStep(density: number): number {
+  if (!(density > 0)) return -1;
+  let step = 0;
+  for (let i = 1; i < CONFETTI_HEAT_THRESHOLDS.length; i++) {
+    if (density >= CONFETTI_HEAT_THRESHOLDS[i]) step = i;
+  }
+  return step;
+}
 
 /** Grid lines are bold every 10th line (line index 0, 10, 20, ...), matching cross-stitch chart convention. */
 export const BOLD_LINE_INTERVAL = 10;

@@ -52,4 +52,12 @@
     background: var(--sc-color-danger);
     color: var(--sc-color-primary-contrast);
   }
+
+  // An on/off button that is on.
+  &--toggled,
+  &--toggled:hover:not(:disabled) {
+    background: var(--sc-color-primary);
+    border-color: var(--sc-color-primary);
+    color: var(--sc-color-primary-contrast);
+  }
 }
