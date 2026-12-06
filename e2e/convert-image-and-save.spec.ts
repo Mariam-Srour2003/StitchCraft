@@ -30,8 +30,17 @@ test('upload an image, convert it, and land in the editor on the saved result', 
 
   // --- Prepare the photo: rotate, drag a crop, then take the advisor's crop ---
   await page.getByRole('button', { name: 'Rotate right' }).click();
+  // The photo tools sit below the (tall) photo, so clicking one scrolls the
+  // top of the photo out of the viewport. Bring the photo back into view and
+  // measure it afterwards, or the drag would start off-screen and never reach
+  // the cropper.
+  await photo.scrollIntoViewIfNeeded();
   const box = await photo.boundingBox();
   if (!box) throw new Error('photo has no layout box');
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error('page has no viewport');
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height * 0.8).toBeLessThanOrEqual(viewport.height);
   await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.1);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.8, { steps: 5 });
