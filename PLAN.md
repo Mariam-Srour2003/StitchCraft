@@ -63,10 +63,8 @@ Proceeding with these; flag if any should change:
 12. **Export scope cuts, to revisit in a later milestone**: PDF cells are individual vector+text
     objects with no run-length merging of same-color neighbors, so a large pattern (e.g. 200x200)
     produces a large, slow-to-generate multi-page PDF - fine at typical/demo sizes, worth
-    revisiting if large patterns turn out to be common; PDF cell glyphs are always the 1-based
-    palette number rather than the pattern's actual symbol (pdfkit's bundled standard fonts don't
-    reliably cover the Unicode shape glyphs in `assignSymbols`' extended alphabet), though the
-    legend page does spell out each entry's real symbol character; exports regenerate from scratch
+    revisiting if large patterns turn out to be common (PDF cells now print the real symbol,
+    using an embedded DejaVu Sans in `apps/api/src/assets/fonts`); exports regenerate from scratch
     on every request rather than being cached/invalidated against the pattern's last-modified time.
 13. **AI service scope cuts, to revisit in a later milestone**: `/upscale` is classical Lanczos
     resampling (Pillow), not a trained super-resolution model - no pretrained weights are bundled

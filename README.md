@@ -226,8 +226,7 @@ organised (and the rules lint enforces) is in [ARCHITECTURE.md](./ARCHITECTURE.m
 
 **Known, documented scope cuts** (not bugs — deliberate boundaries, each
 with a one-line reason): see PLAN.md assumptions #10-13. Briefly: pan is
-native scroll; PDF chart cells show the palette number
-rather than the actual symbol glyph (font coverage); AI upscale is
+native scroll; AI upscale is
 classical resampling, not a trained model.
 
 **Verification status**: the whole stack has actually been run, not just

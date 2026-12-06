@@ -184,9 +184,37 @@ describe('EditorComponent', () => {
 
       await fixture.componentInstance.exportPattern();
 
-      expect(exportApi.create).toHaveBeenCalledWith('pattern-1');
+      expect(exportApi.create).toHaveBeenCalledWith(
+        'pattern-1',
+        expect.stringMatching(/^(a4|letter)$/),
+      );
       expect(fixture.componentInstance['exportResult']()).toEqual(result);
       expect(fixture.componentInstance['exporting']()).toBe(false);
+    });
+
+    it('offers A4 and Letter and sends the chosen paper with the export', async () => {
+      const toggle = (fixture.nativeElement as HTMLElement).querySelector(
+        '[role="radiogroup"][aria-label="Paper size for the printable PDF chart"]',
+      ) as HTMLElement;
+      expect(toggle).not.toBeNull();
+      const buttons = Array.from(toggle.querySelectorAll('button'));
+      expect(buttons.map((button) => button.textContent?.trim())).toEqual(['A4', 'Letter']);
+
+      buttons.find((button) => button.textContent?.trim() === 'Letter')?.click();
+      fixture.detectChanges();
+      exportApi.create.mockReturnValueOnce(of(result));
+      await fixture.componentInstance.exportPattern();
+      expect(exportApi.create).toHaveBeenLastCalledWith('pattern-1', 'letter');
+
+      buttons.find((button) => button.textContent?.trim() === 'A4')?.click();
+      fixture.detectChanges();
+      exportApi.create.mockReturnValueOnce(of(result));
+      await fixture.componentInstance.exportPattern();
+      expect(exportApi.create).toHaveBeenLastCalledWith('pattern-1', 'a4');
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Printable PDF chart (A4)',
+      );
     });
 
     it('sets an error message and clears it on close if the export request fails', async () => {
