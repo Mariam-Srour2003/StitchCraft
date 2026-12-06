@@ -29,14 +29,14 @@ function makePattern(): Pattern {
 describe('EditorComponent', () => {
   let fixture: ComponentFixture<EditorComponent>;
   let patternsApi: { get: jest.Mock; update: jest.Mock };
-  let exportApi: { create: jest.Mock };
+  let exportApi: { create: jest.Mock; links: jest.Mock };
 
   beforeEach(async () => {
     HTMLCanvasElement.prototype.getContext = jest.fn(() => null);
     HTMLCanvasElement.prototype.setPointerCapture = jest.fn();
 
     patternsApi = { get: jest.fn().mockReturnValue(of(makePattern())), update: jest.fn() };
-    exportApi = { create: jest.fn() };
+    exportApi = { create: jest.fn(), links: jest.fn() };
 
     await TestBed.configureTestingModule({
       imports: [EditorComponent],
@@ -171,13 +171,26 @@ describe('EditorComponent', () => {
   });
 
   describe('export', () => {
-    const result: ExportResponse = {
-      pdfUrl: 'https://storage.local/chart.pdf',
-      paintByNumberPdfUrl: 'https://storage.local/paint-by-number.pdf',
-      pngUrl: 'https://storage.local/chart.png',
-      svgUrl: 'https://storage.local/chart.svg',
-      materialsListUrl: 'https://storage.local/materials.csv',
-    };
+    const signed = (file: string, sig: string) =>
+      `https://storage.local/exports/pattern-1/${file}?expires=1&sig=${sig}`;
+    const links = (sig: string, expiresInMs = 15 * 60_000): ExportResponse => ({
+      pdfUrl: signed('chart.pdf', sig),
+      paintByNumberPdfUrl: signed('paint-by-number.pdf', sig),
+      pngUrl: signed('chart.png', sig),
+      svgUrl: signed('chart.svg', sig),
+      materialsListUrl: signed('materials.csv', sig),
+      expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
+    });
+    let result: ExportResponse;
+
+    beforeEach(() => {
+      result = links('first');
+    });
+
+    afterEach(() => {
+      fixture.componentInstance.closeExport();
+      jest.useRealTimers();
+    });
 
     it('requests an export for the current pattern and exposes the resulting URLs', async () => {
       exportApi.create.mockReturnValueOnce(of(result));
@@ -206,6 +219,44 @@ describe('EditorComponent', () => {
 
       fixture.componentInstance.closeExport();
       expect(fixture.componentInstance['exportResult']()).toBeNull();
+    });
+
+    it('swaps in fresh signed links a minute before the old ones expire', async () => {
+      jest.useFakeTimers();
+      exportApi.create.mockReturnValueOnce(of(result));
+      const fresh = links('second');
+      exportApi.links.mockReturnValueOnce(of(fresh));
+
+      await fixture.componentInstance.exportPattern();
+      await jest.advanceTimersByTimeAsync(13 * 60_000);
+      expect(exportApi.links).not.toHaveBeenCalled();
+
+      await jest.advanceTimersByTimeAsync(60_000 + 1000);
+      expect(exportApi.links).toHaveBeenCalledWith('pattern-1');
+      expect(fixture.componentInstance['exportResult']()).toEqual(fresh);
+    });
+
+    it('stops refreshing once the export dialog is closed', async () => {
+      jest.useFakeTimers();
+      exportApi.create.mockReturnValueOnce(of(result));
+
+      await fixture.componentInstance.exportPattern();
+      fixture.componentInstance.closeExport();
+      await jest.advanceTimersByTimeAsync(20 * 60_000);
+
+      expect(exportApi.links).not.toHaveBeenCalled();
+    });
+
+    it('asks the user to export again if fresh links cannot be fetched', async () => {
+      jest.useFakeTimers();
+      exportApi.create.mockReturnValueOnce(of(links('first', 30_000)));
+      exportApi.links.mockReturnValueOnce(throwError(() => new Error('offline')));
+
+      await fixture.componentInstance.exportPattern();
+      await jest.advanceTimersByTimeAsync(5_000);
+
+      expect(fixture.componentInstance['exportResult']()).toBeNull();
+      expect(fixture.componentInstance['exportError']()).toContain('export again');
     });
   });
 

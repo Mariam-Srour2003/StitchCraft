@@ -137,6 +137,15 @@ secrets, CORS origin, local storage path, optional AI service URL).
 `docker-compose.yml` sets these directly for containerized services;
 `.env` is only read when running `apps/api` on the host.
 
+Uploaded photos and exports are private. The API serves them at
+`/api/storage/<key>` only through signed links that expire
+(`?expires=<unix seconds>&sig=<HMAC-SHA256>`), handed out fresh in each API
+response that needs one. Set `STORAGE_URL_SECRET` to a long random value
+(`openssl rand -hex 32`) in production - the API refuses to start with
+`NODE_ENV=production` and no secret - and keep it the same across every API
+instance. `STORAGE_URL_TTL_SECONDS` sets how long a link lasts (default 900,
+15 minutes).
+
 ## What's implemented
 
 Everything in PLAN.md's milestone list (M0-M12) is built. How the code is

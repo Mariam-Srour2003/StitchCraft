@@ -27,21 +27,50 @@ export class ExportService {
     const pbnPdf = await buildPaintByNumberPdf(pattern);
     const csv = buildMaterialsListCsv(pattern);
 
-    const prefix = `exports/${pattern.id}`;
-    const [svgKey, pngKey, pdfKey, pbnKey, csvKey] = await Promise.all([
-      this.storage.put(`${prefix}/chart.svg`, Buffer.from(svg), 'image/svg+xml'),
-      this.storage.put(`${prefix}/chart.png`, png, 'image/png'),
-      this.storage.put(`${prefix}/chart.pdf`, pdf, 'application/pdf'),
-      this.storage.put(`${prefix}/paint-by-number.pdf`, pbnPdf, 'application/pdf'),
-      this.storage.put(`${prefix}/materials.csv`, Buffer.from(csv), 'text/csv'),
+    const keys = exportKeys(pattern.id);
+    await Promise.all([
+      this.storage.put(keys.svg, Buffer.from(svg), 'image/svg+xml'),
+      this.storage.put(keys.png, png, 'image/png'),
+      this.storage.put(keys.pdf, pdf, 'application/pdf'),
+      this.storage.put(keys.paintByNumberPdf, pbnPdf, 'application/pdf'),
+      this.storage.put(keys.materialsList, Buffer.from(csv), 'text/csv'),
     ]);
 
+    return this.signedLinks(pattern.id);
+  }
+
+  /**
+   * Fresh download links for a pattern's most recent export, without
+   * regenerating it - the web app calls this when its links are about to
+   * expire. 404 if the pattern has never been exported.
+   */
+  async links(userId: string, patternId: string): Promise<ExportResponse> {
+    const pattern = await this.getOwnedPattern(userId, patternId);
+    const keys = exportKeys(pattern.id);
+    const present = await Promise.all(Object.values(keys).map((key) => this.storage.exists(key)));
+    if (present.includes(false)) throw new NotFoundException('This pattern has not been exported');
+    return this.signedLinks(pattern.id);
+  }
+
+  /** Signed at response time, every time: only the keys are ever stored. */
+  private signedLinks(patternId: string): ExportResponse {
+    const keys = exportKeys(patternId);
+    const svg = this.storage.signUrl(keys.svg);
+    const png = this.storage.signUrl(keys.png);
+    const pdf = this.storage.signUrl(keys.pdf);
+    const pbn = this.storage.signUrl(keys.paintByNumberPdf);
+    const csv = this.storage.signUrl(keys.materialsList);
+    const expiresAt = Math.min(
+      ...[svg, png, pdf, pbn, csv].map((signed) => signed.expiresAt.getTime()),
+    );
+
     return {
-      svgUrl: this.storage.urlFor(svgKey),
-      pngUrl: this.storage.urlFor(pngKey),
-      pdfUrl: this.storage.urlFor(pdfKey),
-      paintByNumberPdfUrl: this.storage.urlFor(pbnKey),
-      materialsListUrl: this.storage.urlFor(csvKey),
+      svgUrl: svg.url,
+      pngUrl: png.url,
+      pdfUrl: pdf.url,
+      paintByNumberPdfUrl: pbn.url,
+      materialsListUrl: csv.url,
+      expiresAt: new Date(expiresAt).toISOString(),
     };
   }
 
@@ -56,4 +85,15 @@ export class ExportService {
 
     return toPatternDto(pattern);
   }
+}
+
+function exportKeys(patternId: string) {
+  const prefix = `exports/${patternId}`;
+  return {
+    svg: `${prefix}/chart.svg`,
+    png: `${prefix}/chart.png`,
+    pdf: `${prefix}/chart.pdf`,
+    paintByNumberPdf: `${prefix}/paint-by-number.pdf`,
+    materialsList: `${prefix}/materials.csv`,
+  };
 }
