@@ -10,7 +10,8 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { backstitchLength, ExportResponse, isDmcColor } from '@stitchcraft/types';
+import { colorsPerRow, floatCheck } from '@hobbygrid/color';
+import { backstitchLength, ExportResponse, isDmcColor, KnitMethod } from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
@@ -24,9 +25,18 @@ import {
   beadCatalogueFor,
   boardPegsFor,
   boldLineInterval,
+  cellAspectFor,
   cellNoun,
+  colorworkChecks,
+  gaugeFor,
+  hasPartialStitches,
+  hasRowInstructions,
+  paletteNote,
+  paintsRegions,
   physicalUnit,
+  usesBeads,
 } from '@app/domain/pattern/pattern-rules';
+import { beadStructure } from '@app/domain/pattern/bead-structure';
 import { BeadColorSearchComponent } from '@app/shared/bead-color-search/bead-color-search.component';
 import { GridCanvas, GridCanvasTool } from '@app/shared/canvas/grid-canvas';
 import {
@@ -104,6 +114,11 @@ const WORK_MODE_OPTIONS: SegmentedToggleOption<WorkMode>[] = [
   { value: 'stitch', label: 'Stitch' },
 ];
 
+const KNIT_METHOD_OPTIONS: SegmentedToggleOption<KnitMethod>[] = [
+  { value: 'flat', label: 'Flat' },
+  { value: 'round', label: 'In the round' },
+];
+
 const ZOOM_STEP = 25;
 
 @Component({
@@ -160,6 +175,7 @@ export class EditorComponent {
   protected readonly modeOptions = MODE_OPTIONS;
   protected readonly symmetryOptions = SYMMETRY_OPTIONS;
   protected readonly workModeOptions = WORK_MODE_OPTIONS;
+  protected readonly knitMethodOptions = KNIT_METHOD_OPTIONS;
   protected readonly shortcuts = SHORTCUTS;
   /** The font's non-alphanumeric characters, listed as a hint under the lettering box. */
   protected readonly cellNoun = cellNoun;
@@ -177,14 +193,87 @@ export class EditorComponent {
     boldLineInterval(this.store.type(), this.store.meta()),
   );
 
+  /** Half and quarter stitches exist only for crafts that have them (cross-stitch). */
+  protected readonly hasPartialStitches = computed(() => hasPartialStitches(this.store.type()));
+  /** Paint-by-number patterns get the region tidy controls. */
+  protected readonly paintsRegions = computed(() => paintsRegions(this.store.type()));
+
   /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
   protected readonly boardPegs = computed(() =>
-    this.store.type() === 'fuse_bead' ? boardPegsFor(this.store.meta()) : null,
+    usesBeads(this.store.type()) ? boardPegsFor(this.store.meta()) : null,
   );
+
+  /**
+   * Fuse beads: will it hold together once ironed? Beads fuse only where
+   * their sides touch, so lone and corner-only beads fall off.
+   */
+  protected readonly beadCheck = computed(() => {
+    if (!usesBeads(this.store.type())) return null;
+    const { loose, pieces } = beadStructure(
+      this.store.grid(),
+      this.store.width(),
+      this.store.height(),
+    );
+    const shown = loose.slice(0, 6).map((c) => `column ${c.x + 1}, row ${c.y + 1}`);
+    return {
+      loose: loose.length,
+      pieces,
+      where: shown.join('; ') + (loose.length > shown.length ? '; …' : ''),
+    };
+  });
+
+  /** One cell's width / height: from the gauge for knitting, square otherwise. */
+  protected readonly cellAspect = computed(() =>
+    cellAspectFor(this.store.type(), this.store.meta()),
+  );
+
+  /** Knitting: stitches and rows per 10 cm; null for crafts not sized by gauge. */
+  protected readonly gauge = computed(() => gaugeFor(this.store.type(), this.store.meta()));
+
+  /** Knitting: flat or in the round, for the row-by-row instructions. */
+  protected readonly knitMethod = computed<KnitMethod | null>(() =>
+    hasRowInstructions(this.store.type()) ? (this.store.meta().knitMethod ?? 'flat') : null,
+  );
+
+  /** Shown under the palette when its colours are only a reference (knitting yarn). */
+  protected readonly paletteNote = computed(() => paletteNote(this.store.type()));
+
+  /**
+   * Stranded colourwork: will it knit comfortably? Floats (a colour carried
+   * behind the work) longer than the limit snag, and rows with more than two
+   * colours get thick and uneven. Rows count from the bottom, as knitted.
+   */
+  protected readonly knitCheck = computed(() => {
+    const checks = colorworkChecks(this.store.type());
+    if (!checks) return null;
+    const maxFloat = this.store.meta().maxFloat ?? checks.maxFloat;
+    const rows = this.store.grid();
+    const palette = this.store.palette();
+    const floats = floatCheck(rows, maxFloat);
+    const busy = colorsPerRow(rows, checks.maxColorsPerRow);
+    const symbol = (i: number) => palette[i]?.symbol ?? String(i + 1);
+    const floatsShown = floats
+      .slice(0, 6)
+      .map(
+        (f) =>
+          `row ${f.row}: ${symbol(f.color)} over ${f.length} stitches from column ${f.startX + 1}`,
+      );
+    const busyShown = busy
+      .slice(0, 6)
+      .map((r) => `row ${r.row} (${r.colors.length} colours: ${r.colors.map(symbol).join(', ')})`);
+    return {
+      maxFloat,
+      maxColors: checks.maxColorsPerRow,
+      floats: floats.length,
+      floatsWhere: floatsShown.join('; ') + (floats.length > floatsShown.length ? '; …' : ''),
+      busyRows: busy.length,
+      busyWhere: busyShown.join('; ') + (busy.length > busyShown.length ? '; …' : ''),
+    };
+  });
 
   /** The bead line a fuse-bead pattern draws its colours from. */
   protected readonly beadCatalogue = computed(() =>
-    this.store.type() === 'fuse_bead' ? beadCatalogueFor(this.store.meta()) : null,
+    usesBeads(this.store.type()) ? beadCatalogueFor(this.store.meta()) : null,
   );
 
   protected readonly paletteDmcCodes = computed(() =>
@@ -270,6 +359,22 @@ export class EditorComponent {
       // writes inside an effect by default even across a microtask boundary.
       { allowSignalWrites: true },
     );
+  }
+
+  /** Knitting: the longest float the colourwork check allows. */
+  setMaxFloat(value: string): void {
+    const n = Math.round(Number(value));
+    if (Number.isFinite(n) && n >= 1 && n <= 100) this.store.updateKnitSettings({ maxFloat: n });
+  }
+
+  /** Knitting: stitches or rows per 10 cm from the knitter's swatch. */
+  setGauge(key: 'stitchGauge' | 'rowGauge', value: string): void {
+    const n = Number(value);
+    if (Number.isFinite(n) && n > 0 && n <= 100) this.store.updateKnitSettings({ [key]: n });
+  }
+
+  setKnitMethod(method: KnitMethod): void {
+    this.store.updateKnitSettings({ knitMethod: method });
   }
 
   onCellEdit(cell: CellPosition): void {
@@ -408,7 +513,7 @@ export class EditorComponent {
         return this.save();
       case 'tool':
         // D/Q (half/quarter stitch) only exist for cross-stitch patterns, like their buttons.
-        if (isPartialTool(action.tool) && this.store.type() !== 'cross_stitch') return;
+        if (isPartialTool(action.tool) && !hasPartialStitches(this.store.type())) return;
         return this.selectTool(action.tool);
       case 'toggle-highlight': {
         const index = this.store.selectedPaletteIndex();

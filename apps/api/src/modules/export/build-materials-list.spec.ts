@@ -1,5 +1,5 @@
-import type { Pattern } from '@stitchcraft/types';
-import { encodeGrid } from '@stitchcraft/types';
+import type { Pattern } from '@hobbygrid/types';
+import { encodeGrid } from '@hobbygrid/types';
 
 import { buildMaterialsListCsv } from './build-materials-list';
 
@@ -98,6 +98,11 @@ describe('buildMaterialsListCsv', () => {
   it('has no buy column for color-by-number (painted, not bought by count)', () => {
     const csv = buildMaterialsListCsv(makePattern({ type: 'color_by_number' }));
     expect(csv.split('\r\n')[0]).toBe('Symbol,DMC Code,Name,Hex,Count');
+  });
+
+  it('knitting: DMC as a colour reference, stitch counts, no buy column', () => {
+    const csv = buildMaterialsListCsv(makePattern({ type: 'knit_colorwork' }));
+    expect(csv.split('\r\n')[0]).toBe('Symbol,DMC colour reference,Name,Hex,Count');
   });
 
   it('adds a backstitch length column and counts its thread when lines exist', () => {

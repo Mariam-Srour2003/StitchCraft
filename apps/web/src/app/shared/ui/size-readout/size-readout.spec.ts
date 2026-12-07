@@ -33,6 +33,20 @@ describe('SizeReadout', () => {
     expect(text).toContain('14-count Aida');
   });
 
+  it('shows the finished size of a knit from its stitch and row gauge', () => {
+    fixture.componentRef.setInput('type', 'knit_colorwork');
+    fixture.componentRef.setInput('width', 40);
+    fixture.componentRef.setInput('height', 56);
+    fixture.componentRef.setInput('unitSize', 20);
+    fixture.componentRef.setInput('rowGauge', 28);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('40 × 56 stitches');
+    expect(text).toContain('20.0 × 20.0 cm');
+    expect(text).toContain('20 sts × 28 rows per 10 cm');
+  });
+
   it('shows the drill-size label for diamond patterns', () => {
     fixture.componentRef.setInput('type', 'diamond');
     fixture.componentRef.setInput('width', 100);

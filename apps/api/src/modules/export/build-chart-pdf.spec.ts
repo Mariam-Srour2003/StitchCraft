@@ -1,5 +1,5 @@
-import type { Pattern } from '@stitchcraft/types';
-import { encodeGrid } from '@stitchcraft/types';
+import type { Pattern } from '@hobbygrid/types';
+import { encodeGrid } from '@hobbygrid/types';
 
 import { buildChartPdf } from './build-chart-pdf';
 
@@ -77,5 +77,41 @@ describe('buildChartPdf', () => {
       }),
     );
     expect(withPartials.length).toBeGreaterThan(plain.length);
+  });
+
+  it('adds a row-by-row instructions page for knitting colourwork only', async () => {
+    const pageCount = (buffer: Buffer) =>
+      (buffer.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length;
+    const grid = encodeGrid([
+      [0, null, 0, 0],
+      [0, 0, 0, 0],
+    ]);
+    const knit = await buildChartPdf(
+      makePattern({ type: 'knit_colorwork', height: 2, grid, meta: { createdFrom: 'blank' } }),
+    );
+    const cross = await buildChartPdf(makePattern({ height: 2, grid }));
+    // chart + legend, plus the instructions page for knitting
+    expect(pageCount(cross)).toBe(2);
+    expect(pageCount(knit)).toBe(3);
+  });
+
+  it('spreads long instructions over several pages', async () => {
+    const height = 120;
+    const width = 40;
+    const knit = await buildChartPdf(
+      makePattern({
+        type: 'knit_colorwork',
+        width,
+        height,
+        grid: encodeGrid(
+          Array.from({ length: height }, (_, y) =>
+            Array.from({ length: width }, (_, x) => ((x + y) % 2 === 0 ? 0 : null)),
+          ),
+        ),
+        meta: { createdFrom: 'blank', knitMethod: 'round' },
+      }),
+    );
+    expect(knit.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    expect((knit.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThan(5);
   });
 });

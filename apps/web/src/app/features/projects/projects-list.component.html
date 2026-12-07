@@ -91,12 +91,12 @@
             <input type="number" min="1" max="500" formControlName="height" />
           </label>
         </div>
-        @if (newPatternForm.controls.type.value === 'diamond') {
+        @if (newPatternSizing() === 'drill-size') {
           <label>
             Drill size (mm)
             <input type="number" step="0.1" min="0.1" formControlName="drillSizeMm" />
           </label>
-        } @else if (newPatternForm.controls.type.value === 'fuse_bead') {
+        } @else if (newPatternSizing() === 'bead-line') {
           <label>
             Bead line
             <select formControlName="beadCatalogueId">
@@ -111,6 +111,24 @@
               @for (board of boardPresets; track board.pegs) {
                 <option [ngValue]="board.pegs">{{ board.label }}</option>
               }
+            </select>
+          </label>
+        } @else if (newPatternSizing() === 'gauge') {
+          <div class="projects-page__dimensions">
+            <label>
+              Stitches / 10 cm
+              <input type="number" min="1" max="100" step="0.5" formControlName="stitchGauge" />
+            </label>
+            <label>
+              Rows / 10 cm
+              <input type="number" min="1" max="100" step="0.5" formControlName="rowGauge" />
+            </label>
+          </div>
+          <label>
+            Knitted
+            <select formControlName="knitMethod">
+              <option value="flat">Flat (back and forth)</option>
+              <option value="round">In the round</option>
             </select>
           </label>
         } @else {

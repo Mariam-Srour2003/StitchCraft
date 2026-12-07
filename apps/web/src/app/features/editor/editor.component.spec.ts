@@ -2,7 +2,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
-import type { ExportResponse, Pattern } from '@stitchcraft/types';
+import type { ExportResponse, Pattern } from '@hobbygrid/types';
 
 import { ExportApiService } from '@app/data-access/export-api.service';
 import { PalettesApiService } from '@app/data-access/palettes-api.service';
@@ -52,6 +52,170 @@ describe('EditorComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+  });
+
+  describe('fuse beads', () => {
+    async function openBeads(grid: Pattern['grid']): Promise<string> {
+      patternsApi.get.mockReturnValue(
+        of({
+          ...makePattern(),
+          type: 'fuse_bead',
+          grid,
+          meta: { createdFrom: 'blank', beadCatalogueId: 'hama-midi', boardPegs: 14 },
+        } satisfies Pattern),
+      );
+      fixture = TestBed.createComponent(EditorComponent);
+      fixture.componentRef.setInput('id', 'pattern-1');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    }
+
+    it('says when a design holds together', async () => {
+      const text = await openBeads([
+        [
+          [0, 2],
+          [null, 2],
+        ],
+        [
+          [0, 2],
+          [null, 2],
+        ],
+        [[null, 4]],
+        [[null, 4]],
+      ]);
+      expect(text).toContain('irons into one piece');
+      const search = (fixture.nativeElement as HTMLElement).querySelector('input[type="search"]');
+      expect(search?.getAttribute('placeholder')).toContain('Add Hama Midi bead');
+    });
+
+    it('points out beads that will fall off, and separate pieces', async () => {
+      // A 2x2 block plus one bead touching it only at a corner.
+      const text = await openBeads([
+        [
+          [0, 2],
+          [null, 2],
+        ],
+        [
+          [0, 2],
+          [null, 2],
+        ],
+        [
+          [null, 2],
+          [0, 1],
+          [null, 1],
+        ],
+        [[null, 4]],
+      ]);
+      expect(text).toContain('1 bead touches no other bead along a side');
+      expect(text).toContain('column 3, row 3');
+      expect(text).toContain('irons into 2 separate pieces');
+    });
+  });
+
+  describe('knitting colourwork', () => {
+    async function openKnit(
+      grid: Pattern['grid'],
+      meta: Partial<Pattern['meta']> = {},
+    ): Promise<string> {
+      patternsApi.get.mockReturnValue(
+        of({
+          ...makePattern(),
+          type: 'knit_colorwork',
+          width: 8,
+          height: 2,
+          palette: [
+            { index: 0, symbol: 'A', color: { hex: '#FFFFFF', rgb: { r: 255, g: 255, b: 255 } } },
+            { index: 1, symbol: 'B', color: { hex: '#000000', rgb: { r: 0, g: 0, b: 0 } } },
+            { index: 2, symbol: 'C', color: { hex: '#FF0000', rgb: { r: 255, g: 0, b: 0 } } },
+          ],
+          grid,
+          meta: { createdFrom: 'blank', stitchGauge: 20, rowGauge: 28, ...meta },
+        } satisfies Pattern),
+      );
+      fixture = TestBed.createComponent(EditorComponent);
+      fixture.componentRef.setInput('id', 'pattern-1');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    }
+
+    it('says when every float and row is fine', async () => {
+      const text = await openKnit([
+        [
+          [0, 4],
+          [1, 4],
+        ],
+        [
+          [1, 4],
+          [0, 4],
+        ],
+      ]);
+      expect(text).toContain('Will it knit?');
+      expect(text).toContain('no colour is carried more than 5 stitches');
+      expect(text).toContain('colour reference');
+      expect(text).toContain('20 sts × 28 rows per 10 cm');
+    });
+
+    it('points out long floats and rows with too many colours, rows counted from the bottom', async () => {
+      const text = await openKnit([
+        // grid row 0 = knitted row 2: A, 6 B, A -> A floats over 6
+        [
+          [0, 1],
+          [1, 6],
+          [0, 1],
+        ],
+        // grid row 1 = knitted row 1: three colours
+        [
+          [0, 3],
+          [1, 3],
+          [2, 2],
+        ],
+      ]);
+      expect(text).toContain('1 float is longer than 5 stitches');
+      expect(text).toContain('row 2: A over 6 stitches from column 2');
+      expect(text).toContain('1 row uses more than 2 colours');
+      expect(text).toContain('row 1 (3 colours: C, B, A)');
+    });
+
+    it('lets the knitter raise the float limit and saves it with the gauge', async () => {
+      await openKnit([
+        [
+          [0, 1],
+          [1, 6],
+          [0, 1],
+        ],
+        [[0, 8]],
+      ]);
+      const component = fixture.componentInstance;
+      component.setMaxFloat('6');
+      component.setGauge('rowGauge', '30');
+      component.setKnitMethod('round');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('no colour is carried more than 6');
+      expect(component['cellAspect']()).toBeCloseTo(1.5);
+      const store = component['store'];
+      expect(store.dirty()).toBe(true);
+      expect(store.meta()).toMatchObject({ maxFloat: 6, rowGauge: 30, knitMethod: 'round' });
+    });
+
+    it('draws knit cells wider than tall from the gauge', async () => {
+      await openKnit([[[0, 8]], [[0, 8]]], { stitchGauge: 20, rowGauge: 28 });
+      expect(fixture.componentInstance['cellAspect']()).toBeCloseTo(1.4);
+    });
+  });
+
+  it('does not show the knitting check or gauge for cross-stitch', () => {
+    const text = fixture.nativeElement.textContent;
+    expect(text).not.toContain('Will it knit?');
+    expect(text).not.toContain('Stitches / 10 cm');
+    expect(fixture.componentInstance['cellAspect']()).toBe(1);
+  });
+
+  it('does not show the bead check for cross-stitch', () => {
+    expect(fixture.nativeElement.textContent).not.toContain('Will it hold together?');
   });
 
   it('loads the pattern for the bound id', () => {

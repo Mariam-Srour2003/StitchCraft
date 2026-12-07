@@ -1,4 +1,4 @@
-import type { PaletteEntry } from '@stitchcraft/types';
+import type { PaletteEntry } from '@hobbygrid/types';
 
 import {
   cellSizeForZoom,
@@ -61,6 +61,16 @@ describe('pixelToCell', () => {
     expect(pixelToCell(0, -1, cellSize, width, height)).toBeNull();
     expect(pixelToCell(50, 0, cellSize, width, height)).toBeNull();
     expect(pixelToCell(0, 50, cellSize, width, height)).toBeNull();
+  });
+  it('maps clicks on wider-than-tall cells (knit stitches) by the cell width', () => {
+    // 10px rows, cells 14px wide (aspect 1.4): the grid is 70px x 50px.
+    expect(pixelToCell(13, 9, cellSize, width, height, 1.4)).toEqual({ x: 0, y: 0 });
+    expect(pixelToCell(14, 10, cellSize, width, height, 1.4)).toEqual({ x: 1, y: 1 });
+    expect(pixelToCell(69, 49, cellSize, width, height, 1.4)).toEqual({ x: 4, y: 4 });
+    // 55px is cell 5 with square cells (outside), but cell 3 with 14px-wide cells.
+    expect(pixelToCell(55, 0, cellSize, width, height)).toBeNull();
+    expect(pixelToCell(55, 0, cellSize, width, height, 1.4)).toEqual({ x: 3, y: 0 });
+    expect(pixelToCell(70, 0, cellSize, width, height, 1.4)).toBeNull();
   });
 });
 

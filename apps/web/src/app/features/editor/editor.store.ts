@@ -7,7 +7,7 @@ import {
   materialColumnLabel,
   planRareColorMerge,
   srgbToLab,
-} from '@stitchcraft/color';
+} from '@hobbygrid/color';
 import {
   Backstitch,
   backstitchLengthByIndex,
@@ -25,7 +25,7 @@ import {
   Pattern,
   remapCells,
   removeStrayStitches,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
@@ -76,7 +76,11 @@ import {
   rectPoints,
   Symmetry,
 } from '@app/domain/grid/shapes';
-import { defaultRenderMode, RenderMode } from '@app/domain/pattern/pattern-rules';
+import {
+  defaultRenderMode,
+  hasPartialStitches,
+  RenderMode,
+} from '@app/domain/pattern/pattern-rules';
 import {
   blankProgress,
   decodeProgress,
@@ -595,7 +599,7 @@ export class EditorStore {
     const tool = this.toolSignal();
     const paletteIndex = this.selectedPaletteIndexSignal();
     // Partial stitches are a cross-stitch technique; drills and paint have no halves.
-    if (!isPartialTool(tool) || paletteIndex === null || this.typeSignal() !== 'cross_stitch') {
+    if (!isPartialTool(tool) || paletteIndex === null || !hasPartialStitches(this.typeSignal())) {
       return;
     }
     const at = partAt(
@@ -859,6 +863,16 @@ export class EditorStore {
     return entry;
   }
 
+  /**
+   * Knitting settings kept on the pattern: gauge, flat or in the round, and
+   * the float limit for the colourwork check. Saved with the pattern; not
+   * part of the drawing undo history.
+   */
+  updateKnitSettings(patch: KnitSettings): void {
+    this.metaSignal.update((meta) => ({ ...meta, ...patch }));
+    this.dirtySignal.set(true);
+  }
+
   async save(): Promise<void> {
     const id = this.patternIdSignal();
     if (!id) return;
@@ -879,6 +893,7 @@ export class EditorStore {
             progress,
             backstitches: this.backstitchesSignal(),
             partialStitches: [...this.partialsSignal()],
+            ...knitSettingsOf(this.metaSignal()),
           },
         }),
       );
@@ -968,4 +983,18 @@ export class EditorStore {
       this.selectedPaletteIndexSignal.set(null);
     }
   }
+}
+
+/** The knitting settings the editor can change (see `EditorStore.updateKnitSettings`). */
+export type KnitSettings = Partial<
+  Pick<Pattern['meta'], 'stitchGauge' | 'rowGauge' | 'knitMethod' | 'maxFloat'>
+>;
+
+function knitSettingsOf(meta: Pattern['meta']): KnitSettings {
+  const out: KnitSettings = {};
+  if (meta.stitchGauge !== undefined) out.stitchGauge = meta.stitchGauge;
+  if (meta.rowGauge !== undefined) out.rowGauge = meta.rowGauge;
+  if (meta.knitMethod !== undefined) out.knitMethod = meta.knitMethod;
+  if (meta.maxFloat !== undefined) out.maxFloat = meta.maxFloat;
+  return out;
 }

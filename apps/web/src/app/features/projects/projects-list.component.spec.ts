@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 
-import type { Pattern, Project } from '@stitchcraft/types';
+import type { Pattern, Project } from '@hobbygrid/types';
 
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import { ProjectsApiService } from '@app/data-access/projects-api.service';
@@ -126,6 +126,31 @@ describe('ProjectsListComponent', () => {
       expect.objectContaining({
         type: 'fuse_bead',
         meta: { beadCatalogueId: 'hama-midi', boardPegs: 14 },
+      }),
+    );
+  });
+
+  it('creates a knitting colourwork pattern with its gauge and method', async () => {
+    patternsApi.create.mockReturnValueOnce(of(pattern));
+    fixture.componentInstance.openNewPattern('proj-1');
+    fixture.componentInstance.newPatternForm.patchValue({
+      name: 'Yoke',
+      type: 'knit_colorwork',
+      width: 40,
+      height: 56,
+      stitchGauge: 22,
+      rowGauge: 30,
+      knitMethod: 'round',
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Rows / 10 cm');
+
+    await fixture.componentInstance.createPattern();
+
+    expect(patternsApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'knit_colorwork',
+        meta: { stitchGauge: 22, rowGauge: 30, knitMethod: 'round' },
       }),
     );
   });

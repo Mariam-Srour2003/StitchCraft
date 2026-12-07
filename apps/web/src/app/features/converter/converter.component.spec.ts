@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
-import type { ConversionJob, ImageAnalysis } from '@stitchcraft/types';
+import type { ConversionJob, ImageAnalysis } from '@hobbygrid/types';
 
 import { encodeJpeg, loadImageFile } from '@app/core/browser/image-io';
 import { ConversionsApiService } from '@app/data-access/conversions-api.service';
@@ -289,6 +289,39 @@ describe('ConverterComponent', () => {
 
     component.setTargetType('cross_stitch');
     expect(component['conversionParams']()).not.toHaveProperty('beadCatalogueId');
+  });
+
+  it('knitting: sizes the photo by gauge so the knit is not stretched, and sends the gauge', async () => {
+    await selectPhoto(); // 3:2 photo, 60 x 40 for square cells
+    component.setTargetType('knit_colorwork');
+    fixture.detectChanges();
+    // 60 stitches at 20 sts/10 cm = 30 cm wide -> 20 cm tall -> 20 x 28 / 10 = 56 rows.
+    expect([component['width'](), component['height']()]).toEqual([60, 56]);
+    expect(component['dither']()).toBe('none');
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Stitches per 10 cm');
+    expect(text).toContain('colour reference');
+    expect(text).toContain('30.0 × 20.0 cm');
+    expect(component['conversionParams']()).toMatchObject({
+      targetType: 'knit_colorwork',
+      width: 60,
+      height: 56,
+      stitchGauge: 20,
+      rowGauge: 28,
+    });
+
+    // A tighter row gauge needs more rows for the same picture.
+    component.setGauge('rows', 32);
+    expect(component['height']()).toBe(64);
+    component.setHeight(32);
+    expect(component['width']()).toBe(30);
+    component.setGauge('stitches', 0); // ignored
+    expect(component['gauge']()).toEqual({ stitches: 20, rows: 32 });
+
+    // Back to square cells: plain photo proportions, no gauge sent.
+    component.setTargetType('cross_stitch');
+    expect(component['height']()).toBe(20);
+    expect(component['conversionParams']()).not.toHaveProperty('stitchGauge');
   });
 
   it('offers colour blending for every craft but paint by number', async () => {

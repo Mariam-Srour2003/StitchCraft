@@ -1,7 +1,7 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 
-import type { PaletteEntry } from '@stitchcraft/types';
+import type { PaletteEntry } from '@hobbygrid/types';
 
 import { GridCanvas } from './grid-canvas';
 
@@ -45,6 +45,21 @@ describe('GridCanvas', () => {
   it('sizes the canvas element to width*cellSize by height*cellSize', () => {
     expect(component['canvasWidthPx']()).toBe(100);
     expect(component['canvasHeightPx']()).toBe(100);
+  });
+
+  it('sizes and maps clicks on wider-than-tall cells (knit stitches) with a cell aspect', () => {
+    fixture.componentRef.setInput('cellAspect', 1.4);
+    fixture.detectChanges();
+    // 5 cells x 28px wide, 5 rows x 20px tall.
+    expect(component['canvasWidthPx']()).toBe(140);
+    expect(component['canvasHeightPx']()).toBe(100);
+    const canvasEl: HTMLCanvasElement = fixture.debugElement.nativeElement.querySelector('canvas');
+    canvasEl.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 140, height: 100 }) as DOMRect;
+    const spy = jest.fn();
+    component.cellEdit.subscribe(spy);
+    component.onPointerDown(fakePointerEvent(57, 45)); // 57 / 28 -> column 2, 45 / 20 -> row 2
+    expect(spy).toHaveBeenCalledWith({ x: 2, y: 2 });
   });
 
   it('emits cellEdit with the cell under the pointer on pointerdown', () => {

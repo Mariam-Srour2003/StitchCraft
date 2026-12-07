@@ -2,8 +2,13 @@ import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 
-import { DEFAULT_BEAD_CATALOGUE_ID, defaultBoardPegs, findBeadCatalogue } from '@stitchcraft/color';
-import { ConversionParams, PatternMeta } from '@stitchcraft/types';
+import {
+  craftProfile,
+  DEFAULT_BEAD_CATALOGUE_ID,
+  defaultBoardPegs,
+  findBeadCatalogue,
+} from '@hobbygrid/color';
+import { ConversionParams, PatternMeta } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { ImagingService } from '../imaging/imaging.service';
@@ -63,6 +68,7 @@ export class ConversionsProcessor extends WorkerHost {
           sourceConversionJobId: conversionJobId,
           ...(cleanup ? { conversionCleanup: { ...cleanup } } : {}),
           ...beadMeta(params),
+          ...gaugeMeta(params),
         },
       },
     });
@@ -133,10 +139,23 @@ export class ConversionsProcessor extends WorkerHost {
 
 /** Fuse-bead patterns remember their bead line and pegboard size. */
 function beadMeta(params: ConversionParams): Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs'> {
-  if (params.targetType !== 'fuse_bead') return {};
+  if (craftProfile(params.targetType).palette !== 'beads') return {};
   const catalogue =
     findBeadCatalogue(params.beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID) ??
     findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);
   if (!catalogue) return {};
   return { beadCatalogueId: catalogue.id, boardPegs: defaultBoardPegs(catalogue.beadSizeMm) };
+}
+
+/** Knitting patterns remember the gauge they were sized for (the craft's default when unset). */
+export function gaugeMeta(
+  params: Pick<ConversionParams, 'targetType' | 'stitchGauge' | 'rowGauge'>,
+): Pick<PatternMeta, 'stitchGauge' | 'rowGauge' | 'knitMethod'> {
+  const fallback = craftProfile(params.targetType).defaultGauge;
+  if (craftProfile(params.targetType).sizing !== 'gauge' || !fallback) return {};
+  return {
+    stitchGauge: params.stitchGauge ?? fallback.stitches,
+    rowGauge: params.rowGauge ?? fallback.rows,
+    knitMethod: 'flat',
+  };
 }
