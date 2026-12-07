@@ -1,11 +1,17 @@
 import {
   craftProfile,
   CRAFT_PROFILES,
+  type CraftProfile,
   defaultBoardPegs,
   DEFAULT_BEAD_CATALOGUE_ID,
   findBeadCatalogue,
+  GROUT_COLOR_HEX,
+  groutFraction,
+  mosaicSettings,
+  quiltSquareFor,
+  tilesPerSheetSide,
 } from '@hobbygrid/color';
-import type { BeadCatalogue, PatternMeta, PatternType } from '@hobbygrid/types';
+import type { BeadCatalogue, GroutColor, PatternMeta, PatternType } from '@hobbygrid/types';
 import { PATTERN_TYPE_VALUES } from '@hobbygrid/types';
 
 /**
@@ -24,6 +30,8 @@ export type RenderMode =
   | 'diamond'
   /** A round fuse bead with its centre hole, as placed on a pegboard. */
   | 'bead'
+  /** A square mosaic tile with grout showing around it. */
+  | 'tile'
   /** White canvas, outlined regions, one number per region - like a real paint-by-number board. */
   | 'paint-by-number';
 
@@ -34,7 +42,7 @@ export const PATTERN_TYPE_LABELS: Record<PatternType, string> = Object.fromEntri
 export const PATTERN_TYPES: readonly PatternType[] = PATTERN_TYPE_VALUES;
 
 /** What a single cell is called, for counts in legends and stats. */
-export function cellNoun(type: PatternType): 'Drills' | 'Stitches' | 'Beads' {
+export function cellNoun(type: PatternType): CraftProfile['cellNoun'] {
   return craftProfile(type).cellNoun;
 }
 
@@ -52,16 +60,71 @@ export function boardPegsFor(meta: Pick<PatternMeta, 'beadCatalogueId' | 'boardP
   return meta.boardPegs ?? defaultBoardPegs(beadCatalogueFor(meta).beadSizeMm);
 }
 
+/** Tiles along one side of a mosaic pattern's tile sheet. */
+export function sheetSideFor(meta: Pick<PatternMeta, 'tileSizeMm'>): number {
+  return tilesPerSheetSide(mosaicSettings(meta).tileSizeMm);
+}
+
 /**
  * Every how many cells the grid draws a bold guide line: at each pegboard's
- * edge for fuse beads, so the chart shows where one board ends; every 10
- * cells otherwise, the usual counting aid.
+ * edge for fuse beads and each tile sheet's edge for mosaics, so the chart
+ * shows where one board or sheet ends; every 10 cells otherwise, the usual
+ * counting aid.
  */
 export function boldLineInterval(
   type: PatternType,
-  meta: Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs'>,
+  meta: Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs' | 'tileSizeMm'>,
 ): number {
-  return craftProfile(type).boardGuides ? boardPegsFor(meta) : 10;
+  switch (craftProfile(type).boardGuides) {
+    case 'pegboard':
+      return boardPegsFor(meta);
+    case 'tile-sheet':
+      return sheetSideFor(meta);
+    default:
+      return 10;
+  }
+}
+
+/**
+ * Cells per board or sheet side, for "2 x 2 boards" readouts: pegs for fuse
+ * beads, tiles per sheet for mosaics, null for crafts without boards.
+ */
+export function boardSideFor(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs' | 'tileSizeMm'>,
+): number | null {
+  return craftProfile(type).boardGuides ? boldLineInterval(type, meta) : null;
+}
+
+/** How the tile view draws a mosaic: grout colour and the grout's share of a cell. */
+export interface TileStyle {
+  groutColor: string;
+  groutFraction: number;
+}
+
+/**
+ * Tile view settings for a mosaic (its grout gap; the grout colour can be
+ * overridden by the viewer's choice). Null for crafts not sized by tile.
+ */
+export function tileStyleFor(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'tileSizeMm' | 'groutMm' | 'groutColor'>,
+  groutColor?: GroutColor,
+): TileStyle | null {
+  if (craftProfile(type).sizing !== 'tile-size') return null;
+  const settings = mosaicSettings(meta);
+  return {
+    groutColor: GROUT_COLOR_HEX[groutColor ?? settings.groutColor],
+    groutFraction: groutFraction(settings.tileSizeMm, settings.groutMm),
+  };
+}
+
+/** Grout gap in mm for the size readout (0 for crafts without grout). */
+export function groutMmFor(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'tileSizeMm' | 'groutMm'>,
+): number {
+  return craftProfile(type).sizing === 'tile-size' ? mosaicSettings(meta).groutMm : 0;
 }
 
 /**
@@ -80,14 +143,23 @@ export interface SizingDefaults {
 
 /**
  * The physical unit a pattern is measured in: drill size (mm) for diamond,
- * bead size (mm, from the bead line) for fuse beads, fabric count otherwise.
+ * bead size (mm, from the bead line) for fuse beads, tile size (mm, without
+ * grout) for mosaics, finished square (inches) for pixel quilts, fabric
+ * count otherwise.
  */
 export function physicalUnit(
   type: PatternType,
-  meta: Pick<PatternMeta, 'fabricCount' | 'drillSizeMm' | 'beadCatalogueId'>,
+  meta: Pick<
+    PatternMeta,
+    'fabricCount' | 'drillSizeMm' | 'beadCatalogueId' | 'tileSizeMm' | 'quiltSquareIn'
+  >,
   defaults: SizingDefaults,
 ): number {
   switch (craftProfile(type).sizing) {
+    case 'tile-size':
+      return mosaicSettings(meta).tileSizeMm;
+    case 'quilt-square':
+      return quiltSquareFor(meta);
     case 'drill-size':
       return meta.drillSizeMm ?? defaults.drillSizeMm;
     case 'bead-line':
@@ -97,19 +169,37 @@ export function physicalUnit(
   }
 }
 
-/** Fuse-bead choices for a new pattern. */
-export interface BeadSizing {
-  beadCatalogueId: string;
+/** Craft-specific choices for a new pattern: bead line and board, tile and grout, square size. */
+export interface CraftSizing {
+  beadCatalogueId?: string;
   boardPegs?: number;
+  tileSizeMm?: number;
+  groutMm?: number;
+  groutColor?: GroutColor;
+  quiltSquareIn?: number;
 }
 
 /** The sizing fields a new pattern of this type should carry in its meta. */
 export function sizingMeta(
   type: PatternType,
   sizing: SizingDefaults,
-  beads?: BeadSizing,
-): Pick<PatternMeta, 'fabricCount' | 'drillSizeMm' | 'beadCatalogueId' | 'boardPegs'> {
+  beads?: CraftSizing,
+): Pick<
+  PatternMeta,
+  | 'fabricCount'
+  | 'drillSizeMm'
+  | 'beadCatalogueId'
+  | 'boardPegs'
+  | 'tileSizeMm'
+  | 'groutMm'
+  | 'groutColor'
+  | 'quiltSquareIn'
+> {
   switch (craftProfile(type).sizing) {
+    case 'tile-size':
+      return mosaicSettings(beads ?? {});
+    case 'quilt-square':
+      return { quiltSquareIn: quiltSquareFor(beads ?? {}) };
     case 'drill-size':
       return { drillSizeMm: sizing.drillSizeMm };
     case 'bead-line': {
@@ -119,6 +209,11 @@ export function sizingMeta(
     case 'fabric-count':
       return { fabricCount: sizing.fabricCount };
   }
+}
+
+/** The note on what the colours stand for, when they're only a reference (mosaics, quilts). */
+export function paletteNote(type: PatternType): string | null {
+  return craftProfile(type).paletteNote ?? null;
 }
 
 /** Whether a pattern of this type uses fuse beads (bead line, boards, bead colours). */

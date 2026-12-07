@@ -46,6 +46,12 @@ export class ConversionsService {
       dither: dto.dither,
       beadCatalogueId:
         craftProfile(dto.targetType).palette === 'beads' ? dto.beadCatalogueId : undefined,
+      ...(craftProfile(dto.targetType).sizing === 'tile-size'
+        ? { tileSizeMm: dto.tileSizeMm, groutMm: dto.groutMm }
+        : {}),
+      ...(craftProfile(dto.targetType).sizing === 'quilt-square'
+        ? { quiltSquareIn: dto.quiltSquareIn }
+        : {}),
     };
 
     const conversionJob = await this.prisma.conversionJob.create({

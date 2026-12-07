@@ -130,6 +130,72 @@ describe('ProjectsListComponent', () => {
     );
   });
 
+  it('creates a mosaic with its tile size, grout gap and grout colour', async () => {
+    patternsApi.create.mockReturnValueOnce(of(pattern));
+    fixture.componentInstance.openNewPattern('proj-1');
+    fixture.componentInstance.newPatternForm.patchValue({
+      name: 'Tiles',
+      type: 'mosaic',
+      width: 30,
+      height: 30,
+      tileSizeMm: 12,
+      groutMm: 1.5,
+      groutColor: 'black',
+    });
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Tile size');
+    expect(text).toContain('Grout gap (mm)');
+    expect(text).not.toContain('Fabric count');
+
+    await fixture.componentInstance.createPattern();
+
+    expect(patternsApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'mosaic',
+        meta: { tileSizeMm: 12, groutMm: 1.5, groutColor: 'black' },
+      }),
+    );
+  });
+
+  it('creates a pixel quilt with its finished square size', async () => {
+    patternsApi.create.mockReturnValueOnce(of(pattern));
+    fixture.componentInstance.openNewPattern('proj-1');
+    fixture.componentInstance.newPatternForm.patchValue({
+      name: 'Quilt',
+      type: 'pixel_quilt',
+      width: 40,
+      height: 50,
+      quiltSquareIn: 2.5,
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('2½" finished (cut 3")');
+
+    await fixture.componentInstance.createPattern();
+
+    expect(patternsApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'pixel_quilt', meta: { quiltSquareIn: 2.5 } }),
+    );
+  });
+
+  it('lists Mosaic and Pixel quilt among the pattern types', () => {
+    fixture.componentInstance.openNewPattern('proj-1');
+    fixture.detectChanges();
+    const options = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'select[formControlName="type"] option',
+      ),
+    ).map((o) => o.textContent?.trim());
+    expect(options).toEqual([
+      'Cross-stitch',
+      'Paint by number',
+      'Diamond painting',
+      'Fuse beads',
+      'Mosaic',
+      'Pixel quilt',
+    ]);
+  });
+
   it('creates a cross-stitch pattern with a fabricCount meta field', async () => {
     patternsApi.create.mockReturnValueOnce(of(pattern));
     fixture.componentInstance.openNewPattern('proj-1');

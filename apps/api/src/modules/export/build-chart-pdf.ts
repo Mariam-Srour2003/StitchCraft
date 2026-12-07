@@ -10,6 +10,7 @@ import {
   partialCountByIndex,
 } from '@hobbygrid/types';
 
+import { chartBoldEvery, drawCraftPages } from './build-craft-pages';
 import { countPaletteUsage } from './count-palette-usage';
 
 const PAGE_WIDTH = 612; // US Letter, points
@@ -25,7 +26,9 @@ const CELLS_PER_TILE_Y = Math.floor(
 
 /**
  * Tiled, printable PDF chart: one page per tile (grid + row/col rulers,
- * bold every 10 like the editor), then a legend/materials page. Cells show
+ * bold every 10 like the editor, or at each tile sheet's edge for mosaics),
+ * then a legend/materials page, then any pages the craft adds (a sheet map
+ * for mosaics; cutting list and piecing order for pixel quilts). Cells show
  * the 1-based palette number rather than the palette's Unicode symbol glyph
  * - pdfkit's bundled standard fonts don't reliably cover the shape glyphs
  * in `assignSymbols`' extended alphabet once a palette exceeds ~27 colors,
@@ -69,6 +72,7 @@ export async function buildChartPdf(pattern: Pattern): Promise<Buffer> {
 
     doc.addPage({ size: 'LETTER', margin: PAGE_MARGIN });
     drawLegendPage(doc, pattern, counts);
+    drawCraftPages(doc, pattern, decoded, counts);
 
     doc.end();
   });
@@ -129,12 +133,13 @@ function drawTilePage(doc: PdfDoc, pattern: Pattern, decoded: Int16Array[], tile
     }
   }
 
+  const boldEvery = chartBoldEvery(pattern);
   const tileWidthPt = (endX - startX) * CELL_PT;
   const tileHeightPt = (endY - startY) * CELL_PT;
   drawPartialStitches(doc, pattern, tile, originX, originY);
   drawBackstitches(doc, pattern, tile, originX, originY, tileWidthPt, tileHeightPt);
   for (let x = startX; x <= endX; x++) {
-    const bold = x % 10 === 0;
+    const bold = x % boldEvery === 0;
     const px = originX + (x - startX) * CELL_PT;
     doc
       .lineWidth(bold ? 0.75 : 0.25)
@@ -144,7 +149,7 @@ function drawTilePage(doc: PdfDoc, pattern: Pattern, decoded: Int16Array[], tile
       .stroke();
   }
   for (let y = startY; y <= endY; y++) {
-    const bold = y % 10 === 0;
+    const bold = y % boldEvery === 0;
     const py = originY + (y - startY) * CELL_PT;
     doc
       .lineWidth(bold ? 0.75 : 0.25)

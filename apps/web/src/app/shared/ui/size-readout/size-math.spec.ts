@@ -25,6 +25,22 @@ describe('computeFinishedSize', () => {
     expect(size?.cm.width).toBeCloseTo(14.5, 5);
   });
 
+  it('sizes mosaics as cells x (tile + grout)', () => {
+    // 30 x 20 tiles of 20 mm with 2 mm grout: 660 x 440 mm.
+    const size = computeFinishedSize('mosaic', 30, 20, 20, 2);
+    expect(size?.cm.width).toBeCloseTo(66, 5);
+    expect(size?.cm.height).toBeCloseTo(44, 5);
+    // No grout given: tiles edge to edge.
+    expect(computeFinishedSize('mosaic', 10, 10, 25)?.cm.width).toBeCloseTo(25, 5);
+  });
+
+  it('sizes pixel quilts by the finished square, not the cut one', () => {
+    // 40 x 30 squares of 2" finished = 80 x 60" (cut squares are 2½").
+    const size = computeFinishedSize('pixel_quilt', 40, 30, 2);
+    expect(size?.inches).toEqual({ width: 80, height: 60 });
+    expect(size?.cm.width).toBeCloseTo(203.2, 5);
+  });
+
   it('also reports centimetres', () => {
     const size = computeFinishedSize('cross_stitch', 14, 14, 14);
     expect(size?.cm.width).toBeCloseTo(2.54, 5);

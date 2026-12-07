@@ -43,6 +43,8 @@ enum PatternType {
   color_by_number
   diamond
   fuse_bead
+  mosaic
+  pixel_quilt
 }
 
 model Pattern {

@@ -1,7 +1,7 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 
-import { BEAD_CATALOGUE_IDS } from '@hobbygrid/color';
+import { BEAD_CATALOGUE_IDS, MOSAIC_TILE_SIZES_MM, QUILT_SQUARE_SIZES_IN } from '@hobbygrid/color';
 import {
   DITHER_MODES,
   DitherMode,
@@ -69,4 +69,24 @@ export class CreateConversionDto {
   @IsOptional()
   @IsIn(BEAD_CATALOGUE_IDS)
   beadCatalogueId?: string;
+
+  /** Tile mosaics: tile side in mm. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn(MOSAIC_TILE_SIZES_MM)
+  tileSizeMm?: number;
+
+  /** Tile mosaics: grout gap in mm. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(10)
+  groutMm?: number;
+
+  /** Pixel quilts: finished square side in inches. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn(QUILT_SQUARE_SIZES_IN)
+  quiltSquareIn?: number;
 }

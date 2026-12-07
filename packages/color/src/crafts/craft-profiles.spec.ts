@@ -40,15 +40,63 @@ describe('craft profiles', () => {
       cellNoun: 'Beads',
       sizing: 'bead-line',
       palette: 'beads',
-      boardGuides: true,
+      boardGuides: 'pegboard',
     });
     expect(p.shopping.unit).toBe('pack');
   });
 
-  it('only fuse beads draw board guides, only cross-stitch has partial stitches', () => {
+  it('fuse beads and mosaics draw board guides, only cross-stitch has partial stitches', () => {
     const with_ = (key: 'boardGuides' | 'partialStitches') =>
       PATTERN_TYPE_VALUES.filter((t) => craftProfile(t)[key]);
-    expect(with_('boardGuides')).toEqual(['fuse_bead']);
+    expect(with_('boardGuides')).toEqual(['fuse_bead', 'mosaic']);
+    expect(craftProfile('fuse_bead').boardGuides).toBe('pegboard');
+    expect(craftProfile('mosaic').boardGuides).toBe('tile-sheet');
     expect(with_('partialStitches')).toEqual(['cross_stitch']);
+  });
+
+  it('mosaic: tiles, tile sizing, sheets, tile view, solid colours, 12 colours', () => {
+    const p = craftProfile('mosaic');
+    expect(p).toMatchObject({
+      label: 'Mosaic',
+      cellNoun: 'Tiles',
+      sizing: 'tile-size',
+      palette: 'dmc',
+      view: { edit: 'tile', read: 'tile' },
+      partialStitches: false,
+    });
+    expect(p.converter).toMatchObject({
+      defaultDither: 'none',
+      placedPieceByPiece: false, // cleanup on by default
+      defaultColorCount: 12,
+    });
+    expect(p.shopping).toEqual({ group: 'tiles', unit: 'sheet', columnLabel: 'Tile sheets' });
+    expect(p.paletteNote).toMatch(/DMC.*colour reference.*tile.*own colour set/);
+    expect(p.chartPages).toEqual(['sheet-map']);
+  });
+
+  it('pixel quilt: squares, quilt sizing, fabric in yards, solid colours, 12 colours', () => {
+    const p = craftProfile('pixel_quilt');
+    expect(p).toMatchObject({
+      label: 'Pixel quilt',
+      cellNoun: 'Squares',
+      sizing: 'quilt-square',
+      palette: 'dmc',
+      boardGuides: false,
+    });
+    expect(p.converter).toMatchObject({
+      defaultDither: 'none',
+      placedPieceByPiece: false,
+      defaultColorCount: 12,
+    });
+    expect(p.shopping).toEqual({ group: 'fabric', unit: 'yard', columnLabel: 'Yards' });
+    expect(p.paletteNote).toMatch(/fabric/);
+    expect(p.chartPages).toEqual(['cutting-list', 'piecing-order']);
+  });
+
+  it('existing crafts keep 24 starting colours and no palette note', () => {
+    for (const type of ['cross_stitch', 'color_by_number', 'diamond', 'fuse_bead'] as const) {
+      expect(craftProfile(type).converter.defaultColorCount).toBe(24);
+      expect(craftProfile(type).paletteNote).toBeUndefined();
+    }
   });
 });

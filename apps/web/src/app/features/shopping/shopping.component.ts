@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { formatYards } from '@hobbygrid/color';
+
 import { downloadText } from '@app/core/browser/download';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { LibraryPattern, PatternLibraryService } from '@app/data-access/pattern-library.service';
@@ -9,7 +11,7 @@ import { PATTERN_TYPE_LABELS } from '@app/domain/pattern/pattern-rules';
 import { patternStats } from '@app/domain/pattern/pattern-stats';
 import { Button } from '@app/shared/ui/button/button';
 
-import { buildShoppingList, ShoppingLine, shoppingListText } from './shopping-list';
+import { buildShoppingList, colourCode, ShoppingLine, shoppingListText } from './shopping-list';
 
 @Component({
   selector: 'sc-shopping',
@@ -52,7 +54,12 @@ export class ShoppingComponent {
     covered: this.list().threads.filter((l) => l.toBuy === 0).length,
     bags: this.list().drills.reduce((sum, l) => sum + l.needed, 0),
     packs: this.list().beads.reduce((sum, l) => sum + l.needed, 0),
+    sheets: this.list().tiles.reduce((sum, l) => sum + l.needed, 0),
+    yards: formatYards(this.list().fabric.reduce((sum, l) => sum + l.needed, 0)),
   }));
+
+  protected readonly colourCode = colourCode;
+  protected readonly formatYards = formatYards;
 
   constructor() {
     this.load();

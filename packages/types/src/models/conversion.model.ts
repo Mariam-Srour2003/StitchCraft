@@ -27,6 +27,12 @@ export interface ConversionParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against (a BeadCatalogue id). */
   beadCatalogueId?: string;
+  /** Tile mosaics only: tile side in mm. */
+  tileSizeMm?: number;
+  /** Tile mosaics only: grout gap in mm. */
+  groutMm?: number;
+  /** Pixel quilts only: finished square side in inches. */
+  quiltSquareIn?: number;
 }
 
 export interface ConversionJob {

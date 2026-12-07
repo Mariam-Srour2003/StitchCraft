@@ -24,7 +24,17 @@ import {
   timer,
 } from 'rxjs';
 
-import { BEAD_CATALOGUES, craftProfile, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
+import {
+  BEAD_CATALOGUES,
+  craftProfile,
+  DEFAULT_BEAD_CATALOGUE_ID,
+  DEFAULT_GROUT_MM,
+  DEFAULT_QUILT_SQUARE_IN,
+  DEFAULT_TILE_SIZE_MM,
+  formatInches,
+  MOSAIC_TILE_SIZES_MM,
+  QUILT_SQUARE_SIZES_IN,
+} from '@hobbygrid/color';
 import {
   AdviceFix,
   AnalyzeImageParams,
@@ -38,7 +48,10 @@ import {
 } from '@hobbygrid/types';
 
 import { encodeJpeg, loadImageFile } from '@app/core/browser/image-io';
-import { ConversionsApiService } from '@app/data-access/conversions-api.service';
+import {
+  ConversionsApiService,
+  CreateConversionParams,
+} from '@app/data-access/conversions-api.service';
 import {
   applyEdits,
   applyPreview,
@@ -53,7 +66,7 @@ import {
   RgbaImage,
   Rotation,
 } from '@app/domain/image/image-ops';
-import { cellNoun, usesBeads } from '@app/domain/pattern/pattern-rules';
+import { cellNoun, paletteNote, usesBeads } from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
 import { FileDrop } from '@app/shared/ui/file-drop/file-drop';
 import { IconButton } from '@app/shared/ui/icon-button/icon-button';
@@ -86,6 +99,15 @@ function defaultDither(type: PatternType): DitherMode {
 const BEAD_LINE_OPTIONS = BEAD_CATALOGUES.map((c) => ({
   id: c.id,
   label: `${c.line} (${c.beadSizeMm} mm)`,
+}));
+
+/** Tile sizes for a mosaic, e.g. "20 mm". */
+const TILE_SIZE_OPTIONS = MOSAIC_TILE_SIZES_MM.map((mm) => ({ value: mm, label: `${mm} mm` }));
+
+/** Finished square sizes for a pixel quilt, e.g. 2½" (cut 3"). */
+const QUILT_SQUARE_OPTIONS = QUILT_SQUARE_SIZES_IN.map((inches) => ({
+  value: inches,
+  label: `${formatInches(inches)}" finished (cut ${formatInches(inches + 0.5)}")`,
 }));
 
 type CropShape = 'free' | 'square' | 'landscape' | 'portrait';
@@ -155,6 +177,8 @@ export class ConverterComponent {
   protected readonly targetTypeOptions = TARGET_TYPE_OPTIONS;
   protected readonly ditherOptions = DITHER_OPTIONS;
   protected readonly beadLineOptions = BEAD_LINE_OPTIONS;
+  protected readonly tileSizeOptions = TILE_SIZE_OPTIONS;
+  protected readonly quiltSquareOptions = QUILT_SQUARE_OPTIONS;
   protected readonly cropShapeOptions = CROP_SHAPE_OPTIONS;
   protected readonly previewOptions = PREVIEW_OPTIONS;
   protected readonly maxDimension = MAX_PATTERN_DIMENSION;
@@ -179,6 +203,15 @@ export class ConverterComponent {
   protected readonly cleanup = signal(true);
   protected readonly dither = signal<DitherMode>('none');
   protected readonly beadCatalogueId = signal(DEFAULT_BEAD_CATALOGUE_ID);
+  /** Mosaics: tile side and grout gap in mm. */
+  protected readonly tileSizeMm = signal(DEFAULT_TILE_SIZE_MM);
+  protected readonly groutMm = signal(DEFAULT_GROUT_MM);
+  /** Pixel quilts: finished square side in inches. */
+  protected readonly quiltSquareIn = signal(DEFAULT_QUILT_SQUARE_IN);
+  /** How the chosen craft is sized: tile pickers for mosaics, square sizes for quilts. */
+  protected readonly sizing = computed(() => craftProfile(this.targetType()).sizing);
+  /** Mosaics and quilts: what the DMC colours stand for. */
+  protected readonly paletteNote = computed(() => paletteNote(this.targetType()));
   /** What one cell is, for the size labels: stitches, drills or beads. */
   protected readonly cellWord = computed(() => cellNoun(this.targetType()).toLowerCase());
   /** The chosen craft matches against a bead line, so the bead-line picker shows. */
@@ -189,6 +222,8 @@ export class ConverterComponent {
   );
   /** Once the user picks a blending level, changing pattern type stops resetting it. */
   private ditherChosen = false;
+  /** Likewise for the number of colours. */
+  private colorCountChosen = false;
 
   protected readonly analysis = signal<ImageAnalysis | null>(null);
   protected readonly analysisState = signal<AdviceState>('idle');
@@ -374,7 +409,20 @@ export class ConverterComponent {
   setTargetType(type: PatternType): void {
     this.targetType.set(type);
     if (!this.ditherChosen) this.dither.set(defaultDither(type));
+    if (!this.colorCountChosen) this.colorCount.set(craftProfile(type).converter.defaultColorCount);
     this.requestAnalysis();
+  }
+
+  setTileSize(mm: number): void {
+    this.tileSizeMm.set(mm);
+  }
+
+  setGrout(mm: number): void {
+    this.groutMm.set(Number.isFinite(mm) ? Math.max(0, Math.min(10, mm)) : DEFAULT_GROUT_MM);
+  }
+
+  setQuiltSquare(inches: number): void {
+    this.quiltSquareIn.set(inches);
   }
 
   setBeadCatalogue(id: string): void {
@@ -408,6 +456,7 @@ export class ConverterComponent {
 
   setColorCount(value: number): void {
     this.colorCount.set(value);
+    this.colorCountChosen = true;
     this.requestAnalysis();
   }
 
@@ -443,6 +492,7 @@ export class ConverterComponent {
         break;
       case 'colors':
         this.colorCount.set(fix.colorCount);
+        this.colorCountChosen = true;
         break;
       case 'enhance':
         this.enhance.set(true);
@@ -535,6 +585,22 @@ export class ConverterComponent {
     this.analysisRequests.next(++this.analysisGeneration);
   }
 
+  /** The conversion settings plus the size a mosaic or pixel quilt remembers. */
+  private createParams(): CreateConversionParams {
+    switch (this.sizing()) {
+      case 'tile-size':
+        return {
+          ...this.conversionParams(),
+          tileSizeMm: this.tileSizeMm(),
+          groutMm: this.groutMm(),
+        };
+      case 'quilt-square':
+        return { ...this.conversionParams(), quiltSquareIn: this.quiltSquareIn() };
+      default:
+        return this.conversionParams();
+    }
+  }
+
   private conversionParams(): AnalyzeImageParams {
     return {
       targetType: this.targetType(),
@@ -587,7 +653,7 @@ export class ConverterComponent {
     }
 
     this.conversionsApi
-      .create(this.projectId(), photo, this.conversionParams(), file.name)
+      .create(this.projectId(), photo, this.createParams(), file.name)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ jobId }) => this.pollJob(jobId),

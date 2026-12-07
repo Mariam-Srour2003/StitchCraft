@@ -134,4 +134,36 @@ describe('buildMaterialsListCsv', () => {
     expect(rows).toContain('B,,"Sky, Custom",#123456,1,2,1');
     expect(rows).toContain('A,310,Black,#000000,2,0,1');
   });
+
+  it('mosaic: tiles with 10% spare, then whole sheets for the tile size', () => {
+    // 204 black tiles of 20 mm -> 225 with spare = one 15 x 15 sheet; 1 sky tile -> 2.
+    const grid = encodeGrid([[...new Array(204).fill(0), 1]]);
+    const csv = buildMaterialsListCsv(makePattern({ type: 'mosaic', width: 205, grid }));
+    const lines = csv.trim().split('\r\n');
+    expect(lines[0]).toBe('Symbol,DMC Code,Name,Hex,Count,Tiles with 10% spare,Tile sheets');
+    expect(lines[1]).toBe('A,310,Black,#000000,204,225,1');
+    expect(lines[2]).toBe('B,,"Sky, Custom",#123456,1,2,1');
+    // 25 mm tiles come 144 to a sheet: 225 tiles need 2.
+    const big = buildMaterialsListCsv(
+      makePattern({
+        type: 'mosaic',
+        width: 205,
+        grid,
+        meta: { createdFrom: 'blank', tileSizeMm: 25 },
+      }),
+    );
+    expect(big.split('\r\n')[1]).toBe('A,310,Black,#000000,204,225,2');
+  });
+
+  it('pixel quilt: yards and a cutting line per colour', () => {
+    // 46 black squares at 2" finished: 3 strips of 2½" -> ¼ yd.
+    const grid = encodeGrid([[...new Array(46).fill(0), 1]]);
+    const csv = buildMaterialsListCsv(makePattern({ type: 'pixel_quilt', width: 47, grid }));
+    const lines = csv.trim().split('\r\n');
+    expect(lines[0]).toBe('Symbol,DMC Code,Name,Hex,Count,Yards,"Cutting (2"" finished squares)"');
+    expect(lines[1]).toBe(
+      'A,310,Black,#000000,46,0.25,"A: cut 3 strips 2½"" × WOF, subcut 46 squares"',
+    );
+    expect(lines[2]).toContain('B: cut 1 strip 2½"" × WOF, subcut 1 square');
+  });
 });

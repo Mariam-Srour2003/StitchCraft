@@ -10,22 +10,31 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { estimateMaterial, materialColumnLabel } from '@hobbygrid/color';
-import type { Pattern } from '@hobbygrid/types';
+import {
+  estimateMaterial,
+  GROUT_COLOR_HEX,
+  materialColumnLabel,
+  mosaicSettings,
+  quiltSquareFor,
+} from '@hobbygrid/color';
+import type { GroutColor, Pattern } from '@hobbygrid/types';
 import { backstitchLengthByIndex, decodeGrid, partialThreadByIndex } from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
+import { quiltGuide, sheetGuide } from '@app/domain/pattern/craft-guides';
 import type { RenderMode } from '@app/domain/pattern/pattern-rules';
 import {
-  boardPegsFor,
+  boardSideFor,
   boldLineInterval,
   cellNoun,
   defaultRenderMode,
+  groutMmFor,
+  paletteNote,
   PATTERN_TYPE_LABELS,
   physicalUnit,
-  usesBeads,
+  tileStyleFor,
 } from '@app/domain/pattern/pattern-rules';
 import { hoursRemaining, patternStats } from '@app/domain/pattern/pattern-stats';
 import { decodeProgress } from '@app/domain/pattern/progress';
@@ -46,7 +55,14 @@ const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
   { value: 'block', label: 'Block' },
   { value: 'diamond', label: 'Diamond' },
   { value: 'bead', label: 'Bead' },
+  { value: 'tile', label: 'Tile' },
   { value: 'paint-by-number', label: 'Paint #' },
+];
+
+const GROUT_OPTIONS: SegmentedToggleOption<GroutColor>[] = [
+  { value: 'white', label: 'White' },
+  { value: 'grey', label: 'Grey' },
+  { value: 'black', label: 'Black' },
 ];
 
 /**
@@ -81,6 +97,8 @@ export class PatternViewComponent {
   private readonly router = inject(Router);
 
   protected readonly viewModes = VIEW_MODES;
+  protected readonly groutOptions = GROUT_OPTIONS;
+  protected readonly groutHex = GROUT_COLOR_HEX;
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
   protected readonly cellNoun = cellNoun;
 
@@ -91,6 +109,8 @@ export class PatternViewComponent {
   protected readonly mode = signal<RenderMode>('symbol');
   protected readonly zoom = signal(100);
   protected readonly showProgress = signal(true);
+  /** Mosaics: grout colour the tile view shows (starts from the pattern's own). */
+  protected readonly groutColor = signal<GroutColor>('grey');
 
   protected readonly grid = computed(() => {
     const p = this.pattern();
@@ -129,10 +149,41 @@ export class PatternViewComponent {
     return p ? boldLineInterval(p.type, p.meta) : 10;
   });
 
-  /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
+  /** Pegs along a pegboard (fuse beads) or tiles along a sheet (mosaics); null otherwise. */
   protected readonly boardPegs = computed(() => {
     const p = this.pattern();
-    return p && usesBeads(p.type) ? boardPegsFor(p.meta) : null;
+    return p ? boardSideFor(p.type, p.meta) : null;
+  });
+
+  /** Mosaics: grout gap for the size readout. */
+  protected readonly groutMm = computed(() => {
+    const p = this.pattern();
+    return p ? groutMmFor(p.type, p.meta) : 0;
+  });
+
+  /** Mosaics: how the tile view draws the grout, in the chosen colour; null otherwise. */
+  protected readonly tileStyle = computed(() => {
+    const p = this.pattern();
+    return p ? tileStyleFor(p.type, p.meta, this.groutColor()) : null;
+  });
+
+  /** Mosaics and quilts: what the DMC colours stand for. */
+  protected readonly paletteNote = computed(() => {
+    const p = this.pattern();
+    return p ? paletteNote(p.type) : null;
+  });
+
+  /** Mosaics: the sheet map. */
+  protected readonly sheetGuide = computed(() => {
+    const p = this.pattern();
+    return p ? sheetGuide(p, this.grid()) : null;
+  });
+
+  /** Pixel quilts: cutting list and piecing order. */
+  protected readonly quiltGuide = computed(() => {
+    const p = this.pattern();
+    const stats = this.stats();
+    return p && stats ? quiltGuide(p, this.grid(), stats.perColor) : null;
   });
 
   protected readonly buyLabel = computed(() => {
@@ -157,6 +208,8 @@ export class PatternViewComponent {
             strands: this.settings.strands(),
             backstitchLength: lineLengths[i],
             partialStitches: partials[i],
+            tileSizeMm: mosaicSettings(p.meta).tileSizeMm,
+            quiltSquareIn: quiltSquareFor(p.meta),
           })?.quantity,
         }))
         // Colors used only for backstitch or partial stitches still belong in the legend.
@@ -182,6 +235,7 @@ export class PatternViewComponent {
       const pattern = await firstValueFrom(this.patternsApi.get(id));
       this.pattern.set(pattern);
       this.mode.set(defaultRenderMode(pattern.type, 'read'));
+      this.groutColor.set(mosaicSettings(pattern.meta).groutColor);
     } catch {
       this.notFound.set(true);
     } finally {

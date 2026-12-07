@@ -164,6 +164,52 @@
             </label>
           }
 
+          @if (sizing() === 'tile-size') {
+            <div class="converter-page__dimensions">
+              <label class="converter-page__field">
+                <span>Tile size</span>
+                <select
+                  class="converter-page__select"
+                  (change)="setTileSize(+$any($event.target).value)"
+                >
+                  @for (size of tileSizeOptions; track size.value) {
+                    <option [value]="size.value" [selected]="size.value === tileSizeMm()">
+                      {{ size.label }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <label class="converter-page__field">
+                <span>Grout gap (mm)</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="10"
+                  step="0.5"
+                  [value]="groutMm()"
+                  (change)="setGrout(+$any($event.target).value)"
+                />
+              </label>
+            </div>
+          } @else if (sizing() === 'quilt-square') {
+            <label class="converter-page__field">
+              <span>Square size</span>
+              <select
+                class="converter-page__select"
+                (change)="setQuiltSquare(+$any($event.target).value)"
+              >
+                @for (size of quiltSquareOptions; track size.value) {
+                  <option [value]="size.value" [selected]="size.value === quiltSquareIn()">
+                    {{ size.label }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+          @if (paletteNote(); as note) {
+            <small class="converter-page__hint">{{ note }}</small>
+          }
+
           <div class="converter-page__dimensions">
             <label class="converter-page__field">
               <span>Width ({{ cellWord() }})</span>
