@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { colorsPerRow, floatCheck } from '@hobbygrid/color';
+import { colorsPerRow, CraftProfile, craftProfile, floatCheck } from '@hobbygrid/color';
 import { backstitchLength, ExportResponse, isDmcColor, KnitMethod } from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
@@ -30,8 +30,10 @@ import {
   colorworkChecks,
   gaugeFor,
   hasPartialStitches,
-  hasRowInstructions,
+  colorLimit,
+  gaugeLabels,
   paletteNote,
+  worksInRounds,
   paintsRegions,
   physicalUnit,
   usesBeads,
@@ -98,6 +100,7 @@ const MODE_OPTIONS: SegmentedToggleOption<RenderMode>[] = [
   { value: 'symbol', label: 'Symbol' },
   { value: 'number', label: 'Number' },
   { value: 'paint-by-number', label: 'Paint #' },
+  { value: 'filet', label: 'Filet' },
 ];
 
 const SYMMETRY_OPTIONS: SegmentedToggleOption<Symmetry>[] = [
@@ -120,6 +123,15 @@ const KNIT_METHOD_OPTIONS: SegmentedToggleOption<KnitMethod>[] = [
 ];
 
 const ZOOM_STEP = 25;
+
+/** "Rows count from the bottom, as knitted / crocheted." */
+const PAST_PARTICIPLE: Record<CraftProfile['verb'], string> = {
+  stitch: 'stitched',
+  paint: 'painted',
+  place: 'placed',
+  knit: 'knitted',
+  crochet: 'crocheted',
+};
 
 @Component({
   selector: 'sc-editor',
@@ -232,8 +244,28 @@ export class EditorComponent {
 
   /** Knitting: flat or in the round, for the row-by-row instructions. */
   protected readonly knitMethod = computed<KnitMethod | null>(() =>
-    hasRowInstructions(this.store.type()) ? (this.store.meta().knitMethod ?? 'flat') : null,
+    worksInRounds(this.store.type()) ? (this.store.meta().knitMethod ?? 'flat') : null,
   );
+
+  /** Labels for the gauge fields: stitches, C2C tiles or filet blocks per 10 cm. */
+  protected readonly gaugeText = computed(() => gaugeLabels(this.store.type()));
+
+  /**
+   * Crafts limited to fewer colours (filet: one thread) warn when the chart
+   * uses more; filet instructions treat every colour as a filled block.
+   */
+  protected readonly colorLimitWarning = computed(() => {
+    const limit = colorLimit(this.store.type());
+    if (limit === null) return null;
+    const used = new Set<number>();
+    for (const row of this.store.grid()) for (const v of row) if (v >= 0) used.add(v);
+    if (used.size <= limit) return null;
+    return (
+      `This chart uses ${used.size} colours, but ${craftProfile(this.store.type()).label} is ` +
+      `worked in ${limit}: every coloured square is a filled block and every empty square ` +
+      'open mesh.'
+    );
+  });
 
   /** Shown under the palette when its colours are only a reference (knitting yarn). */
   protected readonly paletteNote = computed(() => paletteNote(this.store.type()));
@@ -244,12 +276,15 @@ export class EditorComponent {
    * colours get thick and uneven. Rows count from the bottom, as knitted.
    */
   protected readonly knitCheck = computed(() => {
-    const checks = colorworkChecks(this.store.type());
+    const type = this.store.type();
+    const checks = colorworkChecks(type);
     if (!checks) return null;
-    const maxFloat = this.store.meta().maxFloat ?? checks.maxFloat;
+    // Tapestry crochet works over the carried yarn: no floats to check.
+    const maxFloat =
+      checks.maxFloat === null ? null : (this.store.meta().maxFloat ?? checks.maxFloat);
     const rows = this.store.grid();
     const palette = this.store.palette();
-    const floats = floatCheck(rows, maxFloat);
+    const floats = maxFloat === null ? [] : floatCheck(rows, maxFloat);
     const busy = colorsPerRow(rows, checks.maxColorsPerRow);
     const symbol = (i: number) => palette[i]?.symbol ?? String(i + 1);
     const floatsShown = floats
@@ -261,7 +296,11 @@ export class EditorComponent {
     const busyShown = busy
       .slice(0, 6)
       .map((r) => `row ${r.row} (${r.colors.length} colours: ${r.colors.map(symbol).join(', ')})`);
+    const verb = craftProfile(type).verb;
     return {
+      verb,
+      worked: PAST_PARTICIPLE[verb],
+      advice: craftProfile(type).tooManyColorsAdvice ?? 'carry fewer colours there',
       maxFloat,
       maxColors: checks.maxColorsPerRow,
       floats: floats.length,

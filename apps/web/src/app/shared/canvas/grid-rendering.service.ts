@@ -61,6 +61,15 @@ export interface LineRenderParams {
   markerColor?: string;
   /** One cell's width / height, as in GridRenderParams. */
   cellAspect?: number;
+  /** Small numbers drawn over cells, e.g. the C2C row number at the start of each diagonal. */
+  cellLabels?: readonly CellLabel[];
+}
+
+/** A short label drawn in one cell, over the chart. */
+export interface CellLabel {
+  x: number;
+  y: number;
+  text: string;
 }
 
 /** A cell's width and height in pixels. */
@@ -123,6 +132,7 @@ export class GridRenderingService {
     if (paletteIndex < 0) {
       ctx.fillStyle = theme.emptyCellFill;
       ctx.fillRect(left, top, cw, ch);
+      if (mode === 'filet') this.paintOpenMesh(ctx, params, left, top);
       return;
     }
 
@@ -158,6 +168,14 @@ export class GridRenderingService {
 
     if (mode === 'block') {
       ctx.fillStyle = hex;
+      ctx.fillRect(left, top, cw, ch);
+      return;
+    }
+
+    if (mode === 'filet') {
+      // A filled block, drawn in ink like a printed filet chart: the thread
+      // itself is usually white and wouldn't show against open mesh.
+      ctx.fillStyle = theme.symbolText;
       ctx.fillRect(left, top, cw, ch);
       return;
     }
@@ -230,6 +248,20 @@ export class GridRenderingService {
       ctx.textBaseline = 'middle';
       ctx.fillText(glyph, left + cw / 2, top + ch / 2 + 1);
     }
+  }
+
+  /** An open filet mesh: a small hollow square in the middle of the cell. */
+  private paintOpenMesh(
+    ctx: CanvasRenderingContext2D,
+    params: GridRenderParams,
+    left: number,
+    top: number,
+  ): void {
+    const { cw, ch } = cellBox(params);
+    const size = Math.min(cw, ch) * 0.4;
+    ctx.strokeStyle = params.theme.gridLineBold;
+    ctx.lineWidth = Math.max(1, Math.min(cw, ch) / 14);
+    ctx.strokeRect(left + (cw - size) / 2, top + (ch - size) / 2, size, size);
   }
 
   /** Thick outlines between regions and one palette number per region, at its deepest cell. */
@@ -450,11 +482,33 @@ export class GridRenderingService {
       ctx.stroke();
       ctx.setLineDash([]);
     }
+    this.drawCellLabels(ctx, params);
     if (marker) {
       ctx.fillStyle = params.markerColor ?? '#d0453a';
       ctx.beginPath();
       ctx.arc(marker.x * cw, marker.y * ch, Math.max(2.5, cellSize * 0.14), 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  /** Cell labels: dark text with a light halo so they read on any colour. */
+  private drawCellLabels(ctx: CanvasRenderingContext2D, params: LineRenderParams): void {
+    const labels = params.cellLabels ?? [];
+    if (labels.length === 0) return;
+    const { cw, ch } = cellBox(params);
+    const size = Math.max(7, Math.min(cw, ch) * 0.5);
+    ctx.font = `bold ${size}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(2, size / 4);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.fillStyle = '#1f1b17';
+    for (const label of labels) {
+      const cx = (label.x + 0.5) * cw;
+      const cy = (label.y + 0.5) * ch + 1;
+      ctx.strokeText(label.text, cx, cy);
+      ctx.fillText(label.text, cx, cy);
     }
   }
 }

@@ -58,6 +58,9 @@ function createMockCtx() {
     fill: jest.fn(() => fillPathCalls.push({ fillStyle: ctx.fillStyle })),
     setLineDash: jest.fn(),
     arc: jest.fn(),
+    strokeRect: jest.fn(),
+    strokeText: jest.fn(),
+    lineJoin: '',
     lineCap: '',
     globalAlpha: 1,
   };
@@ -273,6 +276,28 @@ describe('GridRenderingService', () => {
     });
   });
 
+  describe('filet mode', () => {
+    it('draws painted cells as solid ink blocks whatever the thread colour', () => {
+      const { ctx, fillRectCalls } = createMockCtx();
+      service.renderAll(ctx, baseParams({ mode: 'filet' }));
+      expect(fillRectCalls.find((c) => c.x === 0 && c.y === 0)?.fillStyle).toBe(theme.symbolText);
+    });
+
+    it('draws empty cells as open mesh: a small hollow square', () => {
+      const { ctx } = createMockCtx();
+      service.renderAll(ctx, baseParams({ mode: 'filet' }));
+      // Only the empty cell (x = 20..40) gets a mesh square, 8 px centred in it.
+      expect(ctx.strokeRect).toHaveBeenCalledTimes(1);
+      expect(ctx.strokeRect).toHaveBeenCalledWith(26, 6, 8, 8);
+    });
+
+    it('draws no mesh in other modes', () => {
+      const { ctx } = createMockCtx();
+      service.renderAll(ctx, baseParams({ mode: 'block' }));
+      expect(ctx.strokeRect).not.toHaveBeenCalled();
+    });
+  });
+
   describe('renderLines', () => {
     const lineParams = (overrides = {}) => ({
       width: 4,
@@ -284,6 +309,23 @@ describe('GridRenderingService', () => {
       ],
       palette,
       ...overrides,
+    });
+
+    it('writes cell labels (C2C row numbers) centred in their cells', () => {
+      const mock = createMockCtx();
+      new GridRenderingService().renderLines(
+        mock.ctx,
+        lineParams({
+          lines: [],
+          cellLabels: [
+            { x: 3, y: 3, text: '1' },
+            { x: 0, y: 1, text: '7' },
+          ],
+        }),
+      );
+      expect(mock.fillTextCalls.map((c) => c.text)).toEqual(['1', '7']);
+      expect(mock.ctx.fillText).toHaveBeenCalledWith('1', 35, 36);
+      expect(mock.ctx.strokeText).toHaveBeenCalledTimes(2);
     });
 
     it('strokes each line in its palette color', () => {

@@ -126,6 +126,83 @@ describe('PatternViewComponent', () => {
     });
   });
 
+  describe('crochet', () => {
+    const chart = encodeGrid([
+      [0, 1, 1, 1], // top
+      [0, 0, 0, 1], // bottom
+    ]);
+    const crochet = (type: Pattern['type'], meta: Partial<Pattern['meta']> = {}): Pattern => ({
+      ...pattern,
+      type,
+      width: 4,
+      height: 2,
+      grid: chart,
+      meta: { createdFrom: 'blank', ...meta },
+    });
+    const open = (p: Pattern) => setup(jest.fn().mockReturnValue(of(p)));
+    const labels = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('[role="radiogroup"]')).map((g) =>
+        g.getAttribute('aria-label'),
+      );
+
+    it('C2C: diagonal by diagonal from the bottom-right, row numbers on the chart', async () => {
+      const fixture = await open(crochet('crochet_c2c'));
+      const el = fixture.nativeElement as HTMLElement;
+      const text = el.textContent as string;
+      expect(text).toContain('Diagonal by diagonal');
+      expect(text).toContain('Row 1 (↗, increase): 1 B');
+      expect(text).toContain('Row 2 (↙, increase): 1 B, 1 A');
+      expect(text).toContain('Row 5 (↗, decrease): 1 A');
+      expect(text).toContain('bottom-right corner');
+      // Never in the round.
+      expect(labels(el)).not.toContain('Worked');
+      const component = fixture.componentInstance;
+      expect(component['rowNumberLabels']()).toEqual([
+        { x: 3, y: 1, text: '1' },
+        { x: 2, y: 1, text: '2' },
+        { x: 1, y: 1, text: '3' },
+        { x: 0, y: 1, text: '4' },
+        { x: 0, y: 0, text: '5' },
+      ]);
+      expect(text).toContain('Show row numbers on the chart');
+      component['showRowNumbers'].set(false);
+      expect(component['rowNumberLabels']()).toEqual([]);
+      expect(component['cellAspect']()).toBe(1);
+    });
+
+    it('tapestry: single crochet rows, alternating flat, one way in the round', async () => {
+      const fixture = await open(crochet('crochet_tapestry', { stitchGauge: 12, rowGauge: 14 }));
+      const text = () => fixture.nativeElement.textContent as string;
+      expect(text()).toContain('Row 1 (RS): 1 sc in B, 3 sc in A');
+      expect(text()).toContain('Row 2 (WS): 1 sc in A, 3 sc in B');
+      expect(text()).toContain('single crochet (sc)');
+      expect(labels(fixture.nativeElement)).toContain('Worked');
+      expect(fixture.componentInstance['cellAspect']()).toBeCloseTo(14 / 12);
+      expect(fixture.componentInstance['rowNumberLabels']()).toEqual([]);
+
+      fixture.componentInstance['knitMethod'].set('round');
+      fixture.detectChanges();
+      expect(text()).toContain('Round by round');
+      expect(text()).toContain('Round 2: 3 sc in B, 1 sc in A');
+    });
+
+    it('filet: open and filled blocks, drawn as a filet chart, the thread as the key', async () => {
+      const fixture = await open({
+        ...crochet('crochet_filet'),
+        palette: [pattern.palette[0]],
+        grid: encodeGrid([
+          [0, null, null, 0],
+          [0, 0, null, null],
+        ]),
+      });
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Row 1 (RS): 2 open, 2 filled');
+      expect(text).toContain('Row 2 (WS): 1 filled, 2 open, 1 filled');
+      expect(text).toContain('Thread');
+      expect(fixture.componentInstance['mode']()).toBe('filet');
+    });
+  });
+
   it('has no row-by-row instructions for cross-stitch', async () => {
     const fixture = await setup();
     expect(fixture.nativeElement.textContent).not.toContain('Row by row');

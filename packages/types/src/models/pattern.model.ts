@@ -4,7 +4,14 @@ import type { PartialStitch } from './partial-stitch';
 import type { PaletteEntry } from './palette.model';
 
 export type PatternType =
-  'cross_stitch' | 'color_by_number' | 'diamond' | 'fuse_bead' | 'knit_colorwork';
+  | 'cross_stitch'
+  | 'color_by_number'
+  | 'diamond'
+  | 'fuse_bead'
+  | 'knit_colorwork'
+  | 'crochet_c2c'
+  | 'crochet_tapestry'
+  | 'crochet_filet';
 
 /** Every pattern type, in the order screens list them. */
 export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
@@ -13,9 +20,15 @@ export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
   'diamond',
   'fuse_bead',
   'knit_colorwork',
+  'crochet_c2c',
+  'crochet_tapestry',
+  'crochet_filet',
 ];
 
-/** How a knitted piece is worked: back and forth in rows, or in rounds on circular needles. */
+/**
+ * How a knitted or tapestry-crocheted piece is worked: back and forth in
+ * rows (turning at each end), or in rounds.
+ */
 export type KnitMethod = 'flat' | 'round';
 
 /** Pegs along one side of a standard square pegboard for 5 mm beads (29 x 29). */
@@ -30,11 +43,14 @@ export interface PatternMeta {
   beadCatalogueId?: string;
   /** Fuse beads only: pegs along one side of the square pegboard the design is split across. */
   boardPegs?: number;
-  /** Knitting only: stitches per 10 cm in the knitter's gauge swatch. */
+  /** Crafts sized by gauge (knitting, crochet): stitches (or tiles, blocks) per 10 cm in the swatch. */
   stitchGauge?: number;
-  /** Knitting only: rows per 10 cm in the knitter's gauge swatch. */
+  /** Crafts sized by gauge: rows per 10 cm in the swatch. */
   rowGauge?: number;
-  /** Knitting only: flat (rows turned at each end) or in the round. Absent means flat. */
+  /**
+   * Knitting and tapestry crochet: flat (rows turned at each end) or in the
+   * round. Absent means flat.
+   */
   knitMethod?: KnitMethod;
   /** Knitting only: the longest float (stitches carried behind the work) before warning. */
   maxFloat?: number;

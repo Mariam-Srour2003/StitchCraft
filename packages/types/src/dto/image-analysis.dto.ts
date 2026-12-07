@@ -91,6 +91,11 @@ export interface AnalyzeImageParams {
   /** Knitting only: stitches and rows per 10 cm (the pattern's grid already accounts for them). */
   stitchGauge?: number;
   rowGauge?: number;
+  /**
+   * Two-level crafts (filet crochet) only: the brightness cut-off, 0-255;
+   * pixels darker than it become filled blocks. Unset means automatic (Otsu).
+   */
+  filetThreshold?: number;
 }
 
 /**

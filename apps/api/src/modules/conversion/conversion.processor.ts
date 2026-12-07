@@ -51,6 +51,7 @@ export class ConversionsProcessor extends WorkerHost {
       dither: params.dither,
       beadCatalogueId: params.beadCatalogueId,
       targetType: params.targetType,
+      filetThreshold: params.filetThreshold,
     });
 
     await job.updateProgress(85);
@@ -147,7 +148,7 @@ function beadMeta(params: ConversionParams): Pick<PatternMeta, 'beadCatalogueId'
   return { beadCatalogueId: catalogue.id, boardPegs: defaultBoardPegs(catalogue.beadSizeMm) };
 }
 
-/** Knitting patterns remember the gauge they were sized for (the craft's default when unset). */
+/** Knitting and crochet patterns remember the gauge they were sized for (the craft's default when unset). */
 export function gaugeMeta(
   params: Pick<ConversionParams, 'targetType' | 'stitchGauge' | 'rowGauge'>,
 ): Pick<PatternMeta, 'stitchGauge' | 'rowGauge' | 'knitMethod'> {

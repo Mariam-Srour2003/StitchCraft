@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map, startWith } from 'rxjs';
@@ -10,7 +10,14 @@ import { KnitMethod, Pattern, PatternType, Project } from '@hobbygrid/types';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import { ProjectsApiService } from '@app/data-access/projects-api.service';
-import { PATTERN_TYPE_LABELS, PATTERN_TYPES, sizingMeta } from '@app/domain/pattern/pattern-rules';
+import {
+  CRAFT_CHOICES,
+  gaugeLabels,
+  PATTERN_TYPE_LABELS,
+  sizingMeta,
+  styleLabel,
+  worksInRounds,
+} from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
 import { Modal } from '@app/shared/ui/modal/modal';
@@ -41,8 +48,11 @@ export class ProjectsListComponent {
   private readonly router = inject(Router);
   private readonly settings = inject(SettingsStore);
 
-  protected readonly patternTypes = PATTERN_TYPES;
+  /** Crafts for the type menu: crochet's styles grouped under it. */
+  protected readonly craftChoices = CRAFT_CHOICES;
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
+  protected readonly styleName = (type: PatternType) =>
+    styleLabel(type) ?? PATTERN_TYPE_LABELS[type];
 
   protected readonly projects = signal<Project[]>([]);
   protected readonly loading = signal(true);
@@ -80,7 +90,8 @@ export class ProjectsListComponent {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1), Validators.max(200)],
     }),
-    // Knitting: the gauge swatch (stitches and rows per 10 cm) and flat or in the round.
+    // Knitting and crochet: the gauge swatch (per 10 cm; reset to each craft's
+    // default when the type changes) and flat or in the round.
     stitchGauge: new FormControl(craftProfile('knit_colorwork').defaultGauge?.stitches ?? 20, {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1), Validators.max(100)],
@@ -101,10 +112,32 @@ export class ProjectsListComponent {
     ),
     { requireSync: true },
   );
+  /** Gauge field labels for the chosen type: stitches, C2C tiles or filet blocks. */
+  protected readonly newPatternGauge = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+      map((type) => gaugeLabels(type)),
+    ),
+    { requireSync: true },
+  );
+  /** Whether the chosen type can be worked in the round (knitting, tapestry crochet). */
+  protected readonly newPatternRounds = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+      map((type) => worksInRounds(type)),
+    ),
+    { requireSync: true },
+  );
   /** Common square pegboards, by pegs along a side (from Perler and Hama). */
   protected readonly boardPresets = BOARD_PRESETS;
 
   constructor() {
+    // Each gauge-sized craft starts from its own default gauge.
+    this.newPatternForm.controls.type.valueChanges.pipe(takeUntilDestroyed()).subscribe((type) => {
+      const gauge = craftProfile(type).defaultGauge;
+      if (gauge)
+        this.newPatternForm.patchValue({ stitchGauge: gauge.stitches, rowGauge: gauge.rows });
+    });
     this.refresh();
   }
 

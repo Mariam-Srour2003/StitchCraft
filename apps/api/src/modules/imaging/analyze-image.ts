@@ -25,6 +25,7 @@ import {
   conversionCatalogue,
   effectiveDither,
   minPaintAreaCells,
+  twoLevelOptions,
 } from './build-grid-from-pixels';
 import cascadeJson from './faces/frontalface-alt2.json';
 import type { Box, GrayImage, HaarCascade } from './faces/haar-cascade';
@@ -193,6 +194,7 @@ async function simulateConversion(
     cleanup: target.cleanup,
     dither: effectiveDither(target.targetType, target.dither),
     catalogue: conversionCatalogue(target.targetType, target.beadCatalogueId),
+    twoLevel: twoLevelOptions(target.targetType, target.filetThreshold),
     // the trial grid can be smaller than the pattern; scale the area threshold with it
     minRegionSize: craftProfile(target.targetType).converter.paintRegions
       ? Math.max(2, Math.round(minPaintAreaCells(target.width * target.height) * shrink * shrink))
@@ -206,8 +208,29 @@ async function simulateConversion(
     confetti: stray / (width * height),
     colorsUsed: result.palette.length,
     averageRegionSize: (width * height) / Math.max(1, regions.length),
-    preview: await previewPng(rows, result.palette, width, height),
+    preview: await previewPng(
+      rows,
+      previewPalette(target.targetType, result.palette),
+      width,
+      height,
+    ),
   };
+}
+
+/**
+ * Colours the preview draws with: the palette, except for two-level crafts
+ * (filet), whose filled blocks are drawn dark like on a filet chart - the
+ * thread is usually white, which would not show against the open mesh.
+ */
+function previewPalette(
+  type: PatternType,
+  palette: readonly PaletteEntry[],
+): readonly PaletteEntry[] {
+  if (!craftProfile(type).converter.twoLevel) return palette;
+  return palette.map((entry) => ({
+    ...entry,
+    color: { ...entry.color, hex: '#2B2622', rgb: { r: 43, g: 38, b: 34 } },
+  }));
 }
 
 /** The trial conversion as a PNG, one pixel per stitch, for the converter's preview. */
@@ -366,7 +389,12 @@ export function adviseFromMeasurements(
         detail: `The smallest face will be about ${smallest} stitches tall and will lose its features. Group photos work best when everyone is about the same distance away.`,
       });
     }
-    if (isPhotoCraft && target.colorCount < 20) {
+    // Two-level crafts (filet) have no colours to add.
+    if (
+      isPhotoCraft &&
+      !craftProfile(target.targetType).converter.twoLevel &&
+      target.colorCount < 20
+    ) {
       add({
         code: 'skin-needs-colors',
         severity: 'info',

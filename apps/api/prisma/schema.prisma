@@ -44,6 +44,9 @@ enum PatternType {
   diamond
   fuse_bead
   knit_colorwork
+  crochet_c2c
+  crochet_tapestry
+  crochet_filet
 }
 
 model Pattern {

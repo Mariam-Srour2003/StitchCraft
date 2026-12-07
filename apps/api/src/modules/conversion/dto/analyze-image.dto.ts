@@ -66,4 +66,12 @@ export class AnalyzeImageDto {
   @Min(1)
   @Max(100)
   rowGauge?: number;
+
+  /** Filet crochet only: brightness cut-off 0-255 (darker = filled); unset = automatic (Otsu). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(255)
+  filetThreshold?: number;
 }

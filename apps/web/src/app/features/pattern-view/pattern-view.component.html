@@ -104,6 +104,7 @@
             [backstitches]="p.meta.backstitches ?? []"
             [partialStitches]="p.meta.partialStitches ?? []"
             [cellAspect]="cellAspect()"
+            [cellLabels]="rowNumberLabels()"
           />
         </div>
         <aside class="view__legend">
@@ -118,23 +119,30 @@
       @if (instructions(); as written) {
         <section class="sc-card view__instructions" aria-labelledby="rows-heading">
           <div class="view__instructions-head">
-            <h2 id="rows-heading">Row by row</h2>
-            <sc-segmented-toggle
-              class="sc-no-print"
-              [options]="knitMethodOptions"
-              [value]="knitMethod()"
-              (valueChange)="knitMethod.set($event)"
-              ariaLabel="Knitted"
-            />
-          </div>
-          <p class="sc-muted">
-            Row 1 is the bottom of the chart.
-            @if (knitMethod() === 'flat') {
-              Right-side (RS) rows are read right to left, wrong-side (WS) rows left to right.
-            } @else {
-              Every round is read right to left.
+            <h2 id="rows-heading">{{ written.heading }}</h2>
+            @if (roundsPossible()) {
+              <sc-segmented-toggle
+                class="sc-no-print"
+                [options]="knitMethodOptions"
+                [value]="knitMethod()"
+                (valueChange)="knitMethod.set($event)"
+                ariaLabel="Worked"
+              />
             }
-          </p>
+            @if (hasDiagonals()) {
+              <label class="view__check sc-no-print">
+                <input
+                  type="checkbox"
+                  [checked]="showRowNumbers()"
+                  (change)="showRowNumbers.set($any($event.target).checked)"
+                />
+                Show row numbers on the chart
+              </label>
+            }
+          </div>
+          @for (note of written.notes; track $index) {
+            <p class="sc-muted">{{ note }}</p>
+          }
           <ul class="view__key">
             @for (k of written.key; track k.letter) {
               <li>

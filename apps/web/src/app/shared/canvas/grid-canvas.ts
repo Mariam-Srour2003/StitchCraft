@@ -27,7 +27,7 @@ import {
   pixelToCell,
   RenderMode,
 } from './grid-render-math';
-import { GridRenderingService, GridRenderParams } from './grid-rendering.service';
+import { CellLabel, GridRenderingService, GridRenderParams } from './grid-rendering.service';
 
 const BASE_CELL_SIZE = 20;
 
@@ -83,6 +83,8 @@ export class GridCanvas {
   readonly previewColor = input<string | null>(null);
   /** One cell's width / height; above 1 for knit stitches, which are wider than tall. */
   readonly cellAspect = input(1);
+  /** Short labels drawn over cells (the C2C row numbers), above the chart. */
+  readonly cellLabels = input<readonly CellLabel[]>([]);
 
   /**
    * Emitted for every cell touched during an active pointer-down drag
@@ -233,6 +235,7 @@ export class GridCanvas {
       const cellAspect = this.cellAspect();
       const lines = this.backstitches();
       const partials = this.partialStitches();
+      const cellLabels = this.cellLabels();
       const palette = this.palette();
       const highlightIndex = this.highlightIndex();
       const drag = this.lineDrag();
@@ -261,6 +264,7 @@ export class GridCanvas {
         preview: drag ? { ...drag, color: this.previewColor() ?? theme.centerLine } : null,
         marker: hover,
         markerColor: theme.centerLine,
+        cellLabels,
       });
     });
   }

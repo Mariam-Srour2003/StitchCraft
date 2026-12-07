@@ -19,6 +19,11 @@ export interface ShoppingLine {
   label: string;
   /** Stitches, drills or beads across all selected patterns. */
   count: number;
+  /**
+   * The count split by what is counted, for lists that mix crafts (yarn:
+   * knit stitches, C2C tiles, filet filled blocks), largest first.
+   */
+  amounts: { label: string; count: number }[];
   /** Skeins, bags or packs needed. */
   needed: number;
   owned: number;
@@ -35,9 +40,10 @@ export interface ShoppingList {
   /** Paint-by-number patterns: listed, but paint isn't counted by the cell. */
   paints: ShoppingLine[];
   /**
-   * Knitting: yarn colours with their stitch counts. DMC colours are only a
-   * colour reference, and how much yarn a stitch takes depends on the yarn
-   * and gauge, so there is no quantity estimate.
+   * Knitting and crochet: yarn (and filet thread) colours with their stitch,
+   * tile or block counts. DMC colours are only a colour reference, and how
+   * much yarn a stitch takes depends on the yarn, hook or needles and gauge,
+   * so there is no quantity estimate.
    */
   yarns: ShoppingLine[];
 }
@@ -47,6 +53,7 @@ interface Accumulator {
   hex: string;
   label: string;
   count: number;
+  byLabel: Map<string, number>;
   skeins: number;
   patterns: Set<string>;
 }
@@ -75,7 +82,8 @@ export function buildShoppingList(
 
   for (const pattern of patterns) {
     const stats = patternStats(pattern);
-    const group = groups[craftProfile(pattern.type).shopping.group];
+    const shopping = craftProfile(pattern.type).shopping;
+    const group = groups[shopping.group];
     const beadLine = usesBeads(pattern.type) ? beadCatalogueFor(pattern.meta).line : null;
     const fabricCount = pattern.meta.fabricCount ?? options.defaultFabricCount ?? 14;
     const lineLengths = backstitchLengthByIndex(pattern.meta.backstitches, pattern.palette.length);
@@ -100,10 +108,14 @@ export function buildShoppingList(
           hex: entry.color.hex,
           label: isDmcColor(color) ? color.name : (color.label ?? 'Custom color'),
           count: 0,
+          byLabel: new Map<string, number>(),
           skeins: 0,
           patterns: new Set<string>(),
         } satisfies Accumulator);
       acc.count += count;
+      if (count > 0) {
+        acc.byLabel.set(shopping.countLabel, (acc.byLabel.get(shopping.countLabel) ?? 0) + count);
+      }
       acc.skeins +=
         skeinFraction(count + partial, fabricCount, options.strands) +
         backstitchSkeinFraction(lineLength, fabricCount);
@@ -133,6 +145,9 @@ export function buildShoppingList(
           hex: acc.hex,
           label: acc.label,
           count: acc.count,
+          amounts: [...acc.byLabel.entries()]
+            .map(([label, n]) => ({ label, count: n }))
+            .sort((a, b) => b.count - a.count),
           needed,
           owned: have,
           toBuy: Math.max(0, Math.ceil(needed - have)),
@@ -170,7 +185,21 @@ export function shoppingListText(list: ShoppingList): string {
   if (list.yarns.length) {
     lines.push('Yarn colours (DMC as a colour reference, choose any yarn):');
     for (const l of list.yarns)
-      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label}, ${l.count} stitches`);
+      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label}, ${amountsText(l)}`);
   }
   return lines.length ? lines.join('\n') + '\n' : 'Nothing to buy.\n';
+}
+
+/** "120 stitches, 40 tiles": a line's counts by what is counted. */
+export function amountsText(line: Pick<ShoppingLine, 'amounts' | 'count'>): string {
+  if (line.amounts.length === 0) return `${line.count}`;
+  return line.amounts
+    .map((a) => `${a.count} ${a.count === 1 ? singular(a.label) : a.label}`)
+    .join(', ');
+}
+
+/** "stitches" -> "stitch", "filled blocks" -> "filled block". */
+function singular(label: string): string {
+  if (label.endsWith('ches')) return label.slice(0, -2);
+  return label.endsWith('s') ? label.slice(0, -1) : label;
 }

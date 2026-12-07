@@ -207,6 +207,85 @@ describe('EditorComponent', () => {
     });
   });
 
+  describe('crochet', () => {
+    async function openCrochet(
+      type: Pattern['type'],
+      grid: Pattern['grid'],
+      meta: Partial<Pattern['meta']> = {},
+    ): Promise<string> {
+      patternsApi.get.mockReturnValue(
+        of({
+          ...makePattern(),
+          type,
+          width: 8,
+          height: 2,
+          palette: [
+            { index: 0, symbol: 'A', color: { hex: '#FFFFFF', rgb: { r: 255, g: 255, b: 255 } } },
+            { index: 1, symbol: 'B', color: { hex: '#000000', rgb: { r: 0, g: 0, b: 0 } } },
+            { index: 2, symbol: 'C', color: { hex: '#FF0000', rgb: { r: 255, g: 0, b: 0 } } },
+          ],
+          grid,
+          meta: { createdFrom: 'blank', ...meta },
+        } satisfies Pattern),
+      );
+      fixture = TestBed.createComponent(EditorComponent);
+      fixture.componentRef.setInput('id', 'pattern-1');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    }
+
+    it('tapestry: checks colours per row but not floats, with crochet wording', async () => {
+      const text = await openCrochet(
+        'crochet_tapestry',
+        [
+          // A long run that would be a float in knitting: fine in tapestry crochet.
+          [
+            [0, 1],
+            [1, 6],
+            [0, 1],
+          ],
+          [
+            [0, 3],
+            [1, 3],
+            [2, 2],
+          ],
+        ],
+        { stitchGauge: 12, rowGauge: 14 },
+      );
+      expect(text).toContain('Will it crochet?');
+      expect(text).not.toContain('Longest float');
+      expect(text).not.toContain('float is');
+      expect(text).toContain('1 row uses more than 2 colours');
+      expect(text).toContain('carry fewer there');
+      expect(text).toContain('as crocheted');
+      expect(text).toContain('Stitches per 10 cm');
+      expect(fixture.componentInstance['knitMethod']()).toBe('flat');
+      expect(fixture.componentInstance['cellAspect']()).toBeCloseTo(14 / 12);
+    });
+
+    it('C2C: square tiles, no colourwork check, no flat / in the round choice', async () => {
+      const text = await openCrochet('crochet_c2c', [[[0, 8]], [[1, 8]]], {
+        stitchGauge: 5.5,
+        rowGauge: 5.5,
+      });
+      expect(text).not.toContain('Will it');
+      expect(text).toContain('Tiles across per 10 cm');
+      expect(fixture.componentInstance['knitMethod']()).toBeNull();
+      expect(fixture.componentInstance['cellAspect']()).toBe(1);
+    });
+
+    it('filet: warns when the chart uses more than its one thread', async () => {
+      const one = await openCrochet('crochet_filet', [[[0, 8]], [[null, 8]]]);
+      expect(one).not.toContain('This chart uses');
+      expect(fixture.componentInstance['store'].renderMode()).toBe('filet');
+      const two = await openCrochet('crochet_filet', [[[0, 8]], [[1, 8]]]);
+      expect(two).toContain('This chart uses 2 colours');
+      expect(two).toContain('open mesh');
+    });
+  });
+
   it('does not show the knitting check or gauge for cross-stitch', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).not.toContain('Will it knit?');

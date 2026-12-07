@@ -114,6 +114,31 @@ describe('buildShoppingList', () => {
     expect(text).toContain('- DMC 310 Black, 3 stitches');
   });
 
+  it('lists crochet yarn and filet thread with what each count is, no yardage', () => {
+    const list = buildShoppingList(
+      [
+        pattern('Blanket', 'crochet_c2c', [0, 0, 1]),
+        pattern('Basket', 'crochet_tapestry', [0, 1, 1, 1]),
+        pattern('Doily', 'crochet_filet', [0, null, 0]),
+        pattern('Hat', 'knit_colorwork', [0]),
+      ],
+      () => 5,
+    );
+    expect(list.threads).toEqual([]);
+    const black = list.yarns.find((l) => l.key === '310');
+    expect(black).toMatchObject({ count: 6, needed: 0, toBuy: 0 });
+    expect(black?.amounts).toEqual([
+      { label: 'tiles', count: 2 },
+      { label: 'stitches', count: 2 },
+      { label: 'filled blocks', count: 2 },
+    ]);
+    expect(black?.patterns).toEqual(['Blanket', 'Basket', 'Doily', 'Hat']);
+    const text = shoppingListText(list);
+    expect(text).toContain('- DMC 310 Black, 2 tiles, 2 stitches, 2 filled blocks');
+    expect(text).toContain('- DMC 321 Red, 3 stitches, 1 tile');
+    expect(text).not.toMatch(/yard|metre|meter|skein/i);
+  });
+
   it('formats a plain-text list', () => {
     const list = buildShoppingList([pattern('A', 'cross_stitch', [1])], () => 0);
     expect(shoppingListText(list)).toContain('DMC 321 Red × 1');
