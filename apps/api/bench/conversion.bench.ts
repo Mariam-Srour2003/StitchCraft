@@ -18,9 +18,12 @@ import sharp from 'sharp';
 
 import { decodeGrid, EMPTY_CELL } from '@hobbygrid/types';
 
+import { defaultColorCount } from '@hobbygrid/color';
+
 import {
   buildGridFromPixels,
   type BuildGridOptions,
+  cleanupMinRegionSize,
   conversionCatalogue,
 } from '../src/modules/imaging/build-grid-from-pixels';
 import { stitchPixels } from '../src/modules/imaging/stitch-pixels';
@@ -30,6 +33,8 @@ import { loadSampleImages } from './sample-images';
 interface Variant {
   name: string;
   options: BuildGridOptions;
+  /** Colours to ask for, when the craft asks for its own number instead of BENCH_COLORS. */
+  colors?: number;
 }
 
 /** Every option combination worth comparing. Add new engine settings here. */
@@ -46,6 +51,12 @@ const VARIANTS: Variant[] = [
   {
     name: 'Hama Midi beads, blend light',
     options: { catalogue: conversionCatalogue('fuse_bead', 'hama-midi'), dither: 'light' },
+  },
+  {
+    // Latch hook's converter defaults: its own colour count, cleanup on, specks cleared.
+    name: 'Latch hook',
+    colors: defaultColorCount('latch_hook'),
+    options: { cleanup: true, minRegionSize: cleanupMinRegionSize('latch_hook', 0) },
   },
 ];
 
@@ -75,13 +86,14 @@ test('conversion benchmark', async () => {
 
     for (const variant of VARIANTS) {
       const started = performance.now();
-      const result = buildGridFromPixels(pixels, WIDTH, height, COLORS, variant.options);
+      const requested = variant.colors ?? COLORS;
+      const result = buildGridFromPixels(pixels, WIDTH, height, requested, variant.options);
       const ms = performance.now() - started;
       rows.push({
         image: image.name,
         kind: image.kind,
         variant: variant.name,
-        requested: COLORS,
+        requested,
         ms,
         ...measurePattern(pixels, WIDTH, height, result.palette, result.grid),
       });
@@ -115,7 +127,7 @@ function report(rows: Row[]): string {
       if (!r.length) continue;
       const avg = (k: keyof Row) => r.reduce((s, row) => s + (row[k] as number), 0) / r.length;
       lines.push(
-        `| ${variant.name} | ${avg('colours').toFixed(1)} of ${COLORS} | ${avg('meanDE').toFixed(2)} | ${avg(
+        `| ${variant.name} | ${avg('colours').toFixed(1)} of ${variant.colors ?? COLORS} | ${avg('meanDE').toFixed(2)} | ${avg(
           'viewDE',
         ).toFixed(
           2,

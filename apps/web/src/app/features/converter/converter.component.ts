@@ -24,7 +24,12 @@ import {
   timer,
 } from 'rxjs';
 
-import { BEAD_CATALOGUES, craftProfile, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
+import {
+  BEAD_CATALOGUES,
+  craftProfile,
+  DEFAULT_BEAD_CATALOGUE_ID,
+  defaultColorCount,
+} from '@hobbygrid/color';
 import {
   AdviceFix,
   AnalyzeImageParams,
@@ -174,7 +179,7 @@ export class ConverterComponent {
   protected readonly width = signal(60);
   protected readonly height = signal(60);
   protected readonly keepProportions = signal(true);
-  protected readonly colorCount = signal(24);
+  protected readonly colorCount = signal(defaultColorCount('cross_stitch'));
   protected readonly enhance = signal(false);
   protected readonly cleanup = signal(true);
   protected readonly dither = signal<DitherMode>('none');
@@ -187,8 +192,14 @@ export class ConverterComponent {
   protected readonly allowsBlending = computed(
     () => craftProfile(this.targetType()).converter.allowsDither,
   );
+  /** When the palette only stands in for the craft's own yarn, a note saying so. */
+  protected readonly colourNote = computed(
+    () => craftProfile(this.targetType()).colourNote ?? null,
+  );
   /** Once the user picks a blending level, changing pattern type stops resetting it. */
   private ditherChosen = false;
+  /** Likewise for the number of colours (latch hook starts lower than the rest). */
+  private colorCountChosen = false;
 
   protected readonly analysis = signal<ImageAnalysis | null>(null);
   protected readonly analysisState = signal<AdviceState>('idle');
@@ -374,6 +385,7 @@ export class ConverterComponent {
   setTargetType(type: PatternType): void {
     this.targetType.set(type);
     if (!this.ditherChosen) this.dither.set(defaultDither(type));
+    if (!this.colorCountChosen) this.colorCount.set(defaultColorCount(type));
     this.requestAnalysis();
   }
 
@@ -408,6 +420,7 @@ export class ConverterComponent {
 
   setColorCount(value: number): void {
     this.colorCount.set(value);
+    this.colorCountChosen = true;
     this.requestAnalysis();
   }
 
@@ -443,6 +456,7 @@ export class ConverterComponent {
         break;
       case 'colors':
         this.colorCount.set(fix.colorCount);
+        this.colorCountChosen = true;
         break;
       case 'enhance':
         this.enhance.set(true);
@@ -470,6 +484,7 @@ export class ConverterComponent {
       this.edits.update((e) => ({ ...e, crop: composeCrop(e.crop, crop.box) }));
     }
     const { suggested } = analysis;
+    if (suggested.colorCount !== this.colorCount()) this.colorCountChosen = true;
     this.colorCount.set(suggested.colorCount);
     this.enhance.set(suggested.enhance);
     this.cleanup.set(suggested.cleanup);

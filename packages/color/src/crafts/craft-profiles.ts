@@ -16,14 +16,22 @@ export interface CraftProfile {
   /** Shorter name for the converter's craft switch, e.g. "Fuse Beads". */
   shortLabel: string;
   /** What a counted cell is called, capitalised plural: "Stitches", "Beads". */
-  cellNoun: 'Stitches' | 'Drills' | 'Beads';
+  cellNoun: 'Stitches' | 'Drills' | 'Beads' | 'Knots';
   /**
    * How the finished piece is measured: by fabric count (stitches per inch),
-   * by the drill's size in mm, or by the bead line's bead size in mm.
+   * by the drill's size in mm, by the bead line's bead size in mm, or by
+   * the canvas mesh (holes per inch, see `canvas`).
    */
-  sizing: 'fabric-count' | 'drill-size' | 'bead-line';
+  sizing: 'fabric-count' | 'drill-size' | 'bead-line' | 'canvas-mesh';
+  /** Canvas crafts (sizing 'canvas-mesh'): the meshes sold and the usual one. */
+  canvas?: CanvasSizing;
   /** Which colours conversion matches against. */
   palette: 'dmc' | 'beads';
+  /**
+   * Shown where colours are picked when the palette is only a stand-in for
+   * the craft's own materials (e.g. DMC as a reference for tapestry wool).
+   */
+  colourNote?: string;
   /** The view a pattern opens in; `edit` and `read` differ only for cross-stitch. */
   view: { edit: CraftView; read: CraftView };
   /** Bold guide lines at each pegboard edge instead of every 10 cells. */
@@ -44,18 +52,53 @@ export interface CraftProfile {
     placedPieceByPiece: boolean;
     /** Merges small areas into paintable regions and reports their size. */
     paintRegions: boolean;
+    /** Colours the converter starts with; 24 when not set. */
+    defaultColorCount?: number;
+    /**
+     * Cleanup also repaints areas smaller than this many cells into a
+     * neighbour (beyond removing lone cells), for crafts where small specks
+     * of colour read as noise.
+     */
+    cleanupMinRegion?: number;
   };
   /** How the shopping list groups and counts what to buy. */
   shopping: {
-    group: 'threads' | 'drills' | 'beads' | 'paints';
-    /** Unit bought, or null when the craft isn't bought by count (paints). */
-    unit: 'skein' | 'bag' | 'pack' | null;
-    columnLabel: 'Skeins' | 'Drill bags' | 'Bead packs' | null;
+    group: 'threads' | 'drills' | 'beads' | 'paints' | 'canvas-yarn' | 'rug-yarn';
+    /**
+     * Unit bought, or null when the craft isn't bought by count (paints).
+     * Needlepoint yarn is estimated by length (yards); latch-hook yarn is
+     * bought in packs of pre-cut pieces.
+     */
+    unit: 'skein' | 'bag' | 'pack' | 'yard' | null;
+    columnLabel: MaterialColumnLabel | null;
   };
 }
 
+export type MaterialColumnLabel =
+  'Skeins' | 'Drill bags' | 'Bead packs' | 'Yarn (yards)' | 'Yarn packs';
+
+/** How a canvas craft is sized: holes per inch, and the bare canvas left around the design. */
+export interface CanvasSizing {
+  /** Meshes (holes per inch) offered, coarsest first. */
+  meshes: readonly number[];
+  defaultMesh: number;
+  /** Unworked canvas to leave on each side for blocking and finishing, in inches. */
+  marginInches: number;
+}
+
 /** Ways a grid can be drawn by default (a subset of the editor's render modes). */
-export type CraftView = 'block' | 'symbol' | 'diamond' | 'bead' | 'paint-by-number';
+export type CraftView = 'block' | 'symbol' | 'diamond' | 'bead' | 'pile' | 'paint-by-number';
+
+/** Colours the converter starts with unless the craft says otherwise. */
+export const DEFAULT_COLOR_COUNT = 24;
+
+/**
+ * Colours for crafts that only have a DMC stand-in. Tapestry wool and rug
+ * yarn colour cards aren't openly licensed, so the chart names the closest
+ * stranded cotton and the stitcher matches it by eye.
+ */
+const STRANDED_COTTON_REFERENCE =
+  'Colours are the closest stranded-cotton (DMC) reference, not a wool shade card: match your yarn to them by eye.';
 
 export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
   cross_stitch: {
@@ -132,9 +175,71 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     },
     shopping: { group: 'beads', unit: 'pack', columnLabel: 'Bead packs' },
   },
+  needlepoint: {
+    type: 'needlepoint',
+    label: 'Needlepoint',
+    shortLabel: 'Needlepoint',
+    cellNoun: 'Stitches',
+    // One tent stitch per canvas intersection, so cells are square and the
+    // mesh is the stitches per inch. 10, 13 and 18 are the common meshes
+    // (needlepoint.com); 12 and 14 are sold too.
+    sizing: 'canvas-mesh',
+    canvas: { meshes: [10, 12, 13, 14, 18], defaultMesh: 13, marginInches: 2 },
+    palette: 'dmc',
+    colourNote: STRANDED_COTTON_REFERENCE,
+    view: { edit: 'block', read: 'symbol' },
+    boardGuides: false,
+    partialStitches: false,
+    converter: {
+      defaultDither: 'none',
+      allowsDither: true,
+      placedPieceByPiece: false,
+      paintRegions: false,
+    },
+    shopping: { group: 'canvas-yarn', unit: 'yard', columnLabel: 'Yarn (yards)' },
+  },
+  latch_hook: {
+    type: 'latch_hook',
+    label: 'Latch hook',
+    shortLabel: 'Latch Hook',
+    cellNoun: 'Knots',
+    // Rug canvas: 3.75 holes per inch is the most common, 5 also sold
+    // (Herrschners, "Learn to latch hook"). One knot per hole.
+    sizing: 'canvas-mesh',
+    canvas: { meshes: [3.75, 5], defaultMesh: 3.75, marginInches: 2 },
+    palette: 'dmc',
+    colourNote: STRANDED_COTTON_REFERENCE,
+    view: { edit: 'block', read: 'pile' },
+    boardGuides: false,
+    partialStitches: false,
+    converter: {
+      // In a shaggy pile, a single knot of another colour is noise rather
+      // than shading: no blending, few colours, and cleanup clears specks
+      // up to three knots, not just lone ones.
+      defaultDither: 'none',
+      allowsDither: false,
+      placedPieceByPiece: false,
+      paintRegions: false,
+      defaultColorCount: 10,
+      cleanupMinRegion: 4,
+    },
+    shopping: { group: 'rug-yarn', unit: 'pack', columnLabel: 'Yarn packs' },
+  },
 };
 
 /** The profile for a pattern type. */
 export function craftProfile(type: PatternType): CraftProfile {
   return CRAFT_PROFILES[type];
+}
+
+/** Colours the converter starts with for this craft. */
+export function defaultColorCount(type: PatternType): number {
+  return craftProfile(type).converter.defaultColorCount ?? DEFAULT_COLOR_COUNT;
+}
+
+/** Canvas mesh (holes per inch) for a canvas craft, falling back to its usual mesh; null for other crafts. */
+export function canvasMesh(type: PatternType, meshCount?: number): number | null {
+  const canvas = craftProfile(type).canvas;
+  if (!canvas) return null;
+  return meshCount && meshCount > 0 ? meshCount : canvas.defaultMesh;
 }

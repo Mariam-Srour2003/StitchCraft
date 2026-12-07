@@ -1,6 +1,6 @@
 import type { PatternType } from '@hobbygrid/types';
 
-import { craftProfile } from '../crafts/craft-profiles';
+import { canvasMesh, craftProfile, type MaterialColumnLabel } from '../crafts/craft-profiles';
 
 /**
  * Shopping-quantity estimates: how many skeins of floss (cross-stitch) or bags
@@ -25,6 +25,20 @@ import { craftProfile } from '../crafts/craft-profiles';
  * Fuse-bead model: 5% spare beads (they roll away), sold in packs of 1,000 -
  * the single-colour pack size Perler and Hama sell. Other pack sizes exist,
  * so the count itself is always shown alongside.
+ *
+ * Needlepoint model: tent stitch takes about 1.5 yards of thread per square
+ * inch worked (Kreinik, "How to calculate thread amount": "The square
+ * inches to be worked x 1.5 = thread yardage needed"), plus 10% spare (the
+ * low end of the 10-20% Kreinik suggests). A colour's area is its stitch
+ * count divided by mesh squared. The figure is a length of the yarn that
+ * covers the canvas (one strand of tapestry wool or perle on 13-mesh), so
+ * it is not comparable with cross stitch's strand-centimetres of floss, and
+ * it is not converted into skeins: wool skein lengths differ by brand.
+ *
+ * Latch-hook model: one pre-cut piece per knot, sold in packs of 320
+ * (Herrschners pre-cut rug yarn: "Each package contains 320 strands"), plus
+ * 5% spare for pieces that pull out or get lost. Other brands pack
+ * differently, so the knot count is always shown alongside.
  */
 
 export const SKEIN_LENGTH_CM = 800;
@@ -34,6 +48,10 @@ export const DRILL_SPARE_FRACTION = 0.1;
 export const DRILLS_PER_BAG = 200;
 export const BEAD_SPARE_FRACTION = 0.05;
 export const BEADS_PER_PACK = 1000;
+export const NEEDLEPOINT_YARDS_PER_SQUARE_INCH = 1.5;
+export const NEEDLEPOINT_YARN_SPARE_FRACTION = 0.1;
+export const LATCH_HOOK_PIECES_PER_PACK = 320;
+export const LATCH_HOOK_SPARE_FRACTION = 0.05;
 
 const THREAD_PATH_PER_CELL_SIDE = 2 * Math.SQRT2 + 2;
 
@@ -70,9 +88,32 @@ export function beadPacksNeeded(beadCount: number): number {
   return Math.ceil((beadCount * (1 + BEAD_SPARE_FRACTION)) / BEADS_PER_PACK);
 }
 
+/**
+ * Unrounded yards of yarn for this many tent stitches on a canvas of
+ * `meshCount` holes per inch, spare included - for adding up one colour
+ * across patterns before rounding up once.
+ */
+export function needlepointYarnYardsFraction(stitchCount: number, meshCount: number): number {
+  if (stitchCount <= 0 || meshCount <= 0) return 0;
+  const squareInches = stitchCount / (meshCount * meshCount);
+  return squareInches * NEEDLEPOINT_YARDS_PER_SQUARE_INCH * (1 + NEEDLEPOINT_YARN_SPARE_FRACTION);
+}
+
+/** Whole yards of yarn for this many tent stitches, spare included. */
+export function needlepointYarnYards(stitchCount: number, meshCount: number): number {
+  const yards = needlepointYarnYardsFraction(stitchCount, meshCount);
+  return yards <= 0 ? 0 : Math.ceil(yards - 1e-9);
+}
+
+/** Packs of pre-cut latch-hook yarn for this many knots, spare included. */
+export function latchHookPacksNeeded(knotCount: number): number {
+  if (knotCount <= 0) return 0;
+  return Math.ceil((knotCount * (1 + LATCH_HOOK_SPARE_FRACTION)) / LATCH_HOOK_PIECES_PER_PACK);
+}
+
 export interface MaterialEstimate {
   quantity: number;
-  unit: 'skein' | 'bag' | 'pack';
+  unit: 'skein' | 'bag' | 'pack' | 'yard';
 }
 
 /**
@@ -84,13 +125,20 @@ export function estimateMaterial(
   count: number,
   options: {
     fabricCount?: number;
+    /** Canvas crafts: holes per inch (the craft's usual mesh when absent). */
+    meshCount?: number;
     strands?: number;
     backstitchLength?: number;
     /** Half and quarter stitches, in full-stitch equivalents (see `partialThreadByIndex`). */
     partialStitches?: number;
   } = {},
 ): MaterialEstimate | null {
-  const unit = craftProfile(type).shopping.unit;
+  const { group, unit } = craftProfile(type).shopping;
+  if (group === 'canvas-yarn') {
+    const mesh = canvasMesh(type, options.meshCount) ?? 0;
+    return { quantity: needlepointYarnYards(count, mesh), unit: 'yard' };
+  }
+  if (group === 'rug-yarn') return { quantity: latchHookPacksNeeded(count), unit: 'pack' };
   if (unit === 'bag') return { quantity: drillBagsNeeded(count), unit: 'bag' };
   if (unit === 'pack') return { quantity: beadPacksNeeded(count), unit: 'pack' };
   if (unit === 'skein') {
@@ -117,9 +165,7 @@ export function skeinFraction(stitchCount: number, fabricCount: number, strands?
 }
 
 /** Column header for shopping quantities by pattern type; null when the type isn't bought by count. */
-export function materialColumnLabel(
-  type: PatternType,
-): 'Skeins' | 'Drill bags' | 'Bead packs' | null {
+export function materialColumnLabel(type: PatternType): MaterialColumnLabel | null {
   return craftProfile(type).shopping.columnLabel;
 }
 

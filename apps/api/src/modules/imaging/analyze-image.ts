@@ -22,6 +22,7 @@ import {
 
 import {
   buildGridFromPixels,
+  cleanupMinRegionSize,
   conversionCatalogue,
   effectiveDither,
   minPaintAreaCells,
@@ -196,7 +197,7 @@ async function simulateConversion(
     // the trial grid can be smaller than the pattern; scale the area threshold with it
     minRegionSize: craftProfile(target.targetType).converter.paintRegions
       ? Math.max(2, Math.round(minPaintAreaCells(target.width * target.height) * shrink * shrink))
-      : undefined,
+      : cleanupMinRegionSize(target.targetType, target.width * target.height),
   });
   const rows = decodeGrid(result.grid, width);
   // Confetti is measured before cleanup - it's what cleanup is for.

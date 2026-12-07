@@ -111,6 +111,21 @@ export function minPaintAreaCells(cellCount: number): number {
 }
 
 /**
+ * Smallest area cleanup keeps for a craft, or undefined when cleanup only
+ * removes lone cells: paint by number keeps paintable areas, and crafts
+ * with a `cleanupMinRegion` (latch hook) clear specks smaller than that.
+ */
+export function cleanupMinRegionSize(
+  targetType: PatternType | undefined,
+  cellCount: number,
+): number | undefined {
+  if (!targetType) return undefined;
+  const { paintRegions, cleanupMinRegion } = craftProfile(targetType).converter;
+  if (paintRegions) return minPaintAreaCells(cellCount);
+  return cleanupMinRegion;
+}
+
+/**
  * Picks up to `colorCount` DMC threads for these pixels: k-means finds the
  * image's main colours, each snaps to its nearest thread, and when two snap
  * to the same thread the palette is topped back up with the threads that

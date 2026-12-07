@@ -3,7 +3,8 @@ import type { EncodedRow } from './grid';
 import type { PartialStitch } from './partial-stitch';
 import type { PaletteEntry } from './palette.model';
 
-export type PatternType = 'cross_stitch' | 'color_by_number' | 'diamond' | 'fuse_bead';
+export type PatternType =
+  'cross_stitch' | 'color_by_number' | 'diamond' | 'fuse_bead' | 'needlepoint' | 'latch_hook';
 
 /** Every pattern type, in the order screens list them. */
 export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
@@ -11,6 +12,8 @@ export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
   'color_by_number',
   'diamond',
   'fuse_bead',
+  'needlepoint',
+  'latch_hook',
 ];
 
 /** Pegs along one side of a standard square pegboard for 5 mm beads (29 x 29). */
@@ -25,6 +28,8 @@ export interface PatternMeta {
   beadCatalogueId?: string;
   /** Fuse beads only: pegs along one side of the square pegboard the design is split across. */
   boardPegs?: number;
+  /** Canvas crafts (needlepoint, latch hook) only: canvas mesh in holes per inch. */
+  meshCount?: number;
   createdFrom: 'blank' | 'conversion';
   sourceConversionJobId?: string;
   /** What the converter's cleanup step changed, for patterns made from a photo. */

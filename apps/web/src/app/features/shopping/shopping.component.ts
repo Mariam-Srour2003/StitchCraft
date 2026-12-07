@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { LATCH_HOOK_PIECES_PER_PACK } from '@hobbygrid/color';
+
 import { downloadText } from '@app/core/browser/download';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { LibraryPattern, PatternLibraryService } from '@app/data-access/pattern-library.service';
@@ -25,6 +27,7 @@ export class ShoppingComponent {
   protected readonly stash = inject(StashStore);
 
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
+  protected readonly rugPackSize = LATCH_HOOK_PIECES_PER_PACK;
   protected readonly loading = signal(true);
   protected readonly failed = signal(false);
   protected readonly patterns = signal<LibraryPattern[]>([]);

@@ -24,19 +24,47 @@ export function computeFinishedSize(
 ): FinishedSize | null {
   if (fabricCountOrDrillSizeMm <= 0) return null;
 
-  const inches =
-    craftProfile(type).sizing !== 'fabric-count'
-      ? {
-          width: (gridWidth * fabricCountOrDrillSizeMm) / MM_PER_INCH,
-          height: (gridHeight * fabricCountOrDrillSizeMm) / MM_PER_INCH,
-        }
-      : {
-          width: gridWidth / fabricCountOrDrillSizeMm,
-          height: gridHeight / fabricCountOrDrillSizeMm,
-        };
+  const sizing = craftProfile(type).sizing;
+  // Fabric and canvas are counted in cells per inch; drills and beads by their size in mm.
+  const perInch = sizing === 'fabric-count' || sizing === 'canvas-mesh';
+  const inches = !perInch
+    ? {
+        width: (gridWidth * fabricCountOrDrillSizeMm) / MM_PER_INCH,
+        height: (gridHeight * fabricCountOrDrillSizeMm) / MM_PER_INCH,
+      }
+    : {
+        width: gridWidth / fabricCountOrDrillSizeMm,
+        height: gridHeight / fabricCountOrDrillSizeMm,
+      };
 
   return {
     inches,
     cm: { width: inches.width * 2.54, height: inches.height * 2.54 },
+  };
+}
+
+/**
+ * Canvas to buy for a canvas craft (needlepoint, latch hook): the design
+ * plus the craft's bare margin on every side, for blocking and finishing.
+ * Null for crafts not worked on canvas.
+ */
+export function computeCanvasSize(
+  type: PatternType,
+  gridWidth: number,
+  gridHeight: number,
+  meshCount: number,
+): (FinishedSize & { marginInches: number }) | null {
+  const canvas = craftProfile(type).canvas;
+  const design = computeFinishedSize(type, gridWidth, gridHeight, meshCount);
+  if (!canvas || !design) return null;
+  const margin = canvas.marginInches;
+  const inches = {
+    width: design.inches.width + 2 * margin,
+    height: design.inches.height + 2 * margin,
+  };
+  return {
+    inches,
+    cm: { width: inches.width * 2.54, height: inches.height * 2.54 },
+    marginInches: margin,
   };
 }

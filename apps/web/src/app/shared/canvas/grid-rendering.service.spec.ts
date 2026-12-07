@@ -58,6 +58,7 @@ function createMockCtx() {
     fill: jest.fn(() => fillPathCalls.push({ fillStyle: ctx.fillStyle })),
     setLineDash: jest.fn(),
     arc: jest.fn(),
+    roundRect: jest.fn(),
     lineCap: '',
     globalAlpha: 1,
   };
@@ -98,6 +99,17 @@ describe('GridRenderingService', () => {
 
     const paintedCell = fillRectCalls.find((c) => c.x === 0 && c.y === 0);
     expect(paintedCell?.fillStyle).toBe('#FF0000');
+  });
+
+  it('renderAll draws a rounded tuft in the palette colour on pale canvas in pile mode', () => {
+    const { ctx, fillRectCalls, fillPathCalls } = createMockCtx();
+    service.renderAll(ctx, baseParams({ mode: 'pile', grid: [Int16Array.from([0])], width: 1 }));
+
+    expect(fillRectCalls.find((c) => c.x === 0 && c.y === 0)?.fillStyle).toBe(
+      theme.paintedCellFill,
+    );
+    expect(ctx.roundRect).toHaveBeenCalledWith(0.8, 0.8, 18.4, 18.4, expect.any(Number));
+    expect(fillPathCalls.map((c) => c.fillStyle)).toContain('#FF0000');
   });
 
   it('renderAll fills an empty cell with the theme empty-cell color', () => {

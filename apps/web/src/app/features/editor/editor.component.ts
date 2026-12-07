@@ -89,6 +89,7 @@ const MODE_OPTIONS: SegmentedToggleOption<RenderMode>[] = [
   { value: 'block', label: 'Block' },
   { value: 'diamond', label: 'Diamond' },
   { value: 'bead', label: 'Bead' },
+  { value: 'pile', label: 'Pile' },
   { value: 'symbol', label: 'Symbol' },
   { value: 'number', label: 'Number' },
   { value: 'paint-by-number', label: 'Paint #' },

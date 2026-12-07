@@ -113,6 +113,15 @@
               }
             </select>
           </label>
+        } @else if (newPatternSizing() === 'canvas-mesh') {
+          <label>
+            Canvas mesh (holes per inch)
+            <select formControlName="meshCount">
+              @for (mesh of meshOptions(); track mesh) {
+                <option [ngValue]="mesh">{{ mesh }}-mesh</option>
+              }
+            </select>
+          </label>
         } @else {
           <label>
             Fabric count (Aida)

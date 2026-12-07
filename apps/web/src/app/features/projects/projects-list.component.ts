@@ -10,7 +10,12 @@ import { Pattern, PatternType, Project } from '@hobbygrid/types';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import { ProjectsApiService } from '@app/data-access/projects-api.service';
-import { PATTERN_TYPE_LABELS, PATTERN_TYPES, sizingMeta } from '@app/domain/pattern/pattern-rules';
+import {
+  canvasMeshOptions,
+  PATTERN_TYPE_LABELS,
+  PATTERN_TYPES,
+  sizingMeta,
+} from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
 import { Modal } from '@app/shared/ui/modal/modal';
@@ -80,6 +85,8 @@ export class ProjectsListComponent {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1), Validators.max(200)],
     }),
+    // Canvas crafts: holes per inch; reset to the craft's usual mesh when the type changes.
+    meshCount: new FormControl<number | null>(null),
   });
 
   protected readonly beadLines = BEAD_CATALOGUES;
@@ -93,8 +100,21 @@ export class ProjectsListComponent {
   );
   /** Common square pegboards, by pegs along a side (from Perler and Hama). */
   protected readonly boardPresets = BOARD_PRESETS;
+  /** Canvas meshes the chosen craft is sold in (needlepoint, latch hook). */
+  protected readonly meshOptions = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+      map((type) => canvasMeshOptions(type)),
+    ),
+    { requireSync: true },
+  );
 
   constructor() {
+    this.newPatternForm.controls.type.valueChanges.subscribe((type) =>
+      this.newPatternForm.controls.meshCount.setValue(
+        craftProfile(type).canvas?.defaultMesh ?? null,
+      ),
+    );
     this.refresh();
   }
 
@@ -145,9 +165,22 @@ export class ProjectsListComponent {
     const projectId = this.newPatternProjectId();
     if (!projectId || this.newPatternForm.invalid) return;
 
-    const { name, type, width, height, fabricCount, drillSizeMm, beadCatalogueId, boardPegs } =
-      this.newPatternForm.getRawValue();
-    const meta = sizingMeta(type, { fabricCount, drillSizeMm }, { beadCatalogueId, boardPegs });
+    const {
+      name,
+      type,
+      width,
+      height,
+      fabricCount,
+      drillSizeMm,
+      beadCatalogueId,
+      boardPegs,
+      meshCount,
+    } = this.newPatternForm.getRawValue();
+    const meta = sizingMeta(
+      type,
+      { fabricCount, drillSizeMm },
+      { beadCatalogueId, boardPegs, meshCount: meshCount ?? undefined },
+    );
     const pattern = await firstValueFrom(
       this.patternsApi.create({ projectId, name, type, width, height, meta }),
     );

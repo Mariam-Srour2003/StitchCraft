@@ -1,4 +1,3 @@
-import { craftProfile } from '@hobbygrid/color';
 import { Inject, Injectable } from '@nestjs/common';
 
 import sharp from 'sharp';
@@ -16,9 +15,9 @@ import { analyzeImage } from './analyze-image';
 import {
   buildGridFromPixels,
   BuildGridResult,
+  cleanupMinRegionSize,
   conversionCatalogue,
   effectiveDither,
-  minPaintAreaCells,
 } from './build-grid-from-pixels';
 import { stitchPixels } from './stitch-pixels';
 
@@ -64,10 +63,7 @@ export class ImagingService {
       cleanup: opts.cleanup,
       dither: effectiveDither(opts.targetType, opts.dither),
       catalogue: conversionCatalogue(opts.targetType, opts.beadCatalogueId),
-      minRegionSize:
-        opts.targetType && craftProfile(opts.targetType).converter.paintRegions
-          ? minPaintAreaCells(opts.width * opts.height)
-          : undefined,
+      minRegionSize: cleanupMinRegionSize(opts.targetType, opts.width * opts.height),
     });
   }
 

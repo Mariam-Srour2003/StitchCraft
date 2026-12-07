@@ -198,6 +198,20 @@ export class GridRenderingService {
       return;
     }
 
+    if (mode === 'pile') {
+      // Latch-hook pile from above: each knot a soft rounded tuft that
+      // nearly touches its neighbours, over the pale rug canvas.
+      ctx.fillStyle = theme.paintedCellFill;
+      ctx.fillRect(left, top, cellSize, cellSize);
+      const inset = cellSize * 0.04;
+      const side = cellSize - 2 * inset;
+      ctx.fillStyle = hex;
+      ctx.beginPath();
+      ctx.roundRect(left + inset, top + inset, side, side, side * 0.4);
+      ctx.fill();
+      return;
+    }
+
     // symbol | number
     ctx.fillStyle = theme.paintedCellFill;
     ctx.fillRect(left, top, cellSize, cellSize);

@@ -203,6 +203,9 @@
             [value]="colorCount()"
             (valueChange)="setColorCount($event)"
           />
+          @if (colourNote(); as note) {
+            <small class="converter-page__hint">{{ note }}</small>
+          }
 
           <label class="converter-page__check">
             <input
