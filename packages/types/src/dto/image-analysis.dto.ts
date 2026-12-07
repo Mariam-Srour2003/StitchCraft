@@ -1,5 +1,5 @@
 import type { DitherMode } from '../models/conversion.model';
-import type { PatternType } from '../models/pattern.model';
+import type { BeadStitch, PatternType } from '../models/pattern.model';
 
 /** How much one finding matters for the finished piece. */
 export type AdviceSeverity = 'good' | 'info' | 'warning' | 'problem';
@@ -88,6 +88,8 @@ export interface AnalyzeImageParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against. */
   beadCatalogueId?: string;
+  /** Bead weaving only: peyote or brick. */
+  beadStitch?: BeadStitch;
 }
 
 /**

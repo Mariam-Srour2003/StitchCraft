@@ -1,13 +1,15 @@
-import { craftProfile } from '@hobbygrid/color';
+import { craftLattice, craftProfile } from '@hobbygrid/color';
 import { Inject, Injectable } from '@nestjs/common';
 
 import sharp from 'sharp';
 
 import {
   AnalyzeImageParams,
+  BeadStitch,
   DitherMode,
   ImageAnalysis,
   PatternType,
+  SQUARE_LATTICE,
   VisionAdvice,
 } from '@hobbygrid/types';
 
@@ -20,7 +22,7 @@ import {
   effectiveDither,
   minPaintAreaCells,
 } from './build-grid-from-pixels';
-import { stitchPixels } from './stitch-pixels';
+import { latticePixels } from './stitch-pixels';
 
 export interface ConvertImageOptions {
   width: number;
@@ -36,6 +38,8 @@ export interface ConvertImageOptions {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against. */
   beadCatalogueId?: string;
+  /** Bead weaving only: peyote or brick, which sets the lattice the photo is sampled on. */
+  beadStitch?: BeadStitch;
   /** Paint by number also merges areas too small to paint when cleaning up. */
   targetType?: PatternType;
 }
@@ -59,7 +63,10 @@ export class ImagingService {
       working = await this.aiProvider.upscale(working);
     }
 
-    const pixels = await stitchPixels(working, opts.width, opts.height, opts.enhance);
+    const lattice = opts.targetType
+      ? craftLattice(opts.targetType, opts.beadStitch)
+      : SQUARE_LATTICE;
+    const pixels = await latticePixels(working, opts.width, opts.height, lattice, opts.enhance);
     return buildGridFromPixels(pixels, opts.width, opts.height, opts.colorCount, {
       cleanup: opts.cleanup,
       dither: effectiveDither(opts.targetType, opts.dither),

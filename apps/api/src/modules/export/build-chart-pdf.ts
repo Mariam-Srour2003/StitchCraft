@@ -1,13 +1,19 @@
 import PDFDocument from 'pdfkit';
 
-import { contrastTextColor } from '@hobbygrid/color';
-import type { Pattern } from '@hobbygrid/types';
+import { contrastTextColor, craftLattice, craftStitch, estimateMaterial } from '@hobbygrid/color';
+import type { CellLattice, Pattern } from '@hobbygrid/types';
 import {
   backstitchLengthByIndex,
+  beadLetter,
   decodeGrid,
   catalogueLabel,
+  formatWordChartRow,
+  isOffsetLattice,
+  latticeCellBox,
+  latticeGuideLines,
   PART_SEGMENT,
   partialCountByIndex,
+  wordChart,
 } from '@hobbygrid/types';
 
 import { countPaletteUsage } from './count-palette-usage';
@@ -22,6 +28,8 @@ const CELLS_PER_TILE_X = Math.floor((PAGE_WIDTH - 2 * PAGE_MARGIN - RULER_SIZE) 
 const CELLS_PER_TILE_Y = Math.floor(
   (PAGE_HEIGHT - 2 * PAGE_MARGIN - RULER_SIZE - TITLE_HEIGHT) / CELL_PT,
 );
+const CHART_WIDTH_PT = PAGE_WIDTH - 2 * PAGE_MARGIN - RULER_SIZE;
+const CHART_HEIGHT_PT = PAGE_HEIGHT - 2 * PAGE_MARGIN - RULER_SIZE - TITLE_HEIGHT;
 
 /**
  * Tiled, printable PDF chart: one page per tile (grid + row/col rulers,
@@ -40,6 +48,8 @@ const CELLS_PER_TILE_Y = Math.floor(
 export async function buildChartPdf(pattern: Pattern): Promise<Buffer> {
   const decoded = decodeGrid(pattern.grid, pattern.width);
   const counts = countPaletteUsage(pattern);
+  const lattice = craftLattice(pattern.type, pattern.meta.beadStitch);
+  if (isOffsetLattice(lattice)) return buildBeadChartPdf(pattern, decoded, counts, lattice);
 
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'LETTER', margin: PAGE_MARGIN, bufferPages: true });
@@ -229,6 +239,184 @@ function drawBackstitches(
   doc.restore();
 }
 
+/**
+ * Seed-bead weaving: tiled pages of beads on their staggered lattice, the
+ * legend with grams to buy, then the word chart in the stitch's reading
+ * order (peyote's strung rows 1 and 2 first).
+ */
+function buildBeadChartPdf(
+  pattern: Pattern,
+  decoded: Int16Array[],
+  counts: number[],
+  lattice: CellLattice,
+): Promise<Buffer> {
+  const beadW = CELL_PT;
+  const beadH = CELL_PT * lattice.cellAspect;
+  // Leave half a bead for the stagger along the offset direction.
+  const perTileX = Math.max(
+    1,
+    Math.floor((CHART_WIDTH_PT - (lattice.offset === 'rows' ? beadW / 2 : 0)) / beadW),
+  );
+  const perTileY = Math.max(
+    1,
+    Math.floor((CHART_HEIGHT_PT - (lattice.offset === 'columns' ? beadH / 2 : 0)) / beadH),
+  );
+
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'LETTER', margin: PAGE_MARGIN, bufferPages: true });
+    const chunks: Buffer[] = [];
+    doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    const tilesX = Math.max(1, Math.ceil(pattern.width / perTileX));
+    const tilesY = Math.max(1, Math.ceil(pattern.height / perTileY));
+    let pageIndex = 0;
+    for (let tileY = 0; tileY < tilesY; tileY++) {
+      for (let tileX = 0; tileX < tilesX; tileX++) {
+        if (pageIndex > 0) doc.addPage({ size: 'LETTER', margin: PAGE_MARGIN });
+        pageIndex++;
+        drawBeadTilePage(doc, pattern, decoded, lattice, {
+          startX: tileX * perTileX,
+          startY: tileY * perTileY,
+          endX: Math.min(pattern.width, (tileX + 1) * perTileX),
+          endY: Math.min(pattern.height, (tileY + 1) * perTileY),
+          pageLabel: `page ${pageIndex} of ${tilesX * tilesY}`,
+        });
+      }
+    }
+
+    doc.addPage({ size: 'LETTER', margin: PAGE_MARGIN });
+    drawLegendPage(doc, pattern, counts);
+    doc.addPage({ size: 'LETTER', margin: PAGE_MARGIN });
+    drawWordChart(doc, pattern, decoded, lattice);
+    doc.end();
+  });
+}
+
+function drawBeadTilePage(
+  doc: PdfDoc,
+  pattern: Pattern,
+  decoded: Int16Array[],
+  lattice: CellLattice,
+  tile: Tile,
+): void {
+  const { startX, startY, endX, endY, pageLabel } = tile;
+  const originX = PAGE_MARGIN + RULER_SIZE;
+  const originY = PAGE_MARGIN + TITLE_HEIGHT;
+  const a = lattice.cellAspect;
+  // Tile coordinates: lattice units (cell widths) relative to the tile's first bead.
+  const toX = (u: number) => originX + (u - startX) * CELL_PT;
+  const toY = (v: number) => originY + (v - startY * a) * CELL_PT;
+  const stitch = craftStitch(pattern.type, pattern.meta.beadStitch);
+
+  doc
+    .fontSize(10)
+    .fillColor('#000000')
+    .text(
+      `${pattern.name} (${stitch?.label ?? ''}) - ${pageLabel} (columns ${startX + 1}-${endX}, rows ${startY + 1}-${endY})`,
+      PAGE_MARGIN,
+      PAGE_MARGIN,
+      { width: PAGE_WIDTH - 2 * PAGE_MARGIN },
+    );
+
+  doc.fontSize(6).fillColor('#666666');
+  for (let x = startX; x < endX; x++) {
+    if ((x + 1) % 10 !== 0 && x !== startX) continue;
+    const box = latticeCellBox(lattice, x, startY);
+    doc.text(String(x + 1), toX(box.left), originY - 9, { width: CELL_PT, align: 'center' });
+  }
+  for (let y = startY; y < endY; y++) {
+    if ((y + 1) % 10 !== 0 && y !== startY) continue;
+    doc.text(String(y + 1), PAGE_MARGIN, toY(y * a) + (a * CELL_PT) / 2 - 3, {
+      width: RULER_SIZE - 3,
+      align: 'right',
+    });
+  }
+
+  const gap = 1;
+  for (let y = startY; y < endY; y++) {
+    for (let x = startX; x < endX; x++) {
+      const box = latticeCellBox(lattice, x, y);
+      const left = toX(box.left) + gap / 2;
+      const top = toY(box.top) + gap / 2;
+      const w = box.width * CELL_PT - gap;
+      const h = box.height * CELL_PT - gap;
+      const radius = Math.min(w, h) * 0.3;
+      const paletteIndex = decoded[y][x];
+      const entry = pattern.palette[paletteIndex];
+      if (paletteIndex < 0 || !entry) {
+        doc.roundedRect(left, top, w, h, radius).fill('#f4f1ec');
+        continue;
+      }
+      doc.roundedRect(left, top, w, h, radius).fillAndStroke(entry.color.hex, '#888888');
+      doc
+        .fontSize(Math.min(7, h * 0.6))
+        .fillColor(contrastTextColor(entry.color.rgb))
+        .text(String(paletteIndex + 1), left, top + h / 2 - 2.6, { width: w, align: 'center' });
+    }
+  }
+
+  // Bold guides every 10 beads, following the bead edges; clipped to this tile.
+  const clipLeft = toX(startX);
+  const clipTop = toY(startY * a);
+  const clipRight = toX(endX + (lattice.offset === 'rows' ? 0.5 : 0));
+  const clipBottom = toY((endY + (lattice.offset === 'columns' ? 0.5 : 0)) * a);
+  doc.save();
+  doc.rect(clipLeft - 1, clipTop - 1, clipRight - clipLeft + 2, clipBottom - clipTop + 2).clip();
+  doc.lineWidth(0.9).strokeColor('#6b645b');
+  for (const line of latticeGuideLines(lattice, pattern.width, pattern.height, 10)) {
+    line.forEach((point, i) => {
+      if (i === 0) doc.moveTo(toX(point.x), toY(point.y));
+      else doc.lineTo(toX(point.x), toY(point.y));
+    });
+    doc.stroke();
+  }
+  doc.restore();
+}
+
+/** The word chart: a colour key, then every row in working order. */
+function drawWordChart(
+  doc: PdfDoc,
+  pattern: Pattern,
+  decoded: Int16Array[],
+  lattice: CellLattice,
+): void {
+  if (lattice.offset === 'none') return;
+  const stitch = craftStitch(pattern.type, pattern.meta.beadStitch);
+  const rows = wordChart(decoded, pattern.width, pattern.height, lattice.offset);
+  const textWidth = PAGE_WIDTH - 2 * PAGE_MARGIN;
+
+  doc
+    .fontSize(14)
+    .fillColor('#000000')
+    .text(`Word chart - ${stitch?.label ?? 'bead weaving'}`, PAGE_MARGIN, PAGE_MARGIN);
+  doc.moveDown(0.5).fontSize(9);
+  doc.text(
+    lattice.offset === 'columns'
+      ? 'Flat even-count peyote, worked from the top of the chart. Pick up the beads for rows 1 and 2 ' +
+          'together as one string, then add one bead per stitch (1-drop), turning at each edge. ' +
+          'L-R means left to right.'
+      : 'Brick stitch, worked from the top of the chart: row 1 is the ladder row; each following ' +
+          'row is worked back the other way. L-R means left to right.',
+    { width: textWidth },
+  );
+  doc.moveDown(0.5);
+  doc.fontSize(11).text('Key', { width: textWidth });
+  doc.fontSize(9);
+  pattern.palette.forEach((entry, index) => {
+    doc.text(`${beadLetter(index)} = #${index + 1}  ${catalogueLabel(entry.color)}`, {
+      width: textWidth,
+    });
+  });
+  doc.moveDown(0.5);
+  doc.fontSize(11).text('Rows', { width: textWidth });
+  doc.fontSize(9);
+  for (const row of rows) {
+    doc.text(formatWordChartRow(row, { ascii: true }), { width: textWidth });
+  }
+}
+
 function drawLegendPage(doc: PdfDoc, pattern: Pattern, counts: number[]): void {
   doc.fontSize(14).fillColor('#000000').text('Legend & materials list', PAGE_MARGIN, PAGE_MARGIN);
 
@@ -243,10 +431,13 @@ function drawLegendPage(doc: PdfDoc, pattern: Pattern, counts: number[]): void {
     doc.rect(PAGE_MARGIN, cursorY, 14, 14).fill(entry.color.hex);
     const { color } = entry;
     const label = catalogueLabel(color);
+    // Seed beads are bought by weight: say how many grams (spares included).
+    const estimate = estimateMaterial(pattern.type, counts[index]);
+    const grams = estimate?.unit === 'gram' ? `  (about ${estimate.quantity} g)` : '';
     doc
       .fillColor('#000000')
       .text(
-        `#${index + 1}  (symbol "${entry.symbol}")  ${label}  —  ${counts[index]}`,
+        `#${index + 1}  (symbol "${entry.symbol}")  ${label}  —  ${counts[index]}${grams}`,
         PAGE_MARGIN + 20,
         cursorY + 2,
       );

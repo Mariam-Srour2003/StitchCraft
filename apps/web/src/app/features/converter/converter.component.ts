@@ -24,10 +24,18 @@ import {
   timer,
 } from 'rxjs';
 
-import { BEAD_CATALOGUES, craftProfile, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
+import {
+  BEAD_CATALOGUES,
+  craftLattice,
+  craftProfile,
+  DEFAULT_BEAD_CATALOGUE_ID,
+} from '@hobbygrid/color';
 import {
   AdviceFix,
   AnalyzeImageParams,
+  BeadStitch,
+  latticeHeightFor,
+  latticeWidthFor,
   DitherMode,
   ImageAnalysis,
   MAX_PATTERN_DIMENSION,
@@ -53,7 +61,13 @@ import {
   RgbaImage,
   Rotation,
 } from '@app/domain/image/image-ops';
-import { cellNoun, usesBeads } from '@app/domain/pattern/pattern-rules';
+import {
+  cellNoun,
+  paletteNote,
+  patternStitch,
+  stitchOptions,
+  usesBeads,
+} from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
 import { FileDrop } from '@app/shared/ui/file-drop/file-drop';
 import { IconButton } from '@app/shared/ui/icon-button/icon-button';
@@ -179,6 +193,22 @@ export class ConverterComponent {
   protected readonly cleanup = signal(true);
   protected readonly dither = signal<DitherMode>('none');
   protected readonly beadCatalogueId = signal(DEFAULT_BEAD_CATALOGUE_ID);
+  /** Bead weaving: peyote or brick (ignored by other crafts). */
+  protected readonly beadStitch = signal<BeadStitch>('peyote');
+  /** The chosen craft's stitches (peyote, brick); empty for square-grid crafts. */
+  protected readonly stitchChoices = computed<SegmentedToggleOption<BeadStitch>[]>(() =>
+    stitchOptions(this.targetType()),
+  );
+  /** The craft's own stitch for the chosen one, or null for square-grid crafts. */
+  private readonly chosenStitch = computed(() =>
+    patternStitch(this.targetType(), { beadStitch: this.beadStitch() }),
+  );
+  /** Square cells, or staggered seed beads with their shape. */
+  private readonly lattice = computed(() =>
+    craftLattice(this.targetType(), this.chosenStitch() ?? undefined),
+  );
+  /** Said when the colours only approximate the material (DMC shades for seed beads). */
+  protected readonly paletteNote = computed(() => paletteNote(this.targetType()));
   /** What one cell is, for the size labels: stitches, drills or beads. */
   protected readonly cellWord = computed(() => cellNoun(this.targetType()).toLowerCase());
   /** The chosen craft matches against a bead line, so the bead-line picker shows. */
@@ -374,6 +404,14 @@ export class ConverterComponent {
   setTargetType(type: PatternType): void {
     this.targetType.set(type);
     if (!this.ditherChosen) this.dither.set(defaultDither(type));
+    // Cell shape can change (seed beads are taller than wide): keep the photo's proportions.
+    this.syncHeight();
+    this.requestAnalysis();
+  }
+
+  setBeadStitch(stitch: BeadStitch): void {
+    this.beadStitch.set(stitch);
+    this.syncHeight();
     this.requestAnalysis();
   }
 
@@ -396,7 +434,11 @@ export class ConverterComponent {
 
   setHeight(value: number): void {
     this.height.set(clampDimension(value));
-    if (this.keepProportions()) this.width.set(clampDimension(this.height() * this.photoAspect()));
+    if (this.keepProportions()) {
+      this.width.set(
+        clampDimension(latticeWidthFor(this.lattice(), this.height(), this.photoAspect())),
+      );
+    }
     this.requestAnalysis();
   }
 
@@ -427,9 +469,16 @@ export class ConverterComponent {
     return working ? editedAspect(working.width, working.height, this.edits()) : 1;
   }
 
-  /** With "keep proportions" on, height follows width and the photo's shape. */
+  /**
+   * With "keep proportions" on, height follows width and the photo's shape -
+   * as charted, so tall seed beads and the half-bead stagger are counted in.
+   */
   private syncHeight(): void {
-    if (this.keepProportions()) this.height.set(clampDimension(this.width() / this.photoAspect()));
+    if (this.keepProportions()) {
+      this.height.set(
+        clampDimension(latticeHeightFor(this.lattice(), this.width(), this.photoAspect())),
+      );
+    }
   }
 
   // --- advice --------------------------------------------------------------------
@@ -536,6 +585,7 @@ export class ConverterComponent {
   }
 
   private conversionParams(): AnalyzeImageParams {
+    const stitch = this.chosenStitch();
     return {
       targetType: this.targetType(),
       width: this.width(),
@@ -545,6 +595,7 @@ export class ConverterComponent {
       cleanup: this.cleanup(),
       dither: this.dither(),
       ...(this.usesBeads() ? { beadCatalogueId: this.beadCatalogueId() } : {}),
+      ...(stitch ? { beadStitch: stitch } : {}),
     };
   }
 

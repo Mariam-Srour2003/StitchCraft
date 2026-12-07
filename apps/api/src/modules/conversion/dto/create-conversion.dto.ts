@@ -3,6 +3,8 @@ import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-va
 
 import { BEAD_CATALOGUE_IDS } from '@hobbygrid/color';
 import {
+  BEAD_STITCH_VALUES,
+  BeadStitch,
   DITHER_MODES,
   DitherMode,
   MAX_PATTERN_DIMENSION,
@@ -69,4 +71,8 @@ export class CreateConversionDto {
   @IsOptional()
   @IsIn(BEAD_CATALOGUE_IDS)
   beadCatalogueId?: string;
+
+  @IsOptional()
+  @IsIn(BEAD_STITCH_VALUES)
+  beadStitch?: BeadStitch;
 }

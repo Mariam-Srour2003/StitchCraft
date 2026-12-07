@@ -1,12 +1,21 @@
 import {
+  craftLattice,
   craftProfile,
+  craftStitch,
   CRAFT_PROFILES,
   defaultBoardPegs,
   DEFAULT_BEAD_CATALOGUE_ID,
   findBeadCatalogue,
+  seedBeadCellMm,
 } from '@hobbygrid/color';
-import type { BeadCatalogue, PatternMeta, PatternType } from '@hobbygrid/types';
-import { PATTERN_TYPE_VALUES } from '@hobbygrid/types';
+import type {
+  BeadCatalogue,
+  BeadStitch,
+  CellLattice,
+  PatternMeta,
+  PatternType,
+} from '@hobbygrid/types';
+import { isOffsetLattice, PATTERN_TYPE_VALUES } from '@hobbygrid/types';
 
 /**
  * Per-pattern-type rules for the web app. The facts about each craft live in
@@ -24,6 +33,8 @@ export type RenderMode =
   | 'diamond'
   /** A round fuse bead with its centre hole, as placed on a pegboard. */
   | 'bead'
+  /** A seed bead seen from the side: a rounded rectangle, on its staggered lattice. */
+  | 'seed-bead'
   /** White canvas, outlined regions, one number per region - like a real paint-by-number board. */
   | 'paint-by-number';
 
@@ -79,15 +90,71 @@ export interface SizingDefaults {
 }
 
 /**
+ * How a pattern's cells are laid out: a square grid, or for bead weaving the
+ * peyote/brick lattice of its stitch, with the bead's shape.
+ */
+export function patternLattice(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'beadStitch'> = {},
+): CellLattice {
+  return craftLattice(type, meta.beadStitch);
+}
+
+/** Whether a pattern's beads are staggered (peyote or brick) rather than on a square grid. */
+export function isStaggered(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'beadStitch'> = {},
+): boolean {
+  return isOffsetLattice(patternLattice(type, meta));
+}
+
+/** The stitches a craft can be worked in (peyote, brick); empty for square-grid crafts. */
+export function stitchOptions(type: PatternType): { value: BeadStitch; label: string }[] {
+  const stitches = craftProfile(type).stitches;
+  if (!stitches) return [];
+  return (Object.keys(stitches.options) as BeadStitch[]).map((value) => ({
+    value,
+    label: stitches.options[value].label,
+  }));
+}
+
+/** The pattern's stitch id, or null for square-grid crafts. */
+export function patternStitch(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'beadStitch'> = {},
+): BeadStitch | null {
+  return craftStitch(type, meta.beadStitch)?.id ?? null;
+}
+
+/** Shown wherever the palette's colours only stand in for the real material. */
+export function paletteNote(type: PatternType): string | null {
+  return craftProfile(type).paletteNote ?? null;
+}
+
+/**
+ * The view modes worth offering: a staggered bead chart is drawn as beads
+ * (or their symbols/numbers); square-grid crafts get every mode.
+ */
+export function renderModesFor(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'beadStitch'> = {},
+): readonly RenderMode[] | null {
+  return isStaggered(type, meta) ? ['seed-bead', 'symbol', 'number'] : null;
+}
+
+/**
  * The physical unit a pattern is measured in: drill size (mm) for diamond,
- * bead size (mm, from the bead line) for fuse beads, fabric count otherwise.
+ * bead size (mm, from the bead line) for fuse beads, a seed bead's width as
+ * charted (mm) for bead weaving, fabric count otherwise.
  */
 export function physicalUnit(
   type: PatternType,
-  meta: Pick<PatternMeta, 'fabricCount' | 'drillSizeMm' | 'beadCatalogueId'>,
+  meta: Pick<PatternMeta, 'fabricCount' | 'drillSizeMm' | 'beadCatalogueId' | 'beadStitch'>,
   defaults: SizingDefaults,
 ): number {
   switch (craftProfile(type).sizing) {
+    case 'seed-bead':
+      return seedBeadCellMm(type, meta.beadStitch)?.width ?? 1;
     case 'drill-size':
       return meta.drillSizeMm ?? defaults.drillSizeMm;
     case 'bead-line':
@@ -97,10 +164,11 @@ export function physicalUnit(
   }
 }
 
-/** Fuse-bead choices for a new pattern. */
+/** Fuse-bead (and bead-weaving) choices for a new pattern. */
 export interface BeadSizing {
-  beadCatalogueId: string;
+  beadCatalogueId?: string;
   boardPegs?: number;
+  beadStitch?: BeadStitch;
 }
 
 /** The sizing fields a new pattern of this type should carry in its meta. */
@@ -108,8 +176,13 @@ export function sizingMeta(
   type: PatternType,
   sizing: SizingDefaults,
   beads?: BeadSizing,
-): Pick<PatternMeta, 'fabricCount' | 'drillSizeMm' | 'beadCatalogueId' | 'boardPegs'> {
+): Pick<
+  PatternMeta,
+  'fabricCount' | 'drillSizeMm' | 'beadCatalogueId' | 'boardPegs' | 'beadStitch'
+> {
   switch (craftProfile(type).sizing) {
+    case 'seed-bead':
+      return { beadStitch: craftStitch(type, beads?.beadStitch)?.id };
     case 'drill-size':
       return { drillSizeMm: sizing.drillSizeMm };
     case 'bead-line': {

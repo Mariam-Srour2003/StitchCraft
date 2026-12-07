@@ -5,12 +5,17 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map, startWith } from 'rxjs';
 
 import { BEAD_CATALOGUES, craftProfile, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
-import { Pattern, PatternType, Project } from '@hobbygrid/types';
+import { BeadStitch, Pattern, PatternType, Project } from '@hobbygrid/types';
 
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import { ProjectsApiService } from '@app/data-access/projects-api.service';
-import { PATTERN_TYPE_LABELS, PATTERN_TYPES, sizingMeta } from '@app/domain/pattern/pattern-rules';
+import {
+  PATTERN_TYPE_LABELS,
+  PATTERN_TYPES,
+  sizingMeta,
+  stitchOptions,
+} from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
 import { Modal } from '@app/shared/ui/modal/modal';
@@ -80,6 +85,8 @@ export class ProjectsListComponent {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1), Validators.max(200)],
     }),
+    // Bead weaving: peyote or brick.
+    beadStitch: new FormControl<BeadStitch>('peyote', { nonNullable: true }),
   });
 
   protected readonly beadLines = BEAD_CATALOGUES;
@@ -88,6 +95,14 @@ export class ProjectsListComponent {
     this.newPatternForm.controls.type.valueChanges.pipe(
       startWith(this.newPatternForm.controls.type.value),
       map((type) => craftProfile(type).sizing),
+    ),
+    { requireSync: true },
+  );
+  /** Stitches for the chosen craft (peyote, brick); empty for square-grid crafts. */
+  protected readonly newPatternStitches = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+      map((type) => stitchOptions(type)),
     ),
     { requireSync: true },
   );
@@ -145,9 +160,22 @@ export class ProjectsListComponent {
     const projectId = this.newPatternProjectId();
     if (!projectId || this.newPatternForm.invalid) return;
 
-    const { name, type, width, height, fabricCount, drillSizeMm, beadCatalogueId, boardPegs } =
-      this.newPatternForm.getRawValue();
-    const meta = sizingMeta(type, { fabricCount, drillSizeMm }, { beadCatalogueId, boardPegs });
+    const {
+      name,
+      type,
+      width,
+      height,
+      fabricCount,
+      drillSizeMm,
+      beadCatalogueId,
+      boardPegs,
+      beadStitch,
+    } = this.newPatternForm.getRawValue();
+    const meta = sizingMeta(
+      type,
+      { fabricCount, drillSizeMm },
+      { beadCatalogueId, boardPegs, beadStitch },
+    );
     const pattern = await firstValueFrom(
       this.patternsApi.create({ projectId, name, type, width, height, meta }),
     );

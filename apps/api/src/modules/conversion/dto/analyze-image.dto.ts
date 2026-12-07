@@ -3,6 +3,8 @@ import { IsBoolean, IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 
 import { BEAD_CATALOGUE_IDS } from '@hobbygrid/color';
 import {
+  BEAD_STITCH_VALUES,
+  BeadStitch,
   DITHER_MODES,
   DitherMode,
   MAX_PATTERN_DIMENSION,
@@ -50,4 +52,8 @@ export class AnalyzeImageDto {
   @IsOptional()
   @IsIn(BEAD_CATALOGUE_IDS)
   beadCatalogueId?: string;
+
+  @IsOptional()
+  @IsIn(BEAD_STITCH_VALUES)
+  beadStitch?: BeadStitch;
 }

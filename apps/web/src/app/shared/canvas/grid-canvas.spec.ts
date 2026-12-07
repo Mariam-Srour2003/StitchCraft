@@ -183,4 +183,44 @@ describe('GridCanvas', () => {
       expect(edit).not.toHaveBeenCalled();
     });
   });
+
+  describe('on a staggered seed-bead lattice', () => {
+    beforeEach(() => {
+      // peyote: beads 20 px wide and 25 px tall, odd columns 12.5 px lower
+      fixture.componentRef.setInput('lattice', { offset: 'columns', cellAspect: 1.25 });
+      fixture.detectChanges();
+      const canvasEl: HTMLCanvasElement =
+        fixture.debugElement.nativeElement.querySelector('canvas');
+      canvasEl.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, width: 100, height: 137.5 }) as DOMRect;
+    });
+
+    it('sizes the canvas to the lattice: five beads tall plus the half-bead stagger', () => {
+      expect(component['canvasWidthPx']()).toBe(100);
+      expect(component['canvasHeightPx']()).toBe(137.5);
+      const canvasEl: HTMLCanvasElement =
+        fixture.debugElement.nativeElement.querySelector('canvas');
+      expect(canvasEl.style.height).toBe('137.5px');
+    });
+
+    it('edits the bead under the pointer, taking the column offset into account', () => {
+      const spy = jest.fn();
+      component.cellEdit.subscribe(spy);
+      component.onPointerDown(fakePointerEvent(10, 30)); // column 0: second bead
+      component.onPointerUp();
+      component.onPointerDown(fakePointerEvent(30, 30)); // column 1 (lower): still its first bead
+      component.onPointerUp();
+      expect(spy.mock.calls.map((c) => c[0])).toEqual([
+        { x: 0, y: 1 },
+        { x: 1, y: 0 },
+      ]);
+    });
+
+    it('ignores clicks in the notch above a lowered column', () => {
+      const spy = jest.fn();
+      component.cellEdit.subscribe(spy);
+      component.onPointerDown(fakePointerEvent(30, 5));
+      expect(spy).not.toHaveBeenCalled();
+    });
+  });
 });

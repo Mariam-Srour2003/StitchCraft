@@ -1,4 +1,5 @@
-import type { PaletteEntry } from '@hobbygrid/types';
+import type { CellLattice, PaletteEntry } from '@hobbygrid/types';
+import { latticeCellAt, latticeExtent, SQUARE_LATTICE } from '@hobbygrid/types';
 
 import type { CellPosition } from '@app/domain/grid/cell';
 import type { RenderMode } from '@app/domain/pattern/pattern-rules';
@@ -80,6 +81,34 @@ export function pixelToCell(
   const y = Math.floor(py / cellSize);
   if (x < 0 || y < 0 || x >= width || y >= height) return null;
   return { x, y };
+}
+
+/**
+ * Like `pixelToCell`, on any lattice: a staggered bead chart's beads are
+ * `cellSize` wide and `cellSize x cellAspect` tall, every other column
+ * (peyote) or row (brick) half a bead along. Null outside every bead.
+ */
+export function latticePixelToCell(
+  px: number,
+  py: number,
+  cellSize: number,
+  width: number,
+  height: number,
+  lattice: CellLattice = SQUARE_LATTICE,
+): CellPosition | null {
+  if (lattice === SQUARE_LATTICE) return pixelToCell(px, py, cellSize, width, height);
+  return latticeCellAt(lattice, px / cellSize, py / cellSize, width, height);
+}
+
+/** The canvas size in CSS pixels for a grid on this lattice. */
+export function latticeCanvasSize(
+  cellSize: number,
+  width: number,
+  height: number,
+  lattice: CellLattice = SQUARE_LATTICE,
+): { width: number; height: number } {
+  const extent = latticeExtent(lattice, width, height);
+  return { width: extent.width * cellSize, height: extent.height * cellSize };
 }
 
 /** The glyph to draw for a cell in the given mode, or null when the mode doesn't draw text (block/x-stitch). */

@@ -1,7 +1,28 @@
 import type { Pattern } from '@hobbygrid/types';
 import { encodeGrid } from '@hobbygrid/types';
 
+import { inflateSync } from 'zlib';
+
 import { buildChartPdf } from './build-chart-pdf';
+
+/** Every text string drawn in a PDF (pdfkit writes them as hex in compressed streams). */
+function pdfText(buffer: Buffer): string {
+  const raw = buffer.toString('latin1');
+  const texts: string[] = [];
+  const streams = /stream\r?\n([\s\S]*?)endstream/g;
+  for (let m = streams.exec(raw); m; m = streams.exec(raw)) {
+    let content: string;
+    try {
+      content = inflateSync(Buffer.from(m[1], 'latin1')).toString('latin1');
+    } catch {
+      continue;
+    }
+    for (const hex of content.matchAll(/<([0-9a-fA-F]+)>/g)) {
+      texts.push(Buffer.from(hex[1], 'hex').toString('latin1'));
+    }
+  }
+  return texts.join('');
+}
 
 function makePattern(overrides: Partial<Pattern> = {}): Pattern {
   return {
@@ -77,5 +98,51 @@ describe('buildChartPdf', () => {
       }),
     );
     expect(withPartials.length).toBeGreaterThan(plain.length);
+  });
+
+  describe('bead weaving', () => {
+    const weave = (beadStitch: 'peyote' | 'brick', width = 4, height = 3) =>
+      makePattern({
+        type: 'bead_weaving',
+        width,
+        height,
+        palette: [
+          { index: 0, symbol: 'A', color: { hex: '#FF0000', rgb: { r: 255, g: 0, b: 0 } } },
+          { index: 1, symbol: 'B', color: { hex: '#0000FF', rgb: { r: 0, g: 0, b: 255 } } },
+        ],
+        grid: encodeGrid(
+          Array.from({ length: height }, (_, y) =>
+            Array.from({ length: width }, (_, x) => (y === 0 && x < 3 ? 0 : 1)),
+          ),
+        ),
+        meta: { createdFrom: 'blank', beadStitch },
+      });
+
+    it('adds a word chart page with the peyote start strung as rows 1 and 2', async () => {
+      const buffer = await buildChartPdf(weave('peyote'));
+      const text = pdfText(buffer);
+      // chart, legend, word chart
+      expect((buffer.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length).toBe(3);
+      expect(text).toContain('Word chart');
+      expect(text).toContain('Row 1&2 (L-R): 3 A, 1 B');
+      expect(text).toContain('Row 3 (R-L): 2 B');
+      expect(text).toContain('Row 6 (L-R): 2 B');
+      // grams in the legend: 3 beads + 5% -> 1 g
+      expect(text).toContain('about 1 g');
+    });
+
+    it('brick reads row by row, back and forth', async () => {
+      const text = pdfText(await buildChartPdf(weave('brick')));
+      expect(text).toContain('Row 1 (L-R): 3 A, 1 B');
+      expect(text).toContain('Row 2 (R-L): 4 B');
+    });
+
+    it('tiles a large bead chart over several pages', async () => {
+      const buffer = await buildChartPdf(weave('peyote', 60, 60));
+      // 37 beads x 38 rows per page -> 2 x 2 chart pages, then legend and word chart (may run over)
+      expect(
+        (buffer.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length,
+      ).toBeGreaterThanOrEqual(6);
+    });
   });
 });

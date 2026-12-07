@@ -143,6 +143,25 @@
             />
           </div>
 
+          @if (stitchChoices().length > 0) {
+            <div class="converter-page__field">
+              <span>Stitch</span>
+              <sc-segmented-toggle
+                [options]="stitchChoices()"
+                [value]="beadStitch()"
+                (valueChange)="setBeadStitch($event)"
+                ariaLabel="Stitch"
+              />
+              <small class="converter-page__hint"
+                >Peyote staggers columns by half a bead; brick staggers rows. The photo is sampled
+                on that lattice with Delica-shaped beads, so it isn't stretched.</small
+              >
+              @if (paletteNote(); as note) {
+                <small class="converter-page__hint">{{ note }}</small>
+              }
+            </div>
+          }
+
           @if (usesBeads()) {
             <label class="converter-page__field">
               <span>Bead line</span>

@@ -32,12 +32,14 @@
             (valueChange)="selectTool($event)"
             ariaLabel="Shape tool"
           />
-          <sc-segmented-toggle
-            [options]="lineTools"
-            [value]="store.tool()"
-            (valueChange)="selectTool($event)"
-            ariaLabel="Backstitch tool"
-          />
+          @if (!staggered()) {
+            <sc-segmented-toggle
+              [options]="lineTools"
+              [value]="store.tool()"
+              (valueChange)="selectTool($event)"
+              ariaLabel="Backstitch tool"
+            />
+          }
           @if (hasPartialStitches()) {
             <sc-segmented-toggle
               [options]="partialTools"
@@ -48,7 +50,7 @@
           }
         }
         <sc-segmented-toggle
-          [options]="modeOptions"
+          [options]="modeOptions()"
           [value]="store.renderMode()"
           (valueChange)="store.setRenderMode($event)"
           ariaLabel="View mode"
@@ -74,6 +76,7 @@
         [height]="store.height()"
         [unitSize]="unitSize()"
         [boardPegs]="boardPegs()"
+        [lattice]="lattice()"
       />
     </header>
 
@@ -131,6 +134,7 @@
         [backstitches]="store.backstitches()"
         [partialStitches]="store.partialStitches()"
         [previewColor]="selectedEntry()?.color?.hex ?? null"
+        [lattice]="lattice()"
         (cellEdit)="onCellEdit($event)"
         (strokeEnd)="store.endStroke()"
         (lineDraw)="store.addBackstitch($event.from, $event.to)"
@@ -166,6 +170,9 @@
 
         <section class="editor-page__panel">
           <h2>Palette</h2>
+          @if (paletteNote(); as note) {
+            <p class="editor-page__muted">{{ note }}</p>
+          }
           <sc-palette-grid
             [entries]="store.palette()"
             [selectedIndex]="store.selectedPaletteIndex()"
@@ -327,9 +334,11 @@
             <div class="editor-page__row">
               <sc-button variant="secondary" (pressed)="store.flipHorizontal()">Flip ↔</sc-button>
               <sc-button variant="secondary" (pressed)="store.flipVertical()">Flip ↕</sc-button>
-              <sc-button variant="secondary" (pressed)="store.rotateClockwise()"
-                >Rotate ↻</sc-button
-              >
+              @if (!staggered()) {
+                <sc-button variant="secondary" (pressed)="store.rotateClockwise()"
+                  >Rotate ↻</sc-button
+                >
+              }
             </div>
             <form
               class="editor-page__resize"
@@ -382,6 +391,19 @@
             (rowSelected)="store.toggleHighlight($event)"
           />
         </section>
+
+        @if (lattice().offset !== 'none') {
+          <details class="editor-page__panel" open>
+            <summary>Word chart</summary>
+            <sc-word-chart
+              [grid]="store.grid()"
+              [width]="store.width()"
+              [height]="store.height()"
+              [palette]="store.palette()"
+              [offset]="lattice().offset === 'rows' ? 'rows' : 'columns'"
+            />
+          </details>
+        }
 
         <details class="editor-page__panel editor-page__shortcuts">
           <summary>Keyboard shortcuts</summary>

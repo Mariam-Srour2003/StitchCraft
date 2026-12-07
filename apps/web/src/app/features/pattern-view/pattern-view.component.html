@@ -13,7 +13,12 @@
     <div class="sc-page view">
       <header class="sc-page__header">
         <div>
-          <p class="sc-muted view__type">{{ typeLabels[p.type] }}</p>
+          <p class="sc-muted view__type">
+            {{ typeLabels[p.type] }}
+            @if (stitchLabel(); as stitch) {
+              · {{ stitch }} stitch
+            }
+          </p>
           <h1>{{ p.name }}</h1>
           <sc-size-readout
             [type]="p.type"
@@ -21,6 +26,7 @@
             [height]="p.height"
             [unitSize]="unitSize()"
             [boardPegs]="boardPegs()"
+            [lattice]="lattice()"
           />
         </div>
         <div class="sc-actions sc-no-print">
@@ -64,7 +70,7 @@
 
       <div class="view__controls sc-no-print">
         <sc-segmented-toggle
-          [options]="viewModes"
+          [options]="viewModes()"
           [value]="mode()"
           (valueChange)="mode.set($event)"
           ariaLabel="Chart view"
@@ -102,6 +108,7 @@
             [interactive]="false"
             [backstitches]="p.meta.backstitches ?? []"
             [partialStitches]="p.meta.partialStitches ?? []"
+            [lattice]="lattice()"
           />
         </div>
         <aside class="view__legend">
@@ -110,6 +117,19 @@
             [countLabel]="cellNoun(p.type)"
             [buyLabel]="buyLabel()"
           />
+          @if (paletteNote(); as note) {
+            <p class="sc-muted">{{ note }}</p>
+          }
+          @if (lattice().offset !== 'none') {
+            <h2>Word chart</h2>
+            <sc-word-chart
+              [grid]="grid()"
+              [width]="p.width"
+              [height]="p.height"
+              [palette]="p.palette"
+              [offset]="lattice().offset === 'rows' ? 'rows' : 'columns'"
+            />
+          }
         </aside>
       </div>
     </div>

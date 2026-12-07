@@ -4,6 +4,7 @@ import { Job } from 'bullmq';
 
 import {
   craftProfile,
+  craftStitch,
   DEFAULT_BEAD_CATALOGUE_ID,
   defaultBoardPegs,
   findBeadCatalogue,
@@ -50,6 +51,7 @@ export class ConversionsProcessor extends WorkerHost {
       cleanup: params.cleanup,
       dither: params.dither,
       beadCatalogueId: params.beadCatalogueId,
+      beadStitch: params.beadStitch,
       targetType: params.targetType,
     });
 
@@ -68,6 +70,7 @@ export class ConversionsProcessor extends WorkerHost {
           sourceConversionJobId: conversionJobId,
           ...(cleanup ? { conversionCleanup: { ...cleanup } } : {}),
           ...beadMeta(params),
+          ...stitchMeta(params),
         },
       },
     });
@@ -144,4 +147,10 @@ function beadMeta(params: ConversionParams): Pick<PatternMeta, 'beadCatalogueId'
     findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);
   if (!catalogue) return {};
   return { beadCatalogueId: catalogue.id, boardPegs: defaultBoardPegs(catalogue.beadSizeMm) };
+}
+
+/** Bead-weaving patterns remember their stitch (peyote or brick). */
+function stitchMeta(params: ConversionParams): Pick<PatternMeta, 'beadStitch'> {
+  const stitch = craftStitch(params.targetType, params.beadStitch);
+  return stitch ? { beadStitch: stitch.id } : {};
 }

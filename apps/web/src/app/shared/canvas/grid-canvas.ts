@@ -12,7 +12,13 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { Backstitch, PaletteEntry, PartialStitch } from '@hobbygrid/types';
+import {
+  Backstitch,
+  CellLattice,
+  PaletteEntry,
+  PartialStitch,
+  SQUARE_LATTICE,
+} from '@hobbygrid/types';
 
 import type { EditorTool } from '@app/domain/editor/tools';
 import { isLineTool, isPartialTool } from '@app/domain/editor/tools';
@@ -23,8 +29,9 @@ import {
   cellSizeForZoom,
   DARK_GRID_THEME,
   GridTheme,
+  latticeCanvasSize,
+  latticePixelToCell,
   LIGHT_GRID_THEME,
-  pixelToCell,
   RenderMode,
 } from './grid-render-math';
 import { GridRenderingService, GridRenderParams } from './grid-rendering.service';
@@ -81,6 +88,8 @@ export class GridCanvas {
   readonly partialStitches = input<readonly PartialStitch[]>([]);
   /** Color of the line being drawn with the backstitch tool. */
   readonly previewColor = input<string | null>(null);
+  /** How cells are laid out: square, or a staggered seed-bead lattice (peyote/brick). */
+  readonly lattice = input<CellLattice>(SQUARE_LATTICE);
 
   /**
    * Emitted for every cell touched during an active pointer-down drag
@@ -105,8 +114,11 @@ export class GridCanvas {
   private readonly renderer = inject(GridRenderingService);
 
   protected readonly cellSize = computed(() => cellSizeForZoom(BASE_CELL_SIZE, this.zoomPercent()));
-  protected readonly canvasWidthPx = computed(() => this.width() * this.cellSize());
-  protected readonly canvasHeightPx = computed(() => this.height() * this.cellSize());
+  private readonly canvasSize = computed(() =>
+    latticeCanvasSize(this.cellSize(), this.width(), this.height(), this.lattice()),
+  );
+  protected readonly canvasWidthPx = computed(() => this.canvasSize().width);
+  protected readonly canvasHeightPx = computed(() => this.canvasSize().height);
 
   private readonly prefersDark = signal(false);
   protected readonly resolvedTheme = computed(
@@ -137,6 +149,8 @@ export class GridCanvas {
       const highlightIndex = this.highlightIndex();
       const showCenter = this.showCenter();
       const boldEvery = this.boldEvery();
+      const lattice = this.lattice();
+      const size = this.canvasSize();
 
       const canvasEl = this.canvasRef().nativeElement;
       const ctx = canvasEl.getContext('2d');
@@ -145,8 +159,8 @@ export class GridCanvas {
       // Back the canvas with devicePixelRatio-scaled pixels so stitches stay
       // crisp on high-DPI screens; drawing still happens in CSS pixels.
       const dpr = Math.max(1, Math.min(3, globalThis.devicePixelRatio || 1));
-      const bitmapWidth = Math.round(width * cellSize * dpr);
-      const bitmapHeight = Math.round(height * cellSize * dpr);
+      const bitmapWidth = Math.round(size.width * dpr);
+      const bitmapHeight = Math.round(size.height * dpr);
       if (canvasEl.width !== bitmapWidth) canvasEl.width = bitmapWidth;
       if (canvasEl.height !== bitmapHeight) canvasEl.height = bitmapHeight;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -162,6 +176,8 @@ export class GridCanvas {
         highlightIndex,
         showCenter,
         boldEvery,
+        lattice.offset,
+        lattice.cellAspect,
       ].join(':');
       const params: GridRenderParams = {
         grid,
@@ -175,6 +191,7 @@ export class GridCanvas {
         highlightIndex,
         showCenter,
         boldEvery,
+        lattice,
       };
 
       const needsFull =
@@ -230,13 +247,14 @@ export class GridCanvas {
       const drag = this.lineDrag();
       const hover = isLineTool(this.tool() as EditorTool) ? this.hoverCorner() : null;
       const theme = this.resolvedTheme();
+      const size = this.canvasSize();
 
       const overlay = this.overlayRef().nativeElement;
       const ctx = overlay.getContext('2d');
       if (!ctx) return;
       const dpr = Math.max(1, Math.min(3, globalThis.devicePixelRatio || 1));
-      const bitmapWidth = Math.round(width * cellSize * dpr);
-      const bitmapHeight = Math.round(height * cellSize * dpr);
+      const bitmapWidth = Math.round(size.width * dpr);
+      const bitmapHeight = Math.round(size.height * dpr);
       if (overlay.width !== bitmapWidth) overlay.width = bitmapWidth;
       if (overlay.height !== bitmapHeight) overlay.height = bitmapHeight;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -341,7 +359,14 @@ export class GridCanvas {
   private paintAt(event: PointerEvent): void {
     const { px, py } = this.pointerPx(event);
 
-    const cell = pixelToCell(px, py, this.cellSize(), this.width(), this.height());
+    const cell = latticePixelToCell(
+      px,
+      py,
+      this.cellSize(),
+      this.width(),
+      this.height(),
+      this.lattice(),
+    );
     if (!cell) return;
     if (
       this.lastPaintedCell &&
