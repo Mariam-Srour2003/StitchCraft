@@ -1,6 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 
 import type { PrismaService } from '../../prisma/prisma.service';
+import type { ColorSetsService } from '../color-sets/color-sets.service';
 import type { StorageAdapter } from '../storage/storage-adapter';
 import { ConversionsService } from './conversion.service';
 
@@ -12,6 +13,7 @@ describe('ConversionsService', () => {
   };
   let storage: { put: jest.Mock };
   let queue: { add: jest.Mock };
+  let colorSets: { resolveForConversion: jest.Mock };
 
   const file = {
     buffer: Buffer.from('fake-image-bytes'),
@@ -26,10 +28,12 @@ describe('ConversionsService', () => {
     };
     storage = { put: jest.fn() };
     queue = { add: jest.fn() };
+    colorSets = { resolveForConversion: jest.fn().mockResolvedValue([]) };
     service = new ConversionsService(
       prisma as unknown as PrismaService,
       storage as unknown as StorageAdapter,
       queue as never,
+      colorSets as unknown as ColorSetsService,
     );
   });
 
@@ -78,6 +82,45 @@ describe('ConversionsService', () => {
       expect(jobPayload.conversionJobId).toBe('job-1');
       expect(jobPayload.projectId).toBe('proj-1');
       expect(jobOptions.jobId).toBe('job-1'); // DB row id and BullMQ job id are kept in sync
+    });
+
+    it('checks the colour set is the user’s and stores its id with the job', async () => {
+      prisma.project.findUnique.mockResolvedValueOnce({ id: 'proj-1', userId: 'user-1' });
+      prisma.conversionJob.create.mockResolvedValueOnce({ id: 'job-1' });
+
+      await service.create('user-1', { ...dto, colorSetId: 'set-1' }, file);
+
+      expect(colorSets.resolveForConversion).toHaveBeenCalledWith(
+        'user-1',
+        'set-1',
+        'cross_stitch',
+      );
+      const [createArgs] = prisma.conversionJob.create.mock.calls[0];
+      expect(createArgs.data.params.colorSetId).toBe('set-1');
+    });
+
+    it('refuses another user’s colour set before storing or queueing anything', async () => {
+      prisma.project.findUnique.mockResolvedValueOnce({ id: 'proj-1', userId: 'user-1' });
+      colorSets.resolveForConversion.mockRejectedValueOnce(new ForbiddenException());
+
+      await expect(
+        service.create('user-1', { ...dto, colorSetId: 'set-of-someone-else' }, file),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(storage.put).not.toHaveBeenCalled();
+      expect(prisma.conversionJob.create).not.toHaveBeenCalled();
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('leaves colorSetId out (and skips the check) when no set is chosen', async () => {
+      prisma.project.findUnique.mockResolvedValueOnce({ id: 'proj-1', userId: 'user-1' });
+      prisma.conversionJob.create.mockResolvedValueOnce({ id: 'job-1' });
+
+      await service.create('user-1', dto, file);
+
+      expect(colorSets.resolveForConversion).not.toHaveBeenCalled();
+      expect(prisma.conversionJob.create.mock.calls[0][0].data.params).not.toHaveProperty(
+        'colorSetId',
+      );
     });
 
     it('derives the pattern name from the uploaded filename', async () => {

@@ -88,6 +88,8 @@ export interface AnalyzeImageParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against. */
   beadCatalogueId?: string;
+  /** One of the user's own colour sets, matched against instead of DMC or the bead line. */
+  colorSetId?: string;
 }
 
 /**

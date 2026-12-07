@@ -16,6 +16,7 @@ import { backstitchLengthByIndex, decodeGrid, partialThreadByIndex } from '@hobb
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
+import { ColorSetsApiService } from '@app/data-access/color-sets-api.service';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import type { RenderMode } from '@app/domain/pattern/pattern-rules';
 import {
@@ -79,6 +80,7 @@ export class PatternViewComponent {
   private readonly confirmer = inject(ConfirmService);
   private readonly settings = inject(SettingsStore);
   private readonly router = inject(Router);
+  private readonly colorSetsApi = inject(ColorSetsApiService);
 
   protected readonly viewModes = VIEW_MODES;
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
@@ -91,6 +93,8 @@ export class PatternViewComponent {
   protected readonly mode = signal<RenderMode>('symbol');
   protected readonly zoom = signal(100);
   protected readonly showProgress = signal(true);
+  /** Result of "Save colours as a set", announced politely. */
+  protected readonly colorSetMessage = signal('');
 
   protected readonly grid = computed(() => {
     const p = this.pattern();
@@ -208,6 +212,23 @@ export class PatternViewComponent {
     try {
       await firstValueFrom(this.patternsApi.remove(p.id));
       await this.router.navigate(['/projects']);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Keeps this pattern's colours as one of "My colours", to convert other photos with. */
+  async saveColorsAsSet(): Promise<void> {
+    const p = this.pattern();
+    if (!p) return;
+    this.busy.set(true);
+    try {
+      const set = await firstValueFrom(this.colorSetsApi.fromPattern({ patternId: p.id }));
+      this.colorSetMessage.set(
+        `Saved ${set.colors.length} colours as "${set.name}" in My colours.`,
+      );
+    } catch {
+      this.colorSetMessage.set('The colours could not be saved as a set. Please try again.');
     } finally {
       this.busy.set(false);
     }

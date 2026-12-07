@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 
 import { BEAD_CATALOGUE_IDS } from '@hobbygrid/color';
 import {
@@ -69,4 +69,9 @@ export class CreateConversionDto {
   @IsOptional()
   @IsIn(BEAD_CATALOGUE_IDS)
   beadCatalogueId?: string;
+
+  /** One of the user's own colour sets, matched against instead of DMC or the bead line. */
+  @IsOptional()
+  @IsUUID()
+  colorSetId?: string;
 }

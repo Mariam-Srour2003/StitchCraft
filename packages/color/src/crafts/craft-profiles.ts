@@ -24,6 +24,11 @@ export interface CraftProfile {
   sizing: 'fabric-count' | 'drill-size' | 'bead-line';
   /** Which colours conversion matches against. */
   palette: 'dmc' | 'beads';
+  /**
+   * Photos can be converted with the user's own colour set (the beads,
+   * yarn or paints they own) instead of the catalogue above.
+   */
+  allowsCustomColors: boolean;
   /** The view a pattern opens in; `edit` and `read` differ only for cross-stitch. */
   view: { edit: CraftView; read: CraftView };
   /** Bold guide lines at each pegboard edge instead of every 10 cells. */
@@ -65,6 +70,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellNoun: 'Stitches',
     sizing: 'fabric-count',
     palette: 'dmc',
+    allowsCustomColors: true,
     // Editing uses solid blocks (easiest to draw on); reading uses the
     // symbol chart (what you stitch from).
     view: { edit: 'block', read: 'symbol' },
@@ -85,6 +91,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellNoun: 'Stitches',
     sizing: 'fabric-count',
     palette: 'dmc',
+    allowsCustomColors: true,
     view: { edit: 'paint-by-number', read: 'paint-by-number' },
     boardGuides: false,
     partialStitches: false,
@@ -103,6 +110,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellNoun: 'Drills',
     sizing: 'drill-size',
     palette: 'dmc',
+    allowsCustomColors: true,
     view: { edit: 'diamond', read: 'diamond' },
     boardGuides: false,
     partialStitches: false,
@@ -121,6 +129,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellNoun: 'Beads',
     sizing: 'bead-line',
     palette: 'beads',
+    allowsCustomColors: true,
     view: { edit: 'bead', read: 'bead' },
     boardGuides: true,
     partialStitches: false,

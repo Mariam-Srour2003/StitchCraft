@@ -37,6 +37,20 @@ function pattern(
 }
 
 describe('buildShoppingList', () => {
+  it('keeps a colour-set colour apart from the DMC thread with the same code, and off the stash', () => {
+    const own = {
+      ...black,
+      brand: 'Shelf yarn',
+      colorSet: { id: 'set-1', name: 'Shelf yarn' },
+    };
+    const p = pattern('A', 'cross_stitch', [0, 3]);
+    p.palette = [...p.palette, { index: 3, symbol: 'D', color: own }];
+    const list = buildShoppingList([p], () => 9);
+    const keys = list.threads.map((l) => l.key);
+    expect(keys).toEqual(expect.arrayContaining(['310', 'set:set-1 310']));
+    expect(list.threads.find((l) => l.key === 'set:set-1 310')?.owned).toBe(0);
+  });
+
   it('merges the same thread across patterns and rounds up once', () => {
     // 1000 stitches each is ~0.53 of a skein: two patterns need 2 skeins total only if summed > 1.
     const a = pattern('A', 'cross_stitch', new Array(1000).fill(0));

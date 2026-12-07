@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import { ConversionJob, ConversionParams } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
+import { ColorSetsService } from '../color-sets/color-sets.service';
 import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage-adapter';
 import { toConversionJobDto } from './conversion.mapper';
 import { ConversionJobData, CONVERSIONS_QUEUE } from './conversion-job-data';
@@ -18,6 +19,7 @@ export class ConversionsService {
     private readonly prisma: PrismaService,
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
     @InjectQueue(CONVERSIONS_QUEUE) private readonly queue: Queue<ConversionJobData>,
+    private readonly colorSets: ColorSetsService,
   ) {}
 
   async create(
@@ -29,6 +31,10 @@ export class ConversionsService {
     if (!project) throw new NotFoundException('Project not found');
     if (project.userId !== userId)
       throw new ForbiddenException('You do not have access to this project');
+    // Refuse someone else's (or a missing) colour set before storing anything.
+    if (dto.colorSetId) {
+      await this.colorSets.resolveForConversion(userId, dto.colorSetId, dto.targetType);
+    }
 
     const sourceImageRef = `uploads/${userId}/${randomUUID()}-${file.originalname}`;
     await this.storage.put(sourceImageRef, file.buffer, file.mimetype);
@@ -46,6 +52,7 @@ export class ConversionsService {
       dither: dto.dither,
       beadCatalogueId:
         craftProfile(dto.targetType).palette === 'beads' ? dto.beadCatalogueId : undefined,
+      ...(dto.colorSetId ? { colorSetId: dto.colorSetId } : {}),
     };
 
     const conversionJob = await this.prisma.conversionJob.create({

@@ -164,6 +164,43 @@
             </label>
           }
 
+          @if (allowsCustomColors()) {
+            <label class="converter-page__field">
+              <span>Colours</span>
+              <select
+                class="converter-page__select"
+                name="colorSet"
+                aria-describedby="converter-colours-hint"
+                [value]="colorSetId()"
+                (change)="setColorSet($any($event.target).value)"
+              >
+                <option value="" [selected]="colorSetId() === ''">
+                  {{ defaultColoursLabel() }}
+                </option>
+                @if (colorSets().length > 0) {
+                  <optgroup label="My colour sets">
+                    @for (set of colorSets(); track set.id) {
+                      <option [value]="set.id" [selected]="set.id === colorSetId()">
+                        {{ set.name }} ({{ set.colors.length }} colours)
+                      </option>
+                    }
+                  </optgroup>
+                }
+              </select>
+              <small class="converter-page__hint" id="converter-colours-hint">
+                @if (chosenColorSet(); as set) {
+                  Only the {{ set.colors.length }} colours in "{{ set.name }}" are used.
+                  @if (set.colors.length < colorCount()) {
+                    Asking for more colours than that gives you all {{ set.colors.length }}.
+                  }
+                } @else {
+                  Or match to colours you own: make a set under
+                  <a href="/my-colours">My colours</a>.
+                }
+              </small>
+            </label>
+          }
+
           <div class="converter-page__dimensions">
             <label class="converter-page__field">
               <span>Width ({{ cellWord() }})</span>

@@ -6,6 +6,7 @@ import type {
   AdviceFix,
   AnalyzeImageParams,
   DetectedFace,
+  DmcColor,
   ImageAdvice,
   ImageAnalysis,
   ImageMetrics,
@@ -70,6 +71,7 @@ export interface ImageMeasurements {
 export async function measureImage(
   buffer: Buffer,
   target: AnalyzeImageParams,
+  colorSet?: readonly DmcColor[],
 ): Promise<ImageMeasurements> {
   // .rotate() applies EXIF orientation, matching the conversion pipeline.
   const oriented = await sharp(buffer).rotate().flatten({ background: '#ffffff' }).toBuffer();
@@ -79,7 +81,7 @@ export async function measureImage(
     findFaces(oriented, sourceWidth, sourceHeight),
     measureTone(oriented),
     measureSharpness(oriented, target),
-    simulateConversion(oriented, target),
+    simulateConversion(oriented, target, colorSet),
   ]);
 
   return {
@@ -184,6 +186,7 @@ export function laplacianVariance(img: GrayImage): number {
 async function simulateConversion(
   oriented: Buffer,
   target: AnalyzeImageParams,
+  colorSet: readonly DmcColor[] | undefined,
 ): Promise<Pick<ImageMeasurements, 'confetti' | 'colorsUsed' | 'averageRegionSize' | 'preview'>> {
   const shrink = Math.min(1, Math.sqrt(SIMULATION_CELLS / (target.width * target.height)));
   const width = Math.max(1, Math.round(target.width * shrink));
@@ -192,7 +195,7 @@ async function simulateConversion(
   const result = buildGridFromPixels(pixels, width, height, target.colorCount, {
     cleanup: target.cleanup,
     dither: effectiveDither(target.targetType, target.dither),
-    catalogue: conversionCatalogue(target.targetType, target.beadCatalogueId),
+    catalogue: conversionCatalogue(target.targetType, target.beadCatalogueId, colorSet),
     // the trial grid can be smaller than the pattern; scale the area threshold with it
     minRegionSize: craftProfile(target.targetType).converter.paintRegions
       ? Math.max(2, Math.round(minPaintAreaCells(target.width * target.height) * shrink * shrink))
@@ -244,9 +247,15 @@ const clampDimension = (n: number) => Math.max(1, Math.min(MAX_PATTERN_DIMENSION
 export function adviseFromMeasurements(
   m: ImageMeasurements,
   target: AnalyzeImageParams,
+  /** Colours available to choose from - a user's colour set can be small. */
+  maxColors = Infinity,
 ): ImageAnalysis {
   const advice: ImageAdvice[] = [];
-  const add = (item: ImageAdvice) => advice.push(item);
+  const add = (item: ImageAdvice) => {
+    // "Use 24 colours" is no help when the chosen colour set has only 10.
+    if (item.fix?.kind === 'colors' && item.fix.colorCount > maxColors) return;
+    advice.push(item);
+  };
   const isPhotoCraft = !craftProfile(target.targetType).converter.paintRegions;
   const sourceAspect = m.source.width / m.source.height;
   const targetAspect = target.width / target.height;
@@ -611,11 +620,20 @@ export function headAndShoulders(
   return { x: round4(x0), y: round4(y0), width: round4(width), height: round4(y1 - y0) };
 }
 
+/**
+ * `colorSet` is the user's own colour set (resolved by the caller, who
+ * checks it belongs to them) when `target.colorSetId` names one.
+ */
 export async function analyzeImage(
   buffer: Buffer,
   target: AnalyzeImageParams,
+  colorSet?: readonly DmcColor[],
 ): Promise<ImageAnalysis> {
-  return adviseFromMeasurements(await measureImage(buffer, target), target);
+  return adviseFromMeasurements(
+    await measureImage(buffer, target, colorSet),
+    target,
+    colorSet?.length || Infinity,
+  );
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;

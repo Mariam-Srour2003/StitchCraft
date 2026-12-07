@@ -27,6 +27,11 @@ export interface ConversionParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against (a BeadCatalogue id). */
   beadCatalogueId?: string;
+  /**
+   * One of the user's own colour sets (a ColorSet id): colours are matched
+   * against it instead of DMC or the bead line, for crafts that allow it.
+   */
+  colorSetId?: string;
 }
 
 export interface ConversionJob {

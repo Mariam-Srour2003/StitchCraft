@@ -51,4 +51,9 @@ describe('craft profiles', () => {
     expect(with_('boardGuides')).toEqual(['fuse_bead']);
     expect(with_('partialStitches')).toEqual(['cross_stitch']);
   });
+
+  it('every current craft can be converted with a user colour set', () => {
+    for (const type of PATTERN_TYPE_VALUES)
+      expect(craftProfile(type).allowsCustomColors).toBe(true);
+  });
 });

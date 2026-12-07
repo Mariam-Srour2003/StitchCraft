@@ -81,11 +81,14 @@ export function buildShoppingList(
       if (count === 0 && lineLength === 0 && partial === 0) return;
       const color = entry.color;
       const dmc = isDmcColor(color) ? color : null;
-      const key = dmc
-        ? beadLine
-          ? `${beadLine} ${dmc.code}`
-          : dmc.code
-        : entry.color.hex.toLowerCase();
+      // A colour from the user's own set is never the DMC thread or bead with the same code.
+      const key = dmc?.colorSet
+        ? `set:${dmc.colorSet.id} ${dmc.code || `${dmc.name} ${dmc.hex.toLowerCase()}`}`
+        : dmc
+          ? beadLine
+            ? `${beadLine} ${dmc.code}`
+            : dmc.code
+          : entry.color.hex.toLowerCase();
       const acc =
         group.get(key) ??
         ({
@@ -116,7 +119,7 @@ export function buildShoppingList(
               : kind === 'bead'
                 ? beadPacksNeeded(acc.count)
                 : 0;
-        const have = kind === 'thread' && acc.dmc ? owned(acc.dmc.code) : 0;
+        const have = kind === 'thread' && acc.dmc && !acc.dmc.colorSet ? owned(acc.dmc.code) : 0;
         return {
           key,
           dmc: acc.dmc,
