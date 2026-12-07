@@ -204,6 +204,36 @@
           </section>
         }
 
+        @if (list().yarns.length > 0) {
+          <section class="sc-card">
+            <h2>Yarn</h2>
+            <p class="sc-muted">
+              Knitting colourwork colours. DMC colours are a colour reference: choose any yarn in a
+              similar shade. How much you need depends on the yarn and your gauge.
+            </p>
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Colour</th>
+                  <th scope="col" class="sc-num">Stitches</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of list().yarns; track line.key) {
+                  <tr>
+                    <td>
+                      <span class="sc-chip" [style.background]="line.hex"></span>
+                      {{ lineLabel(line) }} {{ line.label }}
+                      <div class="sc-muted">{{ line.patterns.join(', ') }}</div>
+                    </td>
+                    <td class="sc-num">{{ line.count }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
+        }
+
         @if (list().paints.length > 0) {
           <section class="sc-card">
             <h2>Paints</h2>

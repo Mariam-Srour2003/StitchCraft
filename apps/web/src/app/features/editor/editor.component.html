@@ -74,6 +74,7 @@
         [height]="store.height()"
         [unitSize]="unitSize()"
         [boardPegs]="boardPegs()"
+        [rowGauge]="gauge()?.rows ?? null"
       />
     </header>
 
@@ -131,6 +132,7 @@
         [backstitches]="store.backstitches()"
         [partialStitches]="store.partialStitches()"
         [previewColor]="selectedEntry()?.color?.hex ?? null"
+        [cellAspect]="cellAspect()"
         (cellEdit)="onCellEdit($event)"
         (strokeEnd)="store.endStroke()"
         (lineDraw)="store.addBackstitch($event.from, $event.to)"
@@ -182,6 +184,9 @@
               [paletteCodes]="paletteDmcCodes()"
               (threadSelected)="store.addColorToPalette($event)"
             />
+          }
+          @if (paletteNote(); as note) {
+            <p class="editor-page__muted">{{ note }}</p>
           }
           <sc-color-picker (colorAdded)="store.addColorToPalette($event)" />
 
@@ -252,6 +257,91 @@
                 </p>
               }
             }
+          </section>
+        }
+
+        @if (knitCheck(); as check) {
+          <section class="editor-page__panel" aria-labelledby="knit-check-heading">
+            <h2 id="knit-check-heading">Will it knit?</h2>
+            <label class="editor-page__tidy-field">
+              Longest float
+              <input
+                type="number"
+                min="1"
+                max="100"
+                [value]="check.maxFloat"
+                (change)="setMaxFloat($any($event.target).value)"
+              />
+              stitches
+            </label>
+            @if (check.floats === 0 && check.busyRows === 0) {
+              <p class="editor-page__muted" role="status">
+                Yes: no colour is carried more than {{ check.maxFloat }} stitches behind the work,
+                and every row uses at most {{ check.maxColors }} colours.
+              </p>
+            } @else {
+              @if (check.floats > 0) {
+                <p role="status">
+                  <strong
+                    >{{ check.floats }} {{ check.floats === 1 ? 'float is' : 'floats are' }} longer
+                    than {{ check.maxFloat }} stitches</strong
+                  >
+                  - catch them behind the work or they will snag: {{ check.floatsWhere }}.
+                </p>
+              }
+              @if (check.busyRows > 0) {
+                <p role="status">
+                  <strong
+                    >{{ check.busyRows }} {{ check.busyRows === 1 ? 'row uses' : 'rows use' }} more
+                    than {{ check.maxColors }} colours</strong
+                  >
+                  - stranded knitting usually carries {{ check.maxColors }} per row; consider
+                  intarsia or duplicate stitch there: {{ check.busyWhere }}.
+                </p>
+              }
+            }
+            <p class="editor-page__muted">Rows count from the bottom, as knitted.</p>
+          </section>
+        }
+
+        @if (gauge(); as g) {
+          <section class="editor-page__panel" aria-labelledby="gauge-heading">
+            <h2 id="gauge-heading">Gauge</h2>
+            <div class="editor-page__resize">
+              <label>
+                Stitches / 10 cm
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  step="0.5"
+                  [value]="g.stitches"
+                  (change)="setGauge('stitchGauge', $any($event.target).value)"
+                />
+              </label>
+              <label>
+                Rows / 10 cm
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  step="0.5"
+                  [value]="g.rows"
+                  (change)="setGauge('rowGauge', $any($event.target).value)"
+                />
+              </label>
+            </div>
+            @if (knitMethod(); as method) {
+              <sc-segmented-toggle
+                [options]="knitMethodOptions"
+                [value]="method"
+                (valueChange)="setKnitMethod($event)"
+                ariaLabel="Knitted"
+              />
+            }
+            <p class="editor-page__muted">
+              Measure your swatch: the chart's cells and finished size follow it.
+            </p>
           </section>
         }
 

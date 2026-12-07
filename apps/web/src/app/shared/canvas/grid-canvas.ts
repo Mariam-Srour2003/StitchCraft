@@ -81,6 +81,8 @@ export class GridCanvas {
   readonly partialStitches = input<readonly PartialStitch[]>([]);
   /** Color of the line being drawn with the backstitch tool. */
   readonly previewColor = input<string | null>(null);
+  /** One cell's width / height; above 1 for knit stitches, which are wider than tall. */
+  readonly cellAspect = input(1);
 
   /**
    * Emitted for every cell touched during an active pointer-down drag
@@ -105,7 +107,9 @@ export class GridCanvas {
   private readonly renderer = inject(GridRenderingService);
 
   protected readonly cellSize = computed(() => cellSizeForZoom(BASE_CELL_SIZE, this.zoomPercent()));
-  protected readonly canvasWidthPx = computed(() => this.width() * this.cellSize());
+  /** A cell's width in CSS pixels (its height is `cellSize`). */
+  protected readonly cellWidth = computed(() => this.cellSize() * this.cellAspect());
+  protected readonly canvasWidthPx = computed(() => this.width() * this.cellWidth());
   protected readonly canvasHeightPx = computed(() => this.height() * this.cellSize());
 
   private readonly prefersDark = signal(false);
@@ -131,6 +135,7 @@ export class GridCanvas {
       const palette = this.palette();
       const mode = this.mode();
       const cellSize = this.cellSize();
+      const cellAspect = this.cellAspect();
       const theme = this.resolvedTheme();
       const grid = this.grid();
       const progress = this.progress() ?? [];
@@ -145,7 +150,7 @@ export class GridCanvas {
       // Back the canvas with devicePixelRatio-scaled pixels so stitches stay
       // crisp on high-DPI screens; drawing still happens in CSS pixels.
       const dpr = Math.max(1, Math.min(3, globalThis.devicePixelRatio || 1));
-      const bitmapWidth = Math.round(width * cellSize * dpr);
+      const bitmapWidth = Math.round(width * cellSize * cellAspect * dpr);
       const bitmapHeight = Math.round(height * cellSize * dpr);
       if (canvasEl.width !== bitmapWidth) canvasEl.width = bitmapWidth;
       if (canvasEl.height !== bitmapHeight) canvasEl.height = bitmapHeight;
@@ -156,6 +161,7 @@ export class GridCanvas {
         height,
         mode,
         cellSize,
+        cellAspect,
         dpr,
         bitmapWidth,
         bitmapHeight,
@@ -175,6 +181,7 @@ export class GridCanvas {
         highlightIndex,
         showCenter,
         boldEvery,
+        cellAspect,
       };
 
       const needsFull =
@@ -223,6 +230,7 @@ export class GridCanvas {
       const width = this.width();
       const height = this.height();
       const cellSize = this.cellSize();
+      const cellAspect = this.cellAspect();
       const lines = this.backstitches();
       const partials = this.partialStitches();
       const palette = this.palette();
@@ -235,7 +243,7 @@ export class GridCanvas {
       const ctx = overlay.getContext('2d');
       if (!ctx) return;
       const dpr = Math.max(1, Math.min(3, globalThis.devicePixelRatio || 1));
-      const bitmapWidth = Math.round(width * cellSize * dpr);
+      const bitmapWidth = Math.round(width * cellSize * cellAspect * dpr);
       const bitmapHeight = Math.round(height * cellSize * dpr);
       if (overlay.width !== bitmapWidth) overlay.width = bitmapWidth;
       if (overlay.height !== bitmapHeight) overlay.height = bitmapHeight;
@@ -245,6 +253,7 @@ export class GridCanvas {
         width,
         height,
         cellSize,
+        cellAspect,
         lines,
         partials,
         palette,
@@ -330,7 +339,7 @@ export class GridCanvas {
 
   private pointerInCells(event: PointerEvent): { x: number; y: number } {
     const { px, py } = this.pointerPx(event);
-    return { x: px / this.cellSize(), y: py / this.cellSize() };
+    return { x: px / this.cellWidth(), y: py / this.cellSize() };
   }
 
   private cornerAt(event: PointerEvent): CellPosition {
@@ -341,7 +350,14 @@ export class GridCanvas {
   private paintAt(event: PointerEvent): void {
     const { px, py } = this.pointerPx(event);
 
-    const cell = pixelToCell(px, py, this.cellSize(), this.width(), this.height());
+    const cell = pixelToCell(
+      px,
+      py,
+      this.cellSize(),
+      this.width(),
+      this.height(),
+      this.cellAspect(),
+    );
     if (!cell) return;
     if (
       this.lastPaintedCell &&

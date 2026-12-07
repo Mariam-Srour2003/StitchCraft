@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 
-import { contrastTextColor } from '@hobbygrid/color';
+import { colorLetter, contrastTextColor, craftProfile, rowInstructions } from '@hobbygrid/color';
 import type { Pattern } from '@hobbygrid/types';
 import {
   backstitchLengthByIndex,
@@ -69,6 +69,11 @@ export async function buildChartPdf(pattern: Pattern): Promise<Buffer> {
 
     doc.addPage({ size: 'LETTER', margin: PAGE_MARGIN });
     drawLegendPage(doc, pattern, counts);
+
+    if (craftProfile(pattern.type).rowInstructions) {
+      doc.addPage({ size: 'LETTER', margin: PAGE_MARGIN });
+      drawRowInstructions(doc, pattern, decoded);
+    }
 
     doc.end();
   });
@@ -295,5 +300,69 @@ function drawLegendPage(doc: PdfDoc, pattern: Pattern, counts: number[]): void {
         .text(`#${index + 1}  ${Math.round(length)} cells of line`, PAGE_MARGIN + 20, cursorY + 2);
       cursorY += 18;
     });
+  }
+}
+
+/**
+ * Knitting: the chart written out row by row, in knitting order (row 1 at
+ * the bottom), flat or in the round as the pattern says, with a key from
+ * the letters to the colours.
+ */
+function drawRowInstructions(doc: PdfDoc, pattern: Pattern, decoded: Int16Array[]): void {
+  const method = pattern.meta.knitMethod ?? 'flat';
+  const lines = rowInstructions(decoded, method);
+  const textWidth = PAGE_WIDTH - 2 * PAGE_MARGIN;
+  const bottom = PAGE_HEIGHT - PAGE_MARGIN;
+
+  doc
+    .fontSize(14)
+    .fillColor('#000000')
+    .text(
+      method === 'round' ? 'Round by round (in the round)' : 'Row by row (flat)',
+      PAGE_MARGIN,
+      PAGE_MARGIN,
+    );
+  doc
+    .fontSize(9)
+    .fillColor('#444444')
+    .text(
+      method === 'round'
+        ? 'Round 1 is the bottom of the chart. Every round is read right to left.'
+        : 'Row 1 is the bottom of the chart. Right-side (RS) rows are read right to left, ' +
+            'wrong-side (WS) rows left to right.',
+      PAGE_MARGIN,
+      PAGE_MARGIN + 22,
+      { width: textWidth },
+    );
+  let cursorY = doc.y + 10;
+
+  const used = new Set(lines.flatMap((line) => line.runs.map((run) => run.color)));
+  doc.fontSize(9);
+  for (const entry of pattern.palette) {
+    if (!used.has(entry.index)) continue;
+    if (cursorY > bottom - 16) {
+      doc.addPage({ size: 'LETTER', margin: PAGE_MARGIN });
+      cursorY = PAGE_MARGIN;
+    }
+    doc.rect(PAGE_MARGIN, cursorY, 10, 10).fill(entry.color.hex);
+    doc
+      .fillColor('#000000')
+      .text(
+        `${colorLetter(entry.index)} = #${entry.index + 1}  ${catalogueLabel(entry.color)}`,
+        PAGE_MARGIN + 16,
+        cursorY + 1,
+      );
+    cursorY += 14;
+  }
+  cursorY += 8;
+
+  for (const line of lines) {
+    const height = doc.heightOfString(line.text, { width: textWidth });
+    if (cursorY + height > bottom) {
+      doc.addPage({ size: 'LETTER', margin: PAGE_MARGIN });
+      cursorY = PAGE_MARGIN;
+    }
+    doc.fillColor('#000000').text(line.text, PAGE_MARGIN, cursorY, { width: textWidth });
+    cursorY += height + 3;
   }
 }

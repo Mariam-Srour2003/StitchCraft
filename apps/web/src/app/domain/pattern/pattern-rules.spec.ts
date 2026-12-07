@@ -1,9 +1,16 @@
 import {
   boldLineInterval,
+  cellAspectFor,
   cellNoun,
+  colorworkChecks,
   defaultRenderMode,
+  gaugeFor,
+  hasRowInstructions,
+  paletteNote,
   physicalUnit,
+  rowsForWidth,
   sizingMeta,
+  widthForRows,
 } from './pattern-rules';
 
 const defaults = { fabricCount: 14, drillSizeMm: 2.8 };
@@ -51,5 +58,65 @@ describe('pattern rules', () => {
     expect(cellNoun('diamond')).toBe('Drills');
     expect(cellNoun('cross_stitch')).toBe('Stitches');
     expect(cellNoun('fuse_bead')).toBe('Beads');
+  });
+
+  it('knitting: sized by gauge, its own or the 20 x 28 default', () => {
+    expect(gaugeFor('knit_colorwork', {})).toEqual({ stitches: 20, rows: 28 });
+    expect(gaugeFor('knit_colorwork', { stitchGauge: 24, rowGauge: 32 })).toEqual({
+      stitches: 24,
+      rows: 32,
+    });
+    // Nonsense values fall back to the default rather than dividing by zero.
+    expect(gaugeFor('knit_colorwork', { stitchGauge: 0, rowGauge: -3 })).toEqual({
+      stitches: 20,
+      rows: 28,
+    });
+    expect(gaugeFor('cross_stitch', { stitchGauge: 20 })).toBeNull();
+    expect(physicalUnit('knit_colorwork', { stitchGauge: 22 }, defaults)).toBe(22);
+  });
+
+  it('cell aspect: rows over stitches for knitting, square for everything else', () => {
+    expect(cellAspectFor('knit_colorwork', {})).toBeCloseTo(1.4);
+    expect(cellAspectFor('knit_colorwork', { stitchGauge: 22, rowGauge: 33 })).toBeCloseTo(1.5);
+    for (const type of ['cross_stitch', 'diamond', 'fuse_bead', 'color_by_number'] as const) {
+      expect(cellAspectFor(type, { stitchGauge: 20, rowGauge: 28 })).toBe(1);
+    }
+  });
+
+  it('new knitting patterns carry their gauge and method, flat by default', () => {
+    expect(sizingMeta('knit_colorwork', defaults)).toEqual({
+      stitchGauge: 20,
+      rowGauge: 28,
+      knitMethod: 'flat',
+    });
+    expect(
+      sizingMeta('knit_colorwork', defaults, undefined, {
+        stitchGauge: 18,
+        rowGauge: 24,
+        knitMethod: 'round',
+      }),
+    ).toEqual({ stitchGauge: 18, rowGauge: 24, knitMethod: 'round' });
+  });
+
+  it('sizes a photo so the knit is not stretched: rows = height in cm x rows per 10 cm / 10', () => {
+    // A square photo 40 stitches wide at 20 sts/10 cm is 20 cm wide, so 20 cm
+    // tall: 20 cm x 28 rows / 10 cm = 56 rows.
+    expect(rowsForWidth(40, 1, 28 / 20)).toBeCloseTo(56);
+    // Landscape 2:1 photo: 10 cm tall -> 28 rows.
+    expect(rowsForWidth(40, 2, 28 / 20)).toBeCloseTo(28);
+    expect(widthForRows(56, 1, 28 / 20)).toBeCloseTo(40);
+    // Square cells: plain photo proportions.
+    expect(rowsForWidth(60, 1.5, 1)).toBe(40);
+  });
+
+  it('only knitting has row instructions, colourwork checks and a palette note', () => {
+    expect(hasRowInstructions('knit_colorwork')).toBe(true);
+    expect(hasRowInstructions('cross_stitch')).toBe(false);
+    expect(colorworkChecks('knit_colorwork')).toEqual({ maxFloat: 5, maxColorsPerRow: 2 });
+    expect(colorworkChecks('fuse_bead')).toBeNull();
+    expect(paletteNote('knit_colorwork')).toMatch(/colour reference/);
+    expect(paletteNote('diamond')).toBeNull();
+    expect(defaultRenderMode('knit_colorwork', 'edit')).toBe('block');
+    expect(cellNoun('knit_colorwork')).toBe('Stitches');
   });
 });

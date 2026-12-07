@@ -88,6 +88,9 @@ export interface AnalyzeImageParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against. */
   beadCatalogueId?: string;
+  /** Knitting only: stitches and rows per 10 cm (the pattern's grid already accounts for them). */
+  stitchGauge?: number;
+  rowGauge?: number;
 }
 
 /**

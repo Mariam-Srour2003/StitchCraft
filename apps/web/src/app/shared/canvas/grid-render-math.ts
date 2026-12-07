@@ -68,6 +68,8 @@ export function cellSizeForZoom(baseCellSize: number, zoomPercent: number): numb
 /**
  * Maps a pointer position (in canvas-local pixels) to a grid cell, or null if
  * outside the grid bounds. Pure so it's testable without a real canvas/DOM.
+ * `cellSize` is a cell's height; with a `cellAspect` other than 1 (knit
+ * stitches, wider than tall) a cell is `cellSize * cellAspect` wide.
  */
 export function pixelToCell(
   px: number,
@@ -75,8 +77,9 @@ export function pixelToCell(
   cellSize: number,
   width: number,
   height: number,
+  cellAspect = 1,
 ): CellPosition | null {
-  const x = Math.floor(px / cellSize);
+  const x = Math.floor(px / (cellSize * cellAspect));
   const y = Math.floor(py / cellSize);
   if (x < 0 || y < 0 || x >= width || y >= height) return null;
   return { x, y };

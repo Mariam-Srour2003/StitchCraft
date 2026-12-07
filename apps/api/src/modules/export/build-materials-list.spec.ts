@@ -100,6 +100,11 @@ describe('buildMaterialsListCsv', () => {
     expect(csv.split('\r\n')[0]).toBe('Symbol,DMC Code,Name,Hex,Count');
   });
 
+  it('knitting: DMC as a colour reference, stitch counts, no buy column', () => {
+    const csv = buildMaterialsListCsv(makePattern({ type: 'knit_colorwork' }));
+    expect(csv.split('\r\n')[0]).toBe('Symbol,DMC colour reference,Name,Hex,Count');
+  });
+
   it('adds a backstitch length column and counts its thread when lines exist', () => {
     const csv = buildMaterialsListCsv(
       makePattern({

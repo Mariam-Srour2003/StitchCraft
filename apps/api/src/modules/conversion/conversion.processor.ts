@@ -68,6 +68,7 @@ export class ConversionsProcessor extends WorkerHost {
           sourceConversionJobId: conversionJobId,
           ...(cleanup ? { conversionCleanup: { ...cleanup } } : {}),
           ...beadMeta(params),
+          ...gaugeMeta(params),
         },
       },
     });
@@ -144,4 +145,17 @@ function beadMeta(params: ConversionParams): Pick<PatternMeta, 'beadCatalogueId'
     findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);
   if (!catalogue) return {};
   return { beadCatalogueId: catalogue.id, boardPegs: defaultBoardPegs(catalogue.beadSizeMm) };
+}
+
+/** Knitting patterns remember the gauge they were sized for (the craft's default when unset). */
+export function gaugeMeta(
+  params: Pick<ConversionParams, 'targetType' | 'stitchGauge' | 'rowGauge'>,
+): Pick<PatternMeta, 'stitchGauge' | 'rowGauge' | 'knitMethod'> {
+  const fallback = craftProfile(params.targetType).defaultGauge;
+  if (craftProfile(params.targetType).sizing !== 'gauge' || !fallback) return {};
+  return {
+    stitchGauge: params.stitchGauge ?? fallback.stitches,
+    rowGauge: params.rowGauge ?? fallback.rows,
+    knitMethod: 'flat',
+  };
 }

@@ -34,6 +34,12 @@ export interface ShoppingList {
   beads: ShoppingLine[];
   /** Paint-by-number patterns: listed, but paint isn't counted by the cell. */
   paints: ShoppingLine[];
+  /**
+   * Knitting: yarn colours with their stitch counts. DMC colours are only a
+   * colour reference, and how much yarn a stitch takes depends on the yarn
+   * and gauge, so there is no quantity estimate.
+   */
+  yarns: ShoppingLine[];
 }
 
 interface Accumulator {
@@ -64,6 +70,7 @@ export function buildShoppingList(
     drills: new Map<string, Accumulator>(),
     beads: new Map<string, Accumulator>(),
     paints: new Map<string, Accumulator>(),
+    yarns: new Map<string, Accumulator>(),
   };
 
   for (const pattern of patterns) {
@@ -105,7 +112,10 @@ export function buildShoppingList(
     });
   }
 
-  const toLines = (map: Map<string, Accumulator>, kind: 'thread' | 'drill' | 'bead' | 'paint') =>
+  const toLines = (
+    map: Map<string, Accumulator>,
+    kind: 'thread' | 'drill' | 'bead' | 'paint' | 'yarn',
+  ) =>
     [...map.entries()]
       .map(([key, acc]) => {
         const needed =
@@ -136,6 +146,7 @@ export function buildShoppingList(
     drills: toLines(groups.drills, 'drill'),
     beads: toLines(groups.beads, 'bead'),
     paints: toLines(groups.paints, 'paint'),
+    yarns: toLines(groups.yarns, 'yarn'),
   };
 }
 
@@ -155,6 +166,11 @@ export function shoppingListText(list: ShoppingList): string {
   if (list.beads.length) {
     lines.push('Fuse beads (packs of 1,000):');
     for (const l of list.beads) lines.push(`- ${l.key} ${l.label} × ${l.needed}`);
+  }
+  if (list.yarns.length) {
+    lines.push('Yarn colours (DMC as a colour reference, choose any yarn):');
+    for (const l of list.yarns)
+      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label}, ${l.count} stitches`);
   }
   return lines.length ? lines.join('\n') + '\n' : 'Nothing to buy.\n';
 }

@@ -10,9 +10,19 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { estimateMaterial, materialColumnLabel } from '@hobbygrid/color';
-import type { Pattern } from '@hobbygrid/types';
-import { backstitchLengthByIndex, decodeGrid, partialThreadByIndex } from '@hobbygrid/types';
+import {
+  colorLetter,
+  estimateMaterial,
+  materialColumnLabel,
+  rowInstructions,
+} from '@hobbygrid/color';
+import type { KnitMethod, Pattern } from '@hobbygrid/types';
+import {
+  catalogueLabel,
+  backstitchLengthByIndex,
+  decodeGrid,
+  partialThreadByIndex,
+} from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
@@ -21,8 +31,11 @@ import type { RenderMode } from '@app/domain/pattern/pattern-rules';
 import {
   boardPegsFor,
   boldLineInterval,
+  cellAspectFor,
   cellNoun,
   defaultRenderMode,
+  gaugeFor,
+  hasRowInstructions,
   PATTERN_TYPE_LABELS,
   physicalUnit,
   usesBeads,
@@ -47,6 +60,11 @@ const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
   { value: 'diamond', label: 'Diamond' },
   { value: 'bead', label: 'Bead' },
   { value: 'paint-by-number', label: 'Paint #' },
+];
+
+const KNIT_METHOD_OPTIONS: SegmentedToggleOption<KnitMethod>[] = [
+  { value: 'flat', label: 'Flat' },
+  { value: 'round', label: 'In the round' },
 ];
 
 /**
@@ -81,6 +99,7 @@ export class PatternViewComponent {
   private readonly router = inject(Router);
 
   protected readonly viewModes = VIEW_MODES;
+  protected readonly knitMethodOptions = KNIT_METHOD_OPTIONS;
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
   protected readonly cellNoun = cellNoun;
 
@@ -91,6 +110,8 @@ export class PatternViewComponent {
   protected readonly mode = signal<RenderMode>('symbol');
   protected readonly zoom = signal(100);
   protected readonly showProgress = signal(true);
+  /** Knitting: flat or in the round for the written rows; starts at the pattern's own setting. */
+  protected readonly knitMethod = signal<KnitMethod>('flat');
 
   protected readonly grid = computed(() => {
     const p = this.pattern();
@@ -121,6 +142,37 @@ export class PatternViewComponent {
           drillSizeMm: this.settings.drillSizeMm(),
         })
       : this.settings.fabricCount();
+  });
+
+  /** One cell's width / height: from the gauge for knitting, square otherwise. */
+  protected readonly cellAspect = computed(() => {
+    const p = this.pattern();
+    return p ? cellAspectFor(p.type, p.meta) : 1;
+  });
+
+  /** Knitting: rows per 10 cm, for the finished size. */
+  protected readonly rowGauge = computed(() => {
+    const p = this.pattern();
+    return p ? (gaugeFor(p.type, p.meta)?.rows ?? null) : null;
+  });
+
+  /**
+   * Knitting: the chart written out row by row in knitting order, with a key
+   * from letters to colours. Null for crafts without row instructions.
+   */
+  protected readonly instructions = computed(() => {
+    const p = this.pattern();
+    if (!p || !hasRowInstructions(p.type)) return null;
+    const rows = rowInstructions(this.grid(), this.knitMethod());
+    const used = new Set(rows.flatMap((r) => r.runs.map((run) => run.color)));
+    const key = p.palette
+      .filter((entry) => used.has(entry.index))
+      .map((entry) => ({
+        letter: colorLetter(entry.index),
+        hex: entry.color.hex,
+        label: catalogueLabel(entry.color),
+      }));
+    return { rows, key };
   });
 
   /** Bold guides at each pegboard edge for fuse beads, every 10 cells otherwise. */
@@ -182,6 +234,7 @@ export class PatternViewComponent {
       const pattern = await firstValueFrom(this.patternsApi.get(id));
       this.pattern.set(pattern);
       this.mode.set(defaultRenderMode(pattern.type, 'read'));
+      this.knitMethod.set(pattern.meta.knitMethod ?? 'flat');
     } catch {
       this.notFound.set(true);
     } finally {

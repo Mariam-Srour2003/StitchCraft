@@ -19,11 +19,37 @@ export interface CraftProfile {
   cellNoun: 'Stitches' | 'Drills' | 'Beads';
   /**
    * How the finished piece is measured: by fabric count (stitches per inch),
-   * by the drill's size in mm, or by the bead line's bead size in mm.
+   * by the drill's size in mm, by the bead line's bead size in mm, or by the
+   * knitter's gauge (stitches and rows per 10 cm).
    */
-  sizing: 'fabric-count' | 'drill-size' | 'bead-line';
+  sizing: 'fabric-count' | 'drill-size' | 'bead-line' | 'gauge';
   /** Which colours conversion matches against. */
   palette: 'dmc' | 'beads';
+  /**
+   * Shown wherever colours are picked when the palette is only a reference
+   * (knitting: DMC colours stand in for any yarn); null when the colours are
+   * what you buy.
+   */
+  paletteNote: string | null;
+  /**
+   * Stitches and rows per 10 cm a new pattern starts with, for crafts sized
+   * by gauge; null otherwise. The user can change it per pattern.
+   */
+  defaultGauge: { stitches: number; rows: number } | null;
+  /**
+   * One cell's width / height at the default gauge. 1 for square cells;
+   * above 1 when a cell is wider than tall (a knit stitch). Screens draw
+   * cells and size photos with the pattern's own gauge when it has one.
+   */
+  cellAspect: number;
+  /** The pattern viewer and chart PDF spell the chart out row by row ("Row 3 (RS): 4 A, 2 B"). */
+  rowInstructions: boolean;
+  /**
+   * Stranded colourwork checks in the editor: floats longer than `maxFloat`
+   * stitches and rows with more than `maxColorsPerRow` colours. Null for
+   * crafts without floats.
+   */
+  colorworkChecks: { maxFloat: number; maxColorsPerRow: number } | null;
   /** The view a pattern opens in; `edit` and `read` differ only for cross-stitch. */
   view: { edit: CraftView; read: CraftView };
   /** Bold guide lines at each pegboard edge instead of every 10 cells. */
@@ -47,8 +73,8 @@ export interface CraftProfile {
   };
   /** How the shopping list groups and counts what to buy. */
   shopping: {
-    group: 'threads' | 'drills' | 'beads' | 'paints';
-    /** Unit bought, or null when the craft isn't bought by count (paints). */
+    group: 'threads' | 'drills' | 'beads' | 'paints' | 'yarns';
+    /** Unit bought, or null when the craft isn't bought by count (paints, yarn). */
     unit: 'skein' | 'bag' | 'pack' | null;
     columnLabel: 'Skeins' | 'Drill bags' | 'Bead packs' | null;
   };
@@ -67,6 +93,11 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     palette: 'dmc',
     // Editing uses solid blocks (easiest to draw on); reading uses the
     // symbol chart (what you stitch from).
+    paletteNote: null,
+    defaultGauge: null,
+    cellAspect: 1,
+    rowInstructions: false,
+    colorworkChecks: null,
     view: { edit: 'block', read: 'symbol' },
     boardGuides: false,
     partialStitches: true,
@@ -85,6 +116,11 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellNoun: 'Stitches',
     sizing: 'fabric-count',
     palette: 'dmc',
+    paletteNote: null,
+    defaultGauge: null,
+    cellAspect: 1,
+    rowInstructions: false,
+    colorworkChecks: null,
     view: { edit: 'paint-by-number', read: 'paint-by-number' },
     boardGuides: false,
     partialStitches: false,
@@ -103,6 +139,11 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellNoun: 'Drills',
     sizing: 'drill-size',
     palette: 'dmc',
+    paletteNote: null,
+    defaultGauge: null,
+    cellAspect: 1,
+    rowInstructions: false,
+    colorworkChecks: null,
     view: { edit: 'diamond', read: 'diamond' },
     boardGuides: false,
     partialStitches: false,
@@ -121,6 +162,11 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellNoun: 'Beads',
     sizing: 'bead-line',
     palette: 'beads',
+    paletteNote: null,
+    defaultGauge: null,
+    cellAspect: 1,
+    rowInstructions: false,
+    colorworkChecks: null,
     view: { edit: 'bead', read: 'bead' },
     boardGuides: true,
     partialStitches: false,
@@ -131,6 +177,37 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       paintRegions: false,
     },
     shopping: { group: 'beads', unit: 'pack', columnLabel: 'Bead packs' },
+  },
+  knit_colorwork: {
+    type: 'knit_colorwork',
+    label: 'Knitting colourwork',
+    shortLabel: 'Knitting',
+    cellNoun: 'Stitches',
+    sizing: 'gauge',
+    // Yarn has no single brand catalogue, so DMC's colour range stands in as
+    // a reference for matching photo colours; the knitter picks any yarn.
+    palette: 'dmc',
+    paletteNote: 'DMC colours are a colour reference: choose any yarn in a similar shade.',
+    // A common stockinette gauge, "20 sts and 28 rows = 4in / 10cm"
+    // (Ysolda, "Gauge 101"). Knit stitches are wider than they are tall, so
+    // one stitch is 28/20 = 1.4 times as wide as a row is tall.
+    defaultGauge: { stitches: 20, rows: 28 },
+    cellAspect: 28 / 20,
+    rowInstructions: true,
+    // Floats longer than about 5 stitches (about an inch) should be caught
+    // (Purl Soho, "Trapping Floats"; Wikipedia, "Fair Isle (technique)": 3-5
+    // stitches), and stranded knitting works two colours per row.
+    colorworkChecks: { maxFloat: 5, maxColorsPerRow: 2 },
+    view: { edit: 'block', read: 'block' },
+    boardGuides: false,
+    partialStitches: false,
+    converter: {
+      defaultDither: 'none',
+      allowsDither: true,
+      placedPieceByPiece: false,
+      paintRegions: false,
+    },
+    shopping: { group: 'yarns', unit: null, columnLabel: null },
   },
 };
 

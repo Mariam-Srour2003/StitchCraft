@@ -113,6 +113,24 @@
               }
             </select>
           </label>
+        } @else if (newPatternSizing() === 'gauge') {
+          <div class="projects-page__dimensions">
+            <label>
+              Stitches / 10 cm
+              <input type="number" min="1" max="100" step="0.5" formControlName="stitchGauge" />
+            </label>
+            <label>
+              Rows / 10 cm
+              <input type="number" min="1" max="100" step="0.5" formControlName="rowGauge" />
+            </label>
+          </div>
+          <label>
+            Knitted
+            <select formControlName="knitMethod">
+              <option value="flat">Flat (back and forth)</option>
+              <option value="round">In the round</option>
+            </select>
+          </label>
         } @else {
           <label>
             Fabric count (Aida)

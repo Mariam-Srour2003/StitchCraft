@@ -27,6 +27,10 @@ export interface ConversionParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against (a BeadCatalogue id). */
   beadCatalogueId?: string;
+  /** Knitting only: stitches per 10 cm, remembered on the pattern so its finished size is right. */
+  stitchGauge?: number;
+  /** Knitting only: rows per 10 cm. */
+  rowGauge?: number;
 }
 
 export interface ConversionJob {

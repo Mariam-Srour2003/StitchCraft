@@ -65,5 +65,7 @@ function imageForm(file: Blob, fileName: string, params: AnalyzeImageParams): Fo
   if (params.enhance !== undefined) formData.append('enhance', String(params.enhance));
   if (params.cleanup !== undefined) formData.append('cleanup', String(params.cleanup));
   if (params.dither !== undefined) formData.append('dither', params.dither);
+  if (params.stitchGauge !== undefined) formData.append('stitchGauge', String(params.stitchGauge));
+  if (params.rowGauge !== undefined) formData.append('rowGauge', String(params.rowGauge));
   return formData;
 }
