@@ -31,6 +31,11 @@ export interface ConversionParams {
   stitchGauge?: number;
   /** Knitting only: rows per 10 cm. */
   rowGauge?: number;
+  /**
+   * Two-level crafts (filet crochet) only: the brightness cut-off, 0-255;
+   * pixels darker than it become filled blocks. Unset means automatic (Otsu).
+   */
+  filetThreshold?: number;
 }
 
 export interface ConversionJob {

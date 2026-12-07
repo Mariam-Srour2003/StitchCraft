@@ -8,8 +8,10 @@ import {
   DMC_COLORS,
   fillPalette,
   findBeadCatalogue,
+  findDmcByCode,
   kMeansQuantize,
   labHistogram,
+  twoLevelRows,
   nearestDmc,
   planRareColorMerge,
   srgbToLab,
@@ -47,6 +49,24 @@ export interface BuildGridOptions {
   dither?: DitherMode;
   /** Colours to match against: DMC thread by default, or a bead line's colours. */
   catalogue?: readonly DmcColor[];
+  /**
+   * Two-level conversion (filet crochet): cut the brightness at `cutoff`
+   * (Otsu's method when unset) into filled blocks in `thread` and open mesh.
+   * Replaces colour choice; `colorCount`, `dither` and `catalogue` are ignored.
+   */
+  twoLevel?: { thread: DmcColor; cutoff?: number };
+}
+
+/** Two-level options for a craft converted that way (filet), else undefined. */
+export function twoLevelOptions(
+  targetType: PatternType | undefined,
+  cutoff: number | undefined,
+): BuildGridOptions['twoLevel'] {
+  const spec = targetType ? craftProfile(targetType).converter.twoLevel : null;
+  if (!spec) return undefined;
+  const thread = findDmcByCode(spec.threadCode);
+  if (!thread) throw new Error(`Thread ${spec.threadCode} is missing from the DMC catalogue`);
+  return { thread, cutoff };
 }
 
 /** Share of each stitch's colour miss passed on to its neighbours, per mode. */
@@ -152,6 +172,10 @@ export function buildGridFromPixels(
     throw new Error(`buildGridFromPixels: expected ${width * height} pixels, got ${pixels.length}`);
   }
 
+  if (options.twoLevel) {
+    return buildTwoLevelGrid(pixels, width, height, options.twoLevel, options.cleanup);
+  }
+
   let colors = chooseThreads(pixels, colorCount, options.catalogue);
 
   // Every pixel goes to its nearest *thread* (or, with blending on, to the
@@ -221,6 +245,35 @@ export function buildGridFromPixels(
     color,
   }));
 
+  const grid = rows.map((row) => encodeRow(Array.from(row, (v) => (v === EMPTY_CELL ? null : v))));
+  return cleanup ? { palette, grid, cleanup } : { palette, grid };
+}
+
+/**
+ * Filet crochet: filled blocks (palette index 0, the thread) where the photo
+ * is darker than the cut-off, open mesh (empty cells) elsewhere. Cleanup
+ * removes lone blocks and lone holes the same way it removes stray stitches.
+ */
+function buildTwoLevelGrid(
+  pixels: readonly Rgb[],
+  width: number,
+  height: number,
+  twoLevel: { thread: DmcColor; cutoff?: number },
+  withCleanup = false,
+): BuildGridResult {
+  let { rows } = twoLevelRows(pixels, width, height, twoLevel.cutoff);
+  let cleanup: CleanupReport | undefined;
+  if (withCleanup) {
+    // Stray-stitch removal skips empty cells, so give open mesh a value of its own.
+    const OPEN = 1;
+    const stray = removeStrayStitches(rows.map((r) => r.map((v) => (v === EMPTY_CELL ? OPEN : v))));
+    rows = stray.rows.map((r) => r.map((v) => (v === OPEN ? EMPTY_CELL : v)));
+    cleanup = { strayStitchesRemoved: stray.changed, colorsMerged: 0 };
+  }
+  const anyFilled = rows.some((r) => r.some((v) => v === 0));
+  const palette: PaletteEntry[] = anyFilled
+    ? [{ index: 0, symbol: assignSymbols(1)[0], color: twoLevel.thread }]
+    : [];
   const grid = rows.map((row) => encodeRow(Array.from(row, (v) => (v === EMPTY_CELL ? null : v))));
   return cleanup ? { palette, grid, cleanup } : { palette, grid };
 }

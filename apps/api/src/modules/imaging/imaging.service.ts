@@ -19,6 +19,7 @@ import {
   conversionCatalogue,
   effectiveDither,
   minPaintAreaCells,
+  twoLevelOptions,
 } from './build-grid-from-pixels';
 import { stitchPixels } from './stitch-pixels';
 
@@ -38,6 +39,8 @@ export interface ConvertImageOptions {
   beadCatalogueId?: string;
   /** Paint by number also merges areas too small to paint when cleaning up. */
   targetType?: PatternType;
+  /** Two-level crafts (filet): brightness cut-off, 0-255; unset = automatic (Otsu). */
+  filetThreshold?: number;
 }
 
 @Injectable()
@@ -64,6 +67,7 @@ export class ImagingService {
       cleanup: opts.cleanup,
       dither: effectiveDither(opts.targetType, opts.dither),
       catalogue: conversionCatalogue(opts.targetType, opts.beadCatalogueId),
+      twoLevel: twoLevelOptions(opts.targetType, opts.filetThreshold),
       minRegionSize:
         opts.targetType && craftProfile(opts.targetType).converter.paintRegions
           ? minPaintAreaCells(opts.width * opts.height)

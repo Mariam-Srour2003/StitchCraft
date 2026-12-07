@@ -137,12 +137,24 @@
           <div class="converter-page__field">
             <span>Pattern type</span>
             <sc-segmented-toggle
-              [options]="targetTypeOptions"
-              [value]="targetType()"
-              (valueChange)="setTargetType($event)"
+              [options]="craftOptions"
+              [value]="craft().id"
+              (valueChange)="setCraft($event)"
               ariaLabel="Pattern type"
             />
           </div>
+
+          @if (styleOptions().length > 0) {
+            <div class="converter-page__field">
+              <span>{{ craft().label }} style</span>
+              <sc-segmented-toggle
+                [options]="styleOptions()"
+                [value]="targetType()"
+                (valueChange)="setTargetType($event)"
+                [ariaLabel]="craft().label + ' style'"
+              />
+            </div>
+          }
 
           @if (usesBeads()) {
             <label class="converter-page__field">
@@ -172,7 +184,7 @@
           @if (gauge(); as g) {
             <div class="converter-page__dimensions">
               <label class="converter-page__field">
-                <span>Stitches per 10 cm</span>
+                <span>{{ gaugeText()?.stitches }}</span>
                 <input
                   type="number"
                   min="1"
@@ -183,7 +195,7 @@
                 />
               </label>
               <label class="converter-page__field">
-                <span>Rows per 10 cm</span>
+                <span>{{ gaugeText()?.rows }}</span>
                 <input
                   type="number"
                   min="1"
@@ -194,10 +206,7 @@
                 />
               </label>
             </div>
-            <small class="converter-page__hint"
-              >From your gauge swatch. Knit stitches are wider than they are tall, so the pattern
-              gets more rows than stitches to keep the picture in proportion.</small
-            >
+            <small class="converter-page__hint">{{ gaugeText()?.hint }}</small>
           }
 
           <div class="converter-page__dimensions">
@@ -240,14 +249,40 @@
             />
           }
 
-          <sc-slider
-            label="Colors"
-            [min]="2"
-            [max]="60"
-            [step]="1"
-            [value]="colorCount()"
-            (valueChange)="setColorCount($event)"
-          />
+          @if (twoLevel()) {
+            <div class="converter-page__field">
+              <label class="converter-page__check">
+                <input
+                  type="checkbox"
+                  [checked]="filetThreshold() === undefined"
+                  (change)="setFiletThreshold($any($event.target).checked ? undefined : 128)"
+                />
+                <span
+                  ><strong>Automatic cut-off</strong> - split the photo into filled blocks and open
+                  mesh where its light and dark parts separate best (Otsu's method)</span
+                >
+              </label>
+              @if (filetThreshold(); as cutoff) {
+                <sc-slider
+                  label="Cut-off (darker = filled)"
+                  [min]="1"
+                  [max]="254"
+                  [step]="1"
+                  [value]="cutoff"
+                  (valueChange)="setFiletThreshold($event)"
+                />
+              }
+            </div>
+          } @else {
+            <sc-slider
+              label="Colors"
+              [min]="2"
+              [max]="60"
+              [step]="1"
+              [value]="colorCount()"
+              (valueChange)="setColorCount($event)"
+            />
+          }
 
           <label class="converter-page__check">
             <input

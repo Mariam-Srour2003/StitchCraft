@@ -143,7 +143,7 @@ describe('ProjectsListComponent', () => {
       knitMethod: 'round',
     });
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Rows / 10 cm');
+    expect(fixture.nativeElement.textContent).toContain('Rows per 10 cm');
 
     await fixture.componentInstance.createPattern();
 
@@ -151,6 +151,67 @@ describe('ProjectsListComponent', () => {
       expect.objectContaining({
         type: 'knit_colorwork',
         meta: { stitchGauge: 22, rowGauge: 30, knitMethod: 'round' },
+      }),
+    );
+  });
+
+  it('offers crochet styles grouped under Crochet, each starting from its own gauge', async () => {
+    fixture.componentInstance.openNewPattern('proj-1');
+    fixture.detectChanges();
+    const group = (fixture.nativeElement as HTMLElement).querySelector('optgroup');
+    expect(group?.getAttribute('label')).toBe('Crochet');
+    expect(Array.from(group?.querySelectorAll('option') ?? []).map((o) => o.value)).toEqual([
+      'crochet_c2c',
+      'crochet_tapestry',
+      'crochet_filet',
+    ]);
+
+    const form = fixture.componentInstance.newPatternForm;
+    form.patchValue({ type: 'crochet_c2c' });
+    fixture.detectChanges();
+    expect(form.getRawValue()).toMatchObject({ stitchGauge: 5.5, rowGauge: 5.5 });
+    const text = () => fixture.nativeElement.textContent as string;
+    expect(text()).toContain('Tiles across per 10 cm');
+    // C2C is always worked flat: no flat / in the round choice.
+    expect(text()).not.toContain('In the round');
+
+    form.patchValue({ type: 'crochet_tapestry' });
+    fixture.detectChanges();
+    expect(form.getRawValue()).toMatchObject({ stitchGauge: 12, rowGauge: 14 });
+    expect(text()).toContain('In the round');
+  });
+
+  it('creates a tapestry crochet pattern worked in the round', async () => {
+    patternsApi.create.mockReturnValueOnce(of(pattern));
+    fixture.componentInstance.openNewPattern('proj-1');
+    fixture.componentInstance.newPatternForm.patchValue({
+      name: 'Basket',
+      type: 'crochet_tapestry',
+      width: 60,
+      height: 20,
+      knitMethod: 'round',
+    });
+    await fixture.componentInstance.createPattern();
+    expect(patternsApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'crochet_tapestry',
+        meta: { stitchGauge: 12, rowGauge: 14, knitMethod: 'round' },
+      }),
+    );
+  });
+
+  it('creates a filet pattern flat, whatever the method field says', async () => {
+    patternsApi.create.mockReturnValueOnce(of(pattern));
+    fixture.componentInstance.openNewPattern('proj-1');
+    fixture.componentInstance.newPatternForm.patchValue({
+      type: 'crochet_filet',
+      knitMethod: 'round',
+    });
+    await fixture.componentInstance.createPattern();
+    expect(patternsApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'crochet_filet',
+        meta: { stitchGauge: 10, rowGauge: 10, knitMethod: 'flat' },
       }),
     );
   });

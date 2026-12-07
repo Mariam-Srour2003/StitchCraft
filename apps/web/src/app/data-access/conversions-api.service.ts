@@ -67,5 +67,8 @@ function imageForm(file: Blob, fileName: string, params: AnalyzeImageParams): Fo
   if (params.dither !== undefined) formData.append('dither', params.dither);
   if (params.stitchGauge !== undefined) formData.append('stitchGauge', String(params.stitchGauge));
   if (params.rowGauge !== undefined) formData.append('rowGauge', String(params.rowGauge));
+  if (params.filetThreshold !== undefined) {
+    formData.append('filetThreshold', String(params.filetThreshold));
+  }
   return formData;
 }

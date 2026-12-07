@@ -49,6 +49,9 @@ export class ConversionsService {
       ...(craftProfile(dto.targetType).sizing === 'gauge'
         ? { stitchGauge: dto.stitchGauge, rowGauge: dto.rowGauge }
         : {}),
+      ...(craftProfile(dto.targetType).converter.twoLevel && dto.filetThreshold !== undefined
+        ? { filetThreshold: dto.filetThreshold }
+        : {}),
     };
 
     const conversionJob = await this.prisma.conversionJob.create({

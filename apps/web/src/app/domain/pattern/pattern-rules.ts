@@ -1,4 +1,6 @@
+import type { CraftChoice, CraftInstructions, CellNoun } from '@hobbygrid/color';
 import {
+  craftChoices,
   craftProfile,
   CRAFT_PROFILES,
   gaugeAspect,
@@ -26,7 +28,9 @@ export type RenderMode =
   /** A round fuse bead with its centre hole, as placed on a pegboard. */
   | 'bead'
   /** White canvas, outlined regions, one number per region - like a real paint-by-number board. */
-  | 'paint-by-number';
+  | 'paint-by-number'
+  /** A filet crochet chart: painted cells are solid filled blocks, empty cells open mesh. */
+  | 'filet';
 
 export const PATTERN_TYPE_LABELS: Record<PatternType, string> = Object.fromEntries(
   PATTERN_TYPE_VALUES.map((type) => [type, CRAFT_PROFILES[type].label]),
@@ -34,8 +38,21 @@ export const PATTERN_TYPE_LABELS: Record<PatternType, string> = Object.fromEntri
 
 export const PATTERN_TYPES: readonly PatternType[] = PATTERN_TYPE_VALUES;
 
+/** Crafts as screens offer them: crochet once, with its styles (C2C, tapestry, filet) under it. */
+export const CRAFT_CHOICES: readonly CraftChoice[] = craftChoices(PATTERN_TYPE_VALUES);
+
+/** The craft choice (family) a pattern type belongs to. */
+export function craftChoiceFor(type: PatternType): CraftChoice {
+  return CRAFT_CHOICES.find((c) => c.types.includes(type)) ?? CRAFT_CHOICES[0];
+}
+
+/** The style's name within its family ("Tapestry"), or null for single-style crafts. */
+export function styleLabel(type: PatternType): string | null {
+  return craftProfile(type).family?.styleLabel ?? null;
+}
+
 /** What a single cell is called, for counts in legends and stats. */
-export function cellNoun(type: PatternType): 'Drills' | 'Stitches' | 'Beads' {
+export function cellNoun(type: PatternType): CellNoun {
   return craftProfile(type).cellNoun;
 }
 
@@ -133,13 +150,38 @@ export function widthForRows(rows: number, photoAspect: number, cellAspect: numb
 /** Stranded colourwork checks for this craft (float limit, colours per row), or null. */
 export function colorworkChecks(
   type: PatternType,
-): { maxFloat: number; maxColorsPerRow: number } | null {
+): { maxFloat: number | null; maxColorsPerRow: number } | null {
   return craftProfile(type).colorworkChecks;
 }
 
-/** Whether the viewer and chart PDF spell this craft's chart out row by row. */
+/** Whether the viewer and chart PDF spell this craft's chart out in words. */
 export function hasRowInstructions(type: PatternType): boolean {
-  return craftProfile(type).rowInstructions;
+  return craftProfile(type).instructions !== null;
+}
+
+/** How this craft's written instructions are laid out, or null. */
+export function instructionsSpec(type: PatternType): CraftInstructions | null {
+  return craftProfile(type).instructions;
+}
+
+/** Whether the craft can be worked in the round as well as flat (knitting, tapestry crochet). */
+export function worksInRounds(type: PatternType): boolean {
+  return craftProfile(type).instructions?.rounds ?? false;
+}
+
+/** Labels for a gauge-sized craft's two gauge numbers ("Tiles across per 10 cm"), or null. */
+export function gaugeLabels(type: PatternType): {
+  stitches: string;
+  rows: string;
+  short: string;
+  hint: string;
+} | null {
+  return craftProfile(type).gaugeLabels;
+}
+
+/** Most colours this craft can use (filet: one thread), or null for no limit. */
+export function colorLimit(type: PatternType): number | null {
+  return craftProfile(type).colorLimit;
 }
 
 /** Shown next to colour pickers when the palette is only a colour reference (knitting). */
@@ -209,7 +251,8 @@ export function sizingMeta(
       return {
         stitchGauge: gauge?.stitches,
         rowGauge: gauge?.rows,
-        knitMethod: knit?.knitMethod ?? 'flat',
+        // C2C and filet are always worked flat.
+        knitMethod: worksInRounds(type) ? (knit?.knitMethod ?? 'flat') : 'flat',
       };
     }
     case 'drill-size':

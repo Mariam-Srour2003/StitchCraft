@@ -116,7 +116,7 @@ export interface RowInstruction {
   /** Which way the chart row is read. */
   direction: 'right-to-left' | 'left-to-right';
   runs: StitchRun[];
-  /** E.g. "Row 3 (RS): 4 A, 2 B, 6 A" or "Round 3: 4 A, 2 B, 6 A". */
+  /** E.g. "Row 3 (RS): 4 A, 2 B, 6 A", "Round 3: 4 A, 2 B" or, crocheted, "Row 3 (RS): 4 sc in A, 2 sc in B". */
   text: string;
 }
 
@@ -125,12 +125,16 @@ export interface RowInstruction {
  * bottom of the chart. Flat knitting turns at each end, so right-side
  * (odd) rows are read right to left and wrong-side (even) rows left to
  * right; in the round every round is a right-side round read right to left.
- * Consecutive stitches in one colour are grouped ("4 A").
+ * Consecutive stitches in one colour are grouped ("4 A"). Tapestry crochet
+ * reads the chart the same way (right-handed: odd rows right to left, even
+ * rows left to right; rounds all right to left) and names its stitch:
+ * pass `stitch: 'sc'` for "4 sc in A".
  */
 export function rowInstructions(
   rows: readonly GridRow[],
   method: KnitMethod = 'flat',
   label: (color: number) => string = colorLetter,
+  stitch: string | null = null,
 ): RowInstruction[] {
   const height = rows.length;
   const out: RowInstruction[] = [];
@@ -147,7 +151,13 @@ export function rowInstructions(
       if (last && last.color === color) last.count++;
       else runs.push({ color, count: 1 });
     }
-    const steps = runs.map((r) => `${r.count} ${r.color === null ? 'no stitch' : label(r.color)}`);
+    const steps = runs.map((r) =>
+      r.color === null
+        ? `${r.count} no stitch`
+        : stitch
+          ? `${r.count} ${stitch} in ${label(r.color)}`
+          : `${r.count} ${label(r.color)}`,
+    );
     const name = method === 'round' ? `Round ${n}` : `Row ${n} (${side})`;
     out.push({ row: n, y, side, direction, runs, text: `${name}: ${steps.join(', ')}` });
   }
