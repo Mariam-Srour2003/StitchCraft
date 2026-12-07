@@ -15,7 +15,8 @@ import { decodeGrid } from '@hobbygrid/types';
  * A small, non-interactive preview of a pattern: one solid pixel block per
  * cell, no grid lines, scaled to fit `size` CSS pixels on its longer side.
  * Used on cards (dashboard, template library) where the full editor canvas
- * would be too heavy.
+ * would be too heavy, and for the converter's live preview (`fill`: as wide
+ * as its container).
  */
 @Component({
   selector: 'sc-pattern-thumbnail',
@@ -25,8 +26,9 @@ import { decodeGrid } from '@hobbygrid/types';
     class="sc-thumb"
     role="img"
     [attr.aria-label]="label()"
-    [style.width.px]="cssWidth()"
-    [style.height.px]="cssHeight()"
+    [class.sc-thumb--fill]="fill()"
+    [style.width]="fill() ? null : cssWidth() + 'px'"
+    [style.height]="fill() ? null : cssHeight() + 'px'"
   ></canvas>`,
   styles: `
     .sc-thumb {
@@ -34,6 +36,11 @@ import { decodeGrid } from '@hobbygrid/types';
       image-rendering: pixelated;
       border-radius: var(--sc-radius-sm);
       background: #f4f1ec;
+    }
+    .sc-thumb--fill {
+      width: 100%;
+      height: auto;
+      border-radius: inherit;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,6 +53,8 @@ export class PatternThumbnail {
   readonly palette = input.required<readonly PaletteEntry[]>();
   readonly size = input(120);
   readonly label = input('Pattern preview');
+  /** Ignore `size` and fill the container's width, keeping the pattern's shape. */
+  readonly fill = input(false);
 
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 
@@ -69,15 +78,23 @@ export class PatternThumbnail {
       // One bitmap pixel per cell; CSS scales it up with pixelated rendering.
       canvas.width = width;
       canvas.height = height;
-      ctx.clearRect(0, 0, width, height);
+      // Written as one pixel buffer (empty cells stay transparent): a
+      // fillRect per cell is too slow for a live preview's tens of
+      // thousands of cells.
+      const image = ctx.createImageData(width, height);
+      const data = image.data;
       rows.forEach((row, y) => {
         for (let x = 0; x < width; x++) {
-          const entry = palette[row[x]];
-          if (!entry) continue;
-          ctx.fillStyle = entry.color.hex;
-          ctx.fillRect(x, y, 1, 1);
+          const rgb = palette[row[x]]?.color.rgb;
+          if (!rgb) continue;
+          const i = (y * width + x) * 4;
+          data[i] = rgb.r;
+          data[i + 1] = rgb.g;
+          data[i + 2] = rgb.b;
+          data[i + 3] = 255;
         }
       });
+      ctx.putImageData(image, 0, 0);
     });
   }
 }
