@@ -143,7 +143,7 @@
             />
           </div>
 
-          @if (targetType() === 'fuse_bead') {
+          @if (usesBeads()) {
             <label class="converter-page__field">
               <span>Bead line</span>
               <select
@@ -225,8 +225,21 @@
               colours</span
             >
           </label>
+          @if (hasFaces()) {
+            <label class="converter-page__check">
+              <input
+                type="checkbox"
+                [checked]="focusFacesChecked()"
+                (change)="setFocusFaces($any($event.target).checked)"
+              />
+              <span
+                ><strong>Focus colours on faces</strong> - more shades for skin, fewer for the
+                background</span
+              >
+            </label>
+          }
 
-          @if (targetType() !== 'color_by_number') {
+          @if (allowsBlending()) {
             <div class="converter-page__field">
               <span>Colour blending</span>
               <sc-segmented-toggle

@@ -1,5 +1,7 @@
 import sharp from 'sharp';
 
+import { craftProfile } from '@hobbygrid/color';
+
 import type {
   AdviceFix,
   AnalyzeImageParams,
@@ -10,33 +12,25 @@ import type {
   PaletteEntry,
   PatternType,
   RelativeBox,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 import {
   computeRegions,
   decodeGrid,
   MAX_PATTERN_DIMENSION,
   removeStrayStitches,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import {
   buildGridFromPixels,
   conversionCatalogue,
   effectiveDither,
   minPaintAreaCells,
+  usesSubjectWeighting,
 } from './build-grid-from-pixels';
-import cascadeJson from './faces/frontalface-alt2.json';
-import type { Box, GrayImage, HaarCascade } from './faces/haar-cascade';
-import { detectMultiScale, toGray } from './faces/haar-cascade';
+import { findFacesInOriented } from './faces/find-faces';
+import type { GrayImage } from './faces/haar-cascade';
+import { toGray } from './faces/haar-cascade';
 import { stitchPixels } from './stitch-pixels';
-
-const FACE_CASCADE = cascadeJson as unknown as HaarCascade;
-
-/**
- * Faces are searched for on a copy this big (long side). The detector's
- * smallest window is 20 px, so faces under ~3% of the photo's long side are
- * missed - by then they'd be a stitch or two in any pattern anyway.
- */
-const FACE_SEARCH_SIZE = 640;
 /** The test conversion is capped at this many cells; metrics are proportions so they carry over. */
 const SIMULATION_CELLS = 120 * 120;
 
@@ -73,11 +67,19 @@ export async function measureImage(
   const oriented = await sharp(buffer).rotate().flatten({ background: '#ffffff' }).toBuffer();
   const { width: sourceWidth = 1, height: sourceHeight = 1 } = await sharp(oriented).metadata();
 
+  const finding = findFacesInOriented(oriented, sourceWidth, sourceHeight);
   const [faces, tone, sharpness, simulation] = await Promise.all([
-    findFaces(oriented, sourceWidth, sourceHeight),
+    finding,
     measureTone(oriented),
     measureSharpness(oriented, target),
-    simulateConversion(oriented, target),
+    // The trial conversion focuses on the faces just as the real one will.
+    finding.then((found) =>
+      simulateConversion(
+        oriented,
+        target,
+        usesSubjectWeighting(target.targetType, target.subjectWeighting) ? found : [],
+      ),
+    ),
   ]);
 
   return {
@@ -94,29 +96,6 @@ async function rawRgb(
 ): Promise<{ data: Buffer; width: number; height: number; channels: number }> {
   const { data, info } = await image.removeAlpha().raw().toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height, channels: info.channels };
-}
-
-async function findFaces(
-  oriented: Buffer,
-  sourceWidth: number,
-  sourceHeight: number,
-): Promise<RelativeBox[]> {
-  const scale = Math.min(1, FACE_SEARCH_SIZE / Math.max(sourceWidth, sourceHeight));
-  const { data, width, height, channels } = await rawRgb(
-    sharp(oriented).resize(
-      Math.max(1, Math.round(sourceWidth * scale)),
-      Math.max(1, Math.round(sourceHeight * scale)),
-      { fit: 'fill' },
-    ),
-  );
-  if (width < 24 || height < 24) return [];
-  const gray = toGray(data, width, height, channels);
-  return detectMultiScale(FACE_CASCADE, gray, { minNeighbors: 3 }).map((box: Box) => ({
-    x: box.x / width,
-    y: box.y / height,
-    width: box.width / width,
-    height: box.height / height,
-  }));
 }
 
 async function measureTone(
@@ -182,20 +161,21 @@ export function laplacianVariance(img: GrayImage): number {
 async function simulateConversion(
   oriented: Buffer,
   target: AnalyzeImageParams,
+  subjects: readonly RelativeBox[],
 ): Promise<Pick<ImageMeasurements, 'confetti' | 'colorsUsed' | 'averageRegionSize' | 'preview'>> {
   const shrink = Math.min(1, Math.sqrt(SIMULATION_CELLS / (target.width * target.height)));
   const width = Math.max(1, Math.round(target.width * shrink));
   const height = Math.max(1, Math.round(target.height * shrink));
   const pixels = await stitchPixels(oriented, width, height, target.enhance);
   const result = buildGridFromPixels(pixels, width, height, target.colorCount, {
+    subjects,
     cleanup: target.cleanup,
     dither: effectiveDither(target.targetType, target.dither),
     catalogue: conversionCatalogue(target.targetType, target.beadCatalogueId),
     // the trial grid can be smaller than the pattern; scale the area threshold with it
-    minRegionSize:
-      target.targetType === 'color_by_number'
-        ? Math.max(2, Math.round(minPaintAreaCells(target.width * target.height) * shrink * shrink))
-        : undefined,
+    minRegionSize: craftProfile(target.targetType).converter.paintRegions
+      ? Math.max(2, Math.round(minPaintAreaCells(target.width * target.height) * shrink * shrink))
+      : undefined,
   });
   const rows = decodeGrid(result.grid, width);
   // Confetti is measured before cleanup - it's what cleanup is for.
@@ -246,7 +226,7 @@ export function adviseFromMeasurements(
 ): ImageAnalysis {
   const advice: ImageAdvice[] = [];
   const add = (item: ImageAdvice) => advice.push(item);
-  const isPhotoCraft = target.targetType !== 'color_by_number';
+  const isPhotoCraft = !craftProfile(target.targetType).converter.paintRegions;
   const sourceAspect = m.source.width / m.source.height;
   const targetAspect = target.width / target.height;
 
@@ -433,7 +413,7 @@ export function adviseFromMeasurements(
   }
 
   // 6. Busy detail -> confetti / tiny regions
-  if (target.targetType === 'color_by_number') {
+  if (craftProfile(target.targetType).converter.paintRegions) {
     if (m.averageRegionSize < 6) {
       add({
         code: 'too-many-regions',
@@ -529,7 +509,7 @@ export function adviseFromMeasurements(
     clipped: round2(m.clipped),
     confetti: round2(m.confetti),
     colorsUsed: m.colorsUsed,
-    ...(target.targetType === 'color_by_number'
+    ...(craftProfile(target.targetType).converter.paintRegions
       ? { averageRegionSize: round2(m.averageRegionSize) }
       : {}),
   };
@@ -622,11 +602,6 @@ const round4 = (n: number) => Math.round(n * 10000) / 10000;
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const pickSize = ({ width, height }: AnalyzeImageParams) => ({ width, height });
 
-/**
- * Diamond drills and fuse beads go on one at a time, so a lone colour costs
- * no more than any other piece - unlike a lone cross stitch, which costs a
- * thread change.
- */
 function placedPieceByPiece(type: PatternType): boolean {
-  return type === 'diamond' || type === 'fuse_bead';
+  return craftProfile(type).converter.placedPieceByPiece;
 }

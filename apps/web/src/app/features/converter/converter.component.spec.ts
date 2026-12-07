@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
-import type { ConversionJob, ImageAnalysis } from '@stitchcraft/types';
+import type { ConversionJob, ImageAnalysis } from '@hobbygrid/types';
 
 import { encodeJpeg, loadImageFile } from '@app/core/browser/image-io';
 import { ConversionsApiService } from '@app/data-access/conversions-api.service';
@@ -304,6 +304,63 @@ describe('ConverterComponent', () => {
     component.setTargetType('color_by_number');
     fixture.detectChanges();
     expect(blendingShown()).toBe(false);
+  });
+
+  describe('focus colours on faces', () => {
+    const checkbox = (): HTMLInputElement | undefined =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('label'))
+        .find((label) => label.textContent?.includes('Focus colours on faces'))
+        ?.querySelector('input') ?? undefined;
+
+    it('is offered only once the photo check has found a face', async () => {
+      conversionsApi.analyze.mockReturnValue(of(makeAnalysis({ faces: [] })));
+      await selectPhoto();
+      await settle();
+      fixture.detectChanges();
+      expect(checkbox()).toBeUndefined();
+
+      conversionsApi.analyze.mockReturnValue(of(makeAnalysis()));
+      component.setColorCount(30);
+      await settle();
+      fixture.detectChanges();
+      expect(checkbox()).toBeDefined();
+    });
+
+    it('starts on, except for paint by number, and leaves the default to the server', async () => {
+      await selectPhoto();
+      await settle();
+      fixture.detectChanges();
+      expect(checkbox()?.checked).toBe(true);
+      component.setTargetType('color_by_number');
+      fixture.detectChanges();
+      expect(checkbox()?.checked).toBe(false);
+      expect(component['conversionParams']()).not.toHaveProperty('subjectWeighting');
+    });
+
+    it('sends the choice once the user changes it, and re-checks the photo', async () => {
+      await selectPhoto();
+      await settle();
+      fixture.detectChanges();
+      conversionsApi.analyze.mockClear();
+
+      const box = checkbox() as HTMLInputElement;
+      box.checked = false;
+      box.dispatchEvent(new Event('change'));
+      await settle();
+
+      expect(component['conversionParams']()).toMatchObject({ subjectWeighting: false });
+      expect(conversionsApi.analyze).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ subjectWeighting: false }),
+      );
+    });
+
+    it('goes back to the default for a new photo', async () => {
+      await selectPhoto();
+      component.setFocusFaces(false);
+      await selectPhoto();
+      expect(component['conversionParams']()).not.toHaveProperty('subjectWeighting');
+    });
   });
 
   it('"apply all" crops first, then sizes to the new shape', async () => {

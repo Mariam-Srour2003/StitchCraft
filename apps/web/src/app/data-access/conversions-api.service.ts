@@ -7,7 +7,7 @@ import {
   ImageAnalysis,
   VisionAdvice,
   VisionAdviceStatus,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { ApiClient } from '@app/core/api/api-client.service';
 
@@ -65,5 +65,8 @@ function imageForm(file: Blob, fileName: string, params: AnalyzeImageParams): Fo
   if (params.enhance !== undefined) formData.append('enhance', String(params.enhance));
   if (params.cleanup !== undefined) formData.append('cleanup', String(params.cleanup));
   if (params.dither !== undefined) formData.append('dither', params.dither);
+  if (params.subjectWeighting !== undefined) {
+    formData.append('subjectWeighting', String(params.subjectWeighting));
+  }
   return formData;
 }

@@ -9,6 +9,11 @@
  * BENCH_COLORS (default 30), BENCH_PREVIEW=1 to also write a PNG of every
  * result to apps/api/bench/out/. Results always go to out/results.json.
  *
+ * Faces are found with the converter's own detector; images with a face also
+ * get the colour error inside the face box, and the "subject weighting"
+ * variants pass those faces to the converter (on faceless images they are
+ * the same as their unweighted twin).
+ *
  * Runs under Jest only because Jest is the TypeScript runner the API already
  * has; this is not a test and never fails on quality.
  */
@@ -16,13 +21,14 @@ import * as fs from 'fs';
 import * as path from 'path';
 import sharp from 'sharp';
 
-import { decodeGrid, EMPTY_CELL } from '@stitchcraft/types';
+import { decodeGrid, EMPTY_CELL } from '@hobbygrid/types';
 
 import {
   buildGridFromPixels,
   type BuildGridOptions,
   conversionCatalogue,
 } from '../src/modules/imaging/build-grid-from-pixels';
+import { findFaces } from '../src/modules/imaging/faces/find-faces';
 import { stitchPixels } from '../src/modules/imaging/stitch-pixels';
 import { measurePattern, type PatternMetrics } from './metrics';
 import { loadSampleImages } from './sample-images';
@@ -30,7 +36,11 @@ import { loadSampleImages } from './sample-images';
 interface Variant {
   name: string;
   options: BuildGridOptions;
+  /** Pass the detected faces to the converter (subject weighting). */
+  focusFaces?: boolean;
 }
+
+const HAMA_MIDI = conversionCatalogue('fuse_bead', 'hama-midi');
 
 /** Every option combination worth comparing. Add new engine settings here. */
 const VARIANTS: Variant[] = [
@@ -39,13 +49,15 @@ const VARIANTS: Variant[] = [
   { name: 'blend light', options: { dither: 'light' } },
   { name: 'blend full', options: { dither: 'full' } },
   { name: 'blend light + cleanup', options: { dither: 'light', cleanup: true } },
+  { name: 'Hama Midi beads', options: { catalogue: HAMA_MIDI } },
+  { name: 'Hama Midi beads, blend light', options: { catalogue: HAMA_MIDI, dither: 'light' } },
+  { name: 'subject weighting', options: {}, focusFaces: true },
+  { name: 'subject weighting + cleanup', options: { cleanup: true }, focusFaces: true },
+  { name: 'subject weighting, blend light', options: { dither: 'light' }, focusFaces: true },
   {
-    name: 'Hama Midi beads',
-    options: { catalogue: conversionCatalogue('fuse_bead', 'hama-midi') },
-  },
-  {
-    name: 'Hama Midi beads, blend light',
-    options: { catalogue: conversionCatalogue('fuse_bead', 'hama-midi'), dither: 'light' },
+    name: 'subject weighting, Hama Midi beads',
+    options: { catalogue: HAMA_MIDI },
+    focusFaces: true,
   },
 ];
 
@@ -59,6 +71,8 @@ interface Row extends PatternMetrics {
   kind: string;
   variant: string;
   requested: number;
+  /** Faces the detector found in the image. */
+  faces: number;
   ms: number;
 }
 
@@ -72,18 +86,23 @@ test('conversion benchmark', async () => {
     const meta = await sharp(image.buffer).metadata();
     const height = Math.max(1, Math.round((WIDTH * (meta.height ?? 1)) / (meta.width ?? 1)));
     const pixels = await stitchPixels(image.buffer, WIDTH, height);
+    const faces = await findFaces(image.buffer);
 
     for (const variant of VARIANTS) {
+      const options = variant.focusFaces
+        ? { ...variant.options, subjects: faces }
+        : variant.options;
       const started = performance.now();
-      const result = buildGridFromPixels(pixels, WIDTH, height, COLORS, variant.options);
+      const result = buildGridFromPixels(pixels, WIDTH, height, COLORS, options);
       const ms = performance.now() - started;
       rows.push({
         image: image.name,
         kind: image.kind,
         variant: variant.name,
         requested: COLORS,
+        faces: faces.length,
         ms,
-        ...measurePattern(pixels, WIDTH, height, result.palette, result.grid),
+        ...measurePattern(pixels, WIDTH, height, result.palette, result.grid, faces),
       });
       if (PREVIEW) {
         await writePreview(
@@ -130,8 +149,28 @@ function report(rows: Row[]): string {
     header +
     table('Photos (average)', photos) +
     '\n' +
-    table('Gradients, flat colours and pixel art (average)', drawn)
+    table('Gradients, flat colours and pixel art (average)', drawn) +
+    '\n' +
+    faceTable(rows.filter((r) => r.faces > 0))
   );
+}
+
+/** Whole-picture and face-only colour error for every image with a face. */
+function faceTable(rows: Row[]): string {
+  if (!rows.length) return '\nNo faces found in the images.';
+  const lines = [
+    '\nImages with a face: whole picture vs inside the face box\n',
+    '| Image | Variant | Colours | Mean ΔE | View ΔE | Face mean ΔE | Face view ΔE |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+  ];
+  for (const r of rows) {
+    lines.push(
+      `| ${r.image} | ${r.variant} | ${r.colours} | ${r.meanDE.toFixed(2)} | ${r.viewDE.toFixed(2)} | ${(
+        r.faceMeanDE ?? 0
+      ).toFixed(2)} | ${(r.faceViewDE ?? 0).toFixed(2)} |`,
+    );
+  }
+  return lines.join('\n');
 }
 
 async function writePreview(
