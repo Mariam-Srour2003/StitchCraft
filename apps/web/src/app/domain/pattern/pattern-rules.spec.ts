@@ -1,9 +1,14 @@
 import {
+  boardSideFor,
   boldLineInterval,
   cellNoun,
   defaultRenderMode,
+  groutMmFor,
+  paletteNote,
+  PATTERN_TYPE_LABELS,
   physicalUnit,
   sizingMeta,
+  tileStyleFor,
 } from './pattern-rules';
 
 const defaults = { fabricCount: 14, drillSizeMm: 2.8 };
@@ -51,5 +56,61 @@ describe('pattern rules', () => {
     expect(cellNoun('diamond')).toBe('Drills');
     expect(cellNoun('cross_stitch')).toBe('Stitches');
     expect(cellNoun('fuse_bead')).toBe('Beads');
+  });
+
+  it('labels the new crafts "Mosaic" and "Pixel quilt", with their own cell names', () => {
+    expect(PATTERN_TYPE_LABELS.mosaic).toBe('Mosaic');
+    expect(PATTERN_TYPE_LABELS.pixel_quilt).toBe('Pixel quilt');
+    expect(cellNoun('mosaic')).toBe('Tiles');
+    expect(cellNoun('pixel_quilt')).toBe('Squares');
+  });
+
+  it('shows mosaics as tiles and quilts as fabric blocks', () => {
+    expect(defaultRenderMode('mosaic', 'edit')).toBe('tile');
+    expect(defaultRenderMode('mosaic', 'read')).toBe('tile');
+    expect(defaultRenderMode('pixel_quilt', 'read')).toBe('block');
+  });
+
+  it('measures mosaics by tile size and quilts by finished square', () => {
+    expect(physicalUnit('mosaic', {}, defaults)).toBe(20);
+    expect(physicalUnit('mosaic', { tileSizeMm: 12 }, defaults)).toBe(12);
+    expect(physicalUnit('pixel_quilt', {}, defaults)).toBe(2);
+    expect(physicalUnit('pixel_quilt', { quiltSquareIn: 1.5 }, defaults)).toBe(1.5);
+    expect(groutMmFor('mosaic', { groutMm: 3 })).toBe(3);
+    expect(groutMmFor('mosaic', {})).toBe(2);
+    expect(groutMmFor('fuse_bead', { groutMm: 3 })).toBe(0);
+  });
+
+  it('gives new mosaics and quilts their size fields', () => {
+    expect(sizingMeta('mosaic', defaults)).toEqual({
+      tileSizeMm: 20,
+      groutMm: 2,
+      groutColor: 'grey',
+    });
+    expect(
+      sizingMeta('mosaic', defaults, { tileSizeMm: 25, groutMm: 0, groutColor: 'white' }),
+    ).toEqual({ tileSizeMm: 25, groutMm: 0, groutColor: 'white' });
+    expect(sizingMeta('pixel_quilt', defaults, { quiltSquareIn: 1 })).toEqual({ quiltSquareIn: 1 });
+  });
+
+  it('draws bold guides at each tile sheet edge for mosaics', () => {
+    expect(boldLineInterval('mosaic', {})).toBe(15); // 20 mm: 15 x 15 a sheet
+    expect(boldLineInterval('mosaic', { tileSizeMm: 10 })).toBe(29);
+    expect(boardSideFor('mosaic', { tileSizeMm: 25 })).toBe(12);
+    expect(boardSideFor('fuse_bead', { boardPegs: 14 })).toBe(14);
+    expect(boardSideFor('pixel_quilt', {})).toBeNull();
+    expect(boardSideFor('cross_stitch', {})).toBeNull();
+  });
+
+  it('styles the tile view from the grout gap and colour', () => {
+    expect(tileStyleFor('mosaic', {})).toEqual({ groutColor: '#9b9893', groutFraction: 2 / 22 });
+    expect(tileStyleFor('mosaic', { groutColor: 'white' }, 'black')?.groutColor).toBe('#2b2927');
+    expect(tileStyleFor('pixel_quilt', {})).toBeNull();
+  });
+
+  it('notes that mosaic and quilt colours are a DMC reference', () => {
+    expect(paletteNote('mosaic')).toContain('colour reference');
+    expect(paletteNote('pixel_quilt')).toContain('fabric');
+    expect(paletteNote('cross_stitch')).toBeNull();
   });
 });

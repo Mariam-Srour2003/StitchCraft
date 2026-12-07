@@ -1,18 +1,18 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 
-import { BEAD_CATALOGUE_IDS } from '@stitchcraft/color';
+import { BEAD_CATALOGUE_IDS, MOSAIC_TILE_SIZES_MM, QUILT_SQUARE_SIZES_IN } from '@hobbygrid/color';
 import {
   DITHER_MODES,
   DitherMode,
   MAX_PATTERN_DIMENSION,
   PATTERN_TYPE_VALUES,
   PatternType,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 /**
  * Wire DTO for the multipart POST /conversions request. Deliberately
- * separate from @stitchcraft/types' CreateConversionDto: that shape assumes
+ * separate from @hobbygrid/types' CreateConversionDto: that shape assumes
  * a JSON body with a pre-uploaded `sourceImageRef`, whereas this endpoint
  * takes the source image itself as the multipart `file` field, and every
  * other field arrives as a form-data string that needs coercion.
@@ -69,4 +69,24 @@ export class CreateConversionDto {
   @IsOptional()
   @IsIn(BEAD_CATALOGUE_IDS)
   beadCatalogueId?: string;
+
+  /** Tile mosaics: tile side in mm. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn(MOSAIC_TILE_SIZES_MM)
+  tileSizeMm?: number;
+
+  /** Tile mosaics: grout gap in mm. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(10)
+  groutMm?: number;
+
+  /** Pixel quilts: finished square side in inches. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn(QUILT_SQUARE_SIZES_IN)
+  quiltSquareIn?: number;
 }

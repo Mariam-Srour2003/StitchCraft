@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
-import type { ConversionJob, ImageAnalysis } from '@stitchcraft/types';
+import type { ConversionJob, ImageAnalysis } from '@hobbygrid/types';
 
 import { encodeJpeg, loadImageFile } from '@app/core/browser/image-io';
 import { ConversionsApiService } from '@app/data-access/conversions-api.service';
@@ -487,6 +487,80 @@ describe('ConverterComponent', () => {
       'cat.png',
     );
     expect(component['phase']()).toBe('converting');
+  });
+
+  it('offers Mosaic and Pixel quilt as crafts', async () => {
+    await selectPhoto();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Mosaic');
+    expect(text).toContain('Pixel Quilt');
+  });
+
+  it('starts mosaics and quilts on 12 solid colours with cleanup, unless colours were chosen', async () => {
+    await selectPhoto();
+    expect(component['colorCount']()).toBe(24);
+    component.setTargetType('mosaic');
+    expect(component['colorCount']()).toBe(12);
+    expect(component['dither']()).toBe('none');
+    expect(component['cleanup']()).toBe(true);
+    component.setTargetType('cross_stitch');
+    expect(component['colorCount']()).toBe(24);
+    component.setTargetType('pixel_quilt');
+    expect(component['colorCount']()).toBe(12);
+
+    component.setColorCount(18);
+    component.setTargetType('mosaic');
+    expect(component['colorCount']()).toBe(18);
+  });
+
+  it('converts a mosaic with its tile size and grout, and says what the colours stand for', async () => {
+    conversionsApi.create.mockReturnValueOnce(of({ jobId: 'job-1' }));
+    conversionsApi.get.mockReturnValue(of(makeJob()));
+    await selectPhoto();
+    component.setTargetType('mosaic');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Width (tiles)');
+    expect(el.textContent).toContain('Tile size');
+    expect(el.textContent).toContain('Grout gap (mm)');
+    expect(el.textContent).toContain('colour reference');
+    const select = el.querySelector('.converter-page__select') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent?.trim())).toEqual([
+      '10 mm',
+      '12 mm',
+      '20 mm',
+      '25 mm',
+    ]);
+    select.value = '10';
+    select.dispatchEvent(new Event('change'));
+    component.setGrout(1.5);
+
+    await component.startConversion();
+    expect(conversionsApi.create.mock.calls[0][2]).toMatchObject({
+      targetType: 'mosaic',
+      colorCount: 12,
+      tileSizeMm: 10,
+      groutMm: 1.5,
+    });
+    // The photo check doesn't take sizes (the API rejects unknown fields).
+    expect(component['conversionParams']()).not.toHaveProperty('tileSizeMm');
+  });
+
+  it('converts a pixel quilt with its finished square size', async () => {
+    conversionsApi.create.mockReturnValueOnce(of({ jobId: 'job-1' }));
+    conversionsApi.get.mockReturnValue(of(makeJob()));
+    await selectPhoto();
+    component.setTargetType('pixel_quilt');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Width (squares)');
+    expect(el.textContent).toContain('2½" finished (cut 3")');
+    component.setQuiltSquare(1.5);
+
+    await component.startConversion();
+    const params = conversionsApi.create.mock.calls[0][2];
+    expect(params).toMatchObject({ targetType: 'pixel_quilt', quiltSquareIn: 1.5 });
+    expect(params).not.toHaveProperty('tileSizeMm');
   });
 
   it('shows an error if starting the upload fails', async () => {

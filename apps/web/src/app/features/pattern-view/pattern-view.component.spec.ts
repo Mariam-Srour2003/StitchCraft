@@ -2,8 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
-import type { Pattern } from '@stitchcraft/types';
-import { encodeGrid } from '@stitchcraft/types';
+import type { Pattern } from '@hobbygrid/types';
+import { encodeGrid } from '@hobbygrid/types';
 
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 
@@ -83,5 +83,71 @@ describe('PatternViewComponent', () => {
     expect(fixture.componentInstance['progress']()).not.toBeNull();
     fixture.componentInstance['showProgress'].set(false);
     expect(fixture.componentInstance['progress']()).toBeNull();
+  });
+
+  describe('mosaic', () => {
+    const mosaic: Pattern = {
+      ...pattern,
+      name: 'Tiles',
+      type: 'mosaic',
+      width: 20,
+      height: 2,
+      grid: encodeGrid([new Array(20).fill(0), new Array(20).fill(1)]),
+      meta: { createdFrom: 'blank', tileSizeMm: 20, groutMm: 2, groutColor: 'white' },
+    };
+
+    it('opens in the tile view with the pattern’s grout colour, which can be changed', async () => {
+      const fixture = await setup(jest.fn().mockReturnValue(of(mosaic)));
+      const c = fixture.componentInstance;
+      expect(c['mode']()).toBe('tile');
+      expect(c['tileStyle']()).toEqual({ groutColor: '#f3f1ec', groutFraction: 2 / 22 });
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Mosaic');
+      expect(text).toContain('20 × 2 tiles');
+      expect(text).toContain('20mm tiles + 2mm grout');
+      expect(text).toContain('Grout');
+      expect(text).toContain('Tile sheets');
+      expect(text).toContain('colour reference');
+      c['groutColor'].set('black');
+      expect(c['tileStyle']()?.groutColor).toBe('#2b2927');
+    });
+
+    it('shows the sheet map', async () => {
+      const fixture = await setup(jest.fn().mockReturnValue(of(mosaic)));
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Sheet map');
+      expect(text).toMatch(/A1\s*columns 1–15, rows 1–2\s*30 tiles/);
+      expect(text).toMatch(/A2\s*columns 16–20, rows 1–2\s*10 tiles/);
+      expect(text).not.toContain('Piecing order');
+    });
+  });
+
+  describe('pixel quilt', () => {
+    const quilt: Pattern = {
+      ...pattern,
+      name: 'Quilt',
+      type: 'pixel_quilt',
+      width: 4,
+      height: 2,
+      grid: encodeGrid([
+        [0, 0, 1, 1],
+        [1, 0, 0, 0],
+      ]),
+      meta: { createdFrom: 'blank', quiltSquareIn: 2.5 },
+    };
+
+    it('shows the cutting list and the row-by-row piecing order', async () => {
+      const fixture = await setup(jest.fn().mockReturnValue(of(quilt)));
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Pixel quilt');
+      expect(text).toContain('4 × 2 squares');
+      expect(text).toContain('Cutting list');
+      expect(text).toContain('A: cut 1 strip 3" × WOF, subcut 5 squares');
+      expect(text).toContain('Piecing order');
+      expect(text).toContain('Row 1: A ×2, B ×2');
+      expect(text).toContain('Row 2: B, A ×3');
+      expect(text).toContain('Strip piecing');
+      expect(text).not.toContain('Sheet map');
+    });
   });
 });

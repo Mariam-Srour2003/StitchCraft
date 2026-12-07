@@ -1,6 +1,6 @@
-import { findBeadCatalogue, findDmcByCode } from '@stitchcraft/color';
-import type { Pattern } from '@stitchcraft/types';
-import { encodeGrid } from '@stitchcraft/types';
+import { findBeadCatalogue, findDmcByCode } from '@hobbygrid/color';
+import type { Pattern } from '@hobbygrid/types';
+import { encodeGrid } from '@hobbygrid/types';
 
 import { buildShoppingList, shoppingListText } from './shopping-list';
 
@@ -90,6 +90,47 @@ describe('buildShoppingList', () => {
       ['Hama Mini H01', 10, 1],
     ]);
     expect(shoppingListText(list)).toContain('- Hama Midi H01 White × 2');
+  });
+
+  it('puts mosaic tiles under tiles, per tile size, in sheets with 10% spare', () => {
+    const tiles = (name: string, cells: number, tileSizeMm?: number): Pattern => ({
+      ...pattern(name, 'mosaic', Array(cells).fill(0)),
+      meta: { createdFrom: 'blank', tileSizeMm },
+    });
+    const list = buildShoppingList(
+      [tiles('a', 100, 20), tiles('b', 104), tiles('c', 10, 10)],
+      () => 99,
+    );
+    expect(list.threads).toEqual([]);
+    expect(list.tiles.map((l) => [l.key, l.count, l.needed, l.toBuy, l.sizeLabel])).toEqual([
+      // 204 tiles of 20 mm + 10% = 225 -> exactly one 15 x 15 sheet
+      ['20 mm 310', 204, 1, 1, '20 mm'],
+      ['10 mm 310', 10, 1, 1, '10 mm'],
+    ]);
+    expect(list.tiles[0].detail).toBe('225 tiles with 10% spare; sheets of 225');
+    expect(shoppingListText(list)).toContain('- 20 mm DMC 310 Black × 1 sheet');
+  });
+
+  it('puts quilt fabric under fabric, with yardage and a cutting line', () => {
+    const quilt = (name: string, cells: number, quiltSquareIn?: number): Pattern => ({
+      ...pattern(name, 'pixel_quilt', Array(cells).fill(0)),
+      meta: { createdFrom: 'blank', quiltSquareIn },
+    });
+    // Same fabric and size across two quilts is cut together: 30 + 16 = 46 squares.
+    const list = buildShoppingList([quilt('a', 30), quilt('b', 16, 2)], () => 0);
+    expect(list.fabric).toHaveLength(1);
+    expect(list.fabric[0]).toMatchObject({
+      key: '2" 310',
+      count: 46,
+      needed: 0.25,
+      toBuy: 0.25,
+      sizeLabel: '2"',
+      detail: 'cut 3 strips 2½" × WOF, subcut 46 squares',
+      patterns: ['a', 'b'],
+    });
+    expect(shoppingListText(list)).toContain(
+      '- DMC 310 Black, 2" squares: 1/4 yd - cut 3 strips 2½" × WOF, subcut 46 squares',
+    );
   });
 
   it('formats a plain-text list', () => {

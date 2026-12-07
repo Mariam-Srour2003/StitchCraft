@@ -1,10 +1,22 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map, startWith } from 'rxjs';
 
-import { BEAD_CATALOGUES, DEFAULT_BEAD_CATALOGUE_ID } from '@stitchcraft/color';
-import { Pattern, PatternType, Project } from '@stitchcraft/types';
+import {
+  BEAD_CATALOGUES,
+  craftProfile,
+  DEFAULT_BEAD_CATALOGUE_ID,
+  DEFAULT_GROUT_COLOR,
+  DEFAULT_GROUT_MM,
+  DEFAULT_QUILT_SQUARE_IN,
+  DEFAULT_TILE_SIZE_MM,
+  formatInches,
+  MOSAIC_TILE_SIZES_MM,
+  QUILT_SQUARE_SIZES_IN,
+} from '@hobbygrid/color';
+import { GroutColor, GROUT_COLOR_VALUES, Pattern, PatternType, Project } from '@hobbygrid/types';
 
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
@@ -79,9 +91,33 @@ export class ProjectsListComponent {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1), Validators.max(200)],
     }),
+    // Mosaics: tile size, grout gap and grout colour.
+    tileSizeMm: new FormControl(DEFAULT_TILE_SIZE_MM, { nonNullable: true }),
+    groutMm: new FormControl(DEFAULT_GROUT_MM, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0), Validators.max(10)],
+    }),
+    groutColor: new FormControl<GroutColor>(DEFAULT_GROUT_COLOR, { nonNullable: true }),
+    // Pixel quilts: finished square size.
+    quiltSquareIn: new FormControl(DEFAULT_QUILT_SQUARE_IN, { nonNullable: true }),
   });
 
+  protected readonly tileSizes = MOSAIC_TILE_SIZES_MM;
+  protected readonly groutColors = GROUT_COLOR_VALUES;
+  protected readonly quiltSquares = QUILT_SQUARE_SIZES_IN.map((inches) => ({
+    value: inches,
+    label: `${formatInches(inches)}" finished (cut ${formatInches(inches + 0.5)}")`,
+  }));
+
   protected readonly beadLines = BEAD_CATALOGUES;
+  /** Which sizing fields the new-pattern form shows: fabric count, drill size or bead line. */
+  protected readonly newPatternSizing = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+      map((type) => craftProfile(type).sizing),
+    ),
+    { requireSync: true },
+  );
   /** Common square pegboards, by pegs along a side (from Perler and Hama). */
   protected readonly boardPresets = BOARD_PRESETS;
 
@@ -136,9 +172,9 @@ export class ProjectsListComponent {
     const projectId = this.newPatternProjectId();
     if (!projectId || this.newPatternForm.invalid) return;
 
-    const { name, type, width, height, fabricCount, drillSizeMm, beadCatalogueId, boardPegs } =
+    const { name, type, width, height, fabricCount, drillSizeMm, ...craft } =
       this.newPatternForm.getRawValue();
-    const meta = sizingMeta(type, { fabricCount, drillSizeMm }, { beadCatalogueId, boardPegs });
+    const meta = sizingMeta(type, { fabricCount, drillSizeMm }, craft);
     const pattern = await firstValueFrom(
       this.patternsApi.create({ projectId, name, type, width, height, meta }),
     );

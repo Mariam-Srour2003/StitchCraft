@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { Backstitch, PaletteEntry, PartialStitch } from '@stitchcraft/types';
+import { Backstitch, PaletteEntry, PartialStitch } from '@hobbygrid/types';
 
 import type { EditorTool } from '@app/domain/editor/tools';
 import { isLineTool, isPartialTool } from '@app/domain/editor/tools';
@@ -73,6 +73,8 @@ export class GridCanvas {
   readonly showCenter = input(false);
   /** Every how many cells to draw a bold guide line; a pegboard's width for fuse beads. */
   readonly boldEvery = input(10);
+  /** Tile mode: grout colour and gap (mosaics); defaults when null. */
+  readonly tileStyle = input<{ groutColor: string; groutFraction: number } | null>(null);
   /** False for read-only viewers: no pointer input, default cursor. */
   readonly interactive = input(true);
   /** Backstitch lines, drawn on an overlay above the cells. */
@@ -137,6 +139,7 @@ export class GridCanvas {
       const highlightIndex = this.highlightIndex();
       const showCenter = this.showCenter();
       const boldEvery = this.boldEvery();
+      const tile = this.tileStyle();
 
       const canvasEl = this.canvasRef().nativeElement;
       const ctx = canvasEl.getContext('2d');
@@ -162,6 +165,8 @@ export class GridCanvas {
         highlightIndex,
         showCenter,
         boldEvery,
+        tile?.groutColor,
+        tile?.groutFraction,
       ].join(':');
       const params: GridRenderParams = {
         grid,
@@ -175,6 +180,7 @@ export class GridCanvas {
         highlightIndex,
         showCenter,
         boldEvery,
+        tile,
       };
 
       const needsFull =

@@ -2,13 +2,19 @@ import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 
-import { DEFAULT_BEAD_CATALOGUE_ID, defaultBoardPegs, findBeadCatalogue } from '@stitchcraft/color';
-import { ConversionParams, PatternMeta } from '@stitchcraft/types';
+import {
+  craftProfile,
+  DEFAULT_BEAD_CATALOGUE_ID,
+  defaultBoardPegs,
+  findBeadCatalogue,
+} from '@hobbygrid/color';
+import { ConversionParams, PatternMeta } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { ImagingService } from '../imaging/imaging.service';
 import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage-adapter';
 import { ConversionsGateway } from './conversion.gateway';
+import { tileAndQuiltMeta } from './craft-meta';
 import { ConversionJobData, ConversionJobResult, CONVERSIONS_QUEUE } from './conversion-job-data';
 
 @Processor(CONVERSIONS_QUEUE)
@@ -63,6 +69,7 @@ export class ConversionsProcessor extends WorkerHost {
           sourceConversionJobId: conversionJobId,
           ...(cleanup ? { conversionCleanup: { ...cleanup } } : {}),
           ...beadMeta(params),
+          ...tileAndQuiltMeta(params),
         },
       },
     });
@@ -133,7 +140,7 @@ export class ConversionsProcessor extends WorkerHost {
 
 /** Fuse-bead patterns remember their bead line and pegboard size. */
 function beadMeta(params: ConversionParams): Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs'> {
-  if (params.targetType !== 'fuse_bead') return {};
+  if (craftProfile(params.targetType).palette !== 'beads') return {};
   const catalogue =
     findBeadCatalogue(params.beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID) ??
     findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);

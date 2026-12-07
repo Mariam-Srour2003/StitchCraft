@@ -8,7 +8,7 @@ import {
   PART_SEGMENT,
   PartialStitch,
   RegionMap,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import {
   colorHexForCell,
@@ -19,7 +19,7 @@ import {
 } from './grid-render-math';
 
 export interface GridRenderParams {
-  /** Decoded grid rows; a cell value of -1 (EMPTY_CELL from @stitchcraft/types) means unpainted. */
+  /** Decoded grid rows; a cell value of -1 (EMPTY_CELL from @hobbygrid/types) means unpainted. */
   grid: readonly (Int16Array | number[])[];
   width: number;
   height: number;
@@ -37,7 +37,12 @@ export interface GridRenderParams {
   regions?: RegionMap;
   /** Every how many cells to draw a bold guide line (default 10; a pegboard's width for beads). */
   boldEvery?: number;
+  /** Tile mode: grout colour and the grout's share of a cell's side. */
+  tile?: { groutColor: string; groutFraction: number } | null;
 }
+
+/** Tile mode without settings: 20 mm tiles with 2 mm mid-grey grout. */
+const DEFAULT_TILE_STYLE = { groutColor: '#9b9893', groutFraction: 2 / 22 };
 
 export interface LineRenderParams {
   width: number;
@@ -180,6 +185,18 @@ export class GridRenderingService {
       ctx.lineTo(cx - r, cy);
       ctx.closePath();
       ctx.fill();
+      return;
+    }
+
+    if (mode === 'tile') {
+      // A square tile seen from above, with half the grout gap on each side
+      // so neighbouring tiles show one full gap between them.
+      const tile = params.tile ?? DEFAULT_TILE_STYLE;
+      ctx.fillStyle = tile.groutColor;
+      ctx.fillRect(left, top, cellSize, cellSize);
+      const inset = (cellSize * tile.groutFraction) / 2;
+      ctx.fillStyle = hex;
+      ctx.fillRect(left + inset, top + inset, cellSize - 2 * inset, cellSize - 2 * inset);
       return;
     }
 
@@ -348,6 +365,8 @@ export class GridRenderingService {
     y2: number,
     bold: boolean,
   ): void {
+    // Tiles show their own grout lines; only the sheet edges are drawn over them.
+    if (!bold && params.mode === 'tile') return;
     ctx.strokeStyle = bold ? params.theme.gridLineBold : params.theme.gridLine;
     ctx.lineWidth = bold ? 1.5 : 0.5;
     ctx.beginPath();

@@ -21,6 +21,7 @@
             [height]="p.height"
             [unitSize]="unitSize()"
             [boardPegs]="boardPegs()"
+            [groutMm]="groutMm()"
           />
         </div>
         <div class="sc-actions sc-no-print">
@@ -85,6 +86,17 @@
           />
           Show progress
         </label>
+        @if (tileStyle() && mode() === 'tile') {
+          <div class="view__grout">
+            <span>Grout</span>
+            <sc-segmented-toggle
+              [options]="groutOptions"
+              [value]="groutColor()"
+              (valueChange)="groutColor.set($event)"
+              ariaLabel="Grout colour"
+            />
+          </div>
+        }
       </div>
 
       <div class="view__body">
@@ -99,6 +111,7 @@
             [progress]="progress()"
             [showCenter]="true"
             [boldEvery]="boldEvery()"
+            [tileStyle]="tileStyle()"
             [interactive]="false"
             [backstitches]="p.meta.backstitches ?? []"
             [partialStitches]="p.meta.partialStitches ?? []"
@@ -110,8 +123,74 @@
             [countLabel]="cellNoun(p.type)"
             [buyLabel]="buyLabel()"
           />
+          @if (paletteNote(); as note) {
+            <p class="sc-muted view__note">{{ note }}</p>
+          }
         </aside>
       </div>
+
+      @if (sheetGuide(); as sheets) {
+        <section class="sc-card view__guide" aria-label="Sheet map">
+          <h2>Sheet map</h2>
+          <p class="sc-muted">
+            Sections of {{ sheets.sheetSide }} × {{ sheets.sheetSide }} tiles, one sheet each,
+            lettered by row and numbered by column. Lay or mount one section at a time; the bold
+            lines on the chart are the sheet edges.
+          </p>
+          <div
+            class="view__sheet-grid"
+            [style.grid-template-columns]="'repeat(' + sheets.across + ', minmax(4.5rem, 1fr))'"
+          >
+            @for (section of sheets.sections; track section.label) {
+              <div class="view__sheet">
+                <strong>{{ section.label }}</strong>
+                <span class="sc-muted"
+                  >columns {{ section.columns.from }}–{{ section.columns.to }}, rows
+                  {{ section.rows.from }}–{{ section.rows.to }}</span
+                >
+                <span>{{ section.tiles }} tiles</span>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      @if (quiltGuide(); as quilt) {
+        <section class="sc-card view__guide" aria-label="Cutting list">
+          <h2>Cutting list</h2>
+          <p class="sc-muted">
+            {{ quilt.finished }}" finished squares, cut {{ quilt.cut }}" (¼" seam allowance each
+            side), from strips across a 42" usable width of fabric (WOF). Fabric is rounded up to
+            the next 1/8 yard.
+          </p>
+          <ul class="view__list">
+            @for (line of quilt.cutting; track line.symbol) {
+              <li>
+                <span class="sc-chip" [style.background]="line.hex"></span>
+                {{ line.text }} - <strong>{{ line.yards }}</strong>
+              </li>
+            }
+          </ul>
+          <p>
+            Fabric in all: <strong>{{ quilt.totalYards }}</strong>
+          </p>
+        </section>
+        <section class="sc-card view__guide" aria-label="Piecing order">
+          <h2>Piecing order</h2>
+          <p class="sc-muted">
+            Sew each row's squares left to right in this order ("A ×3" is three A squares side by
+            side), press, then sew the rows together from the top.
+          </p>
+          <ul class="view__piecing">
+            @for (row of quilt.piecing; track $index) {
+              <li>{{ row }}</li>
+            }
+          </ul>
+          @if (quilt.stripHint; as hint) {
+            <p class="sc-muted">{{ hint }}</p>
+          }
+        </section>
+      }
     </div>
   }
 }
