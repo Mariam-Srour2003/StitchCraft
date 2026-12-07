@@ -1,11 +1,20 @@
-import { defaultBoardPegs, DEFAULT_BEAD_CATALOGUE_ID, findBeadCatalogue } from '@stitchcraft/color';
-import type { BeadCatalogue, PatternMeta, PatternType } from '@stitchcraft/types';
-import { PATTERN_TYPE_VALUES } from '@stitchcraft/types';
+import {
+  canvasMesh,
+  type CraftProfile,
+  craftProfile,
+  CRAFT_PROFILES,
+  defaultBoardPegs,
+  DEFAULT_BEAD_CATALOGUE_ID,
+  findBeadCatalogue,
+} from '@hobbygrid/color';
+import type { BeadCatalogue, PatternMeta, PatternType } from '@hobbygrid/types';
+import { PATTERN_TYPE_VALUES } from '@hobbygrid/types';
 
 /**
- * Per-pattern-type rules, in one place. Every screen that needs "what does
- * a diamond pattern look like / measure in / default to" asks here instead
- * of repeating `type === 'diamond' ? ... : ...` inline.
+ * Per-pattern-type rules for the web app. The facts about each craft live in
+ * its craft profile (`@hobbygrid/color`, crafts/craft-profiles.ts); these
+ * helpers combine a profile with a pattern's own settings, so screens never
+ * compare pattern types inline.
  */
 
 /** How a grid is drawn. */
@@ -17,23 +26,20 @@ export type RenderMode =
   | 'diamond'
   /** A round fuse bead with its centre hole, as placed on a pegboard. */
   | 'bead'
+  /** A soft, rounded tuft: a preview of a latch-hook rug's pile. */
+  | 'pile'
   /** White canvas, outlined regions, one number per region - like a real paint-by-number board. */
   | 'paint-by-number';
 
-export const PATTERN_TYPE_LABELS: Record<PatternType, string> = {
-  cross_stitch: 'Cross-stitch',
-  color_by_number: 'Paint by number',
-  diamond: 'Diamond painting',
-  fuse_bead: 'Fuse beads',
-};
+export const PATTERN_TYPE_LABELS: Record<PatternType, string> = Object.fromEntries(
+  PATTERN_TYPE_VALUES.map((type) => [type, CRAFT_PROFILES[type].label]),
+) as Record<PatternType, string>;
 
 export const PATTERN_TYPES: readonly PatternType[] = PATTERN_TYPE_VALUES;
 
 /** What a single cell is called, for counts in legends and stats. */
-export function cellNoun(type: PatternType): 'Drills' | 'Stitches' | 'Beads' {
-  if (type === 'diamond') return 'Drills';
-  if (type === 'fuse_bead') return 'Beads';
-  return 'Stitches';
+export function cellNoun(type: PatternType): CraftProfile['cellNoun'] {
+  return craftProfile(type).cellNoun;
 }
 
 /** The bead line a fuse-bead pattern uses (Perler when it doesn't say). */
@@ -59,7 +65,7 @@ export function boldLineInterval(
   type: PatternType,
   meta: Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs'>,
 ): number {
-  return type === 'fuse_bead' ? boardPegsFor(meta) : 10;
+  return craftProfile(type).boardGuides ? boardPegsFor(meta) : 10;
 }
 
 /**
@@ -68,10 +74,7 @@ export function boldLineInterval(
  * from). Diamond and paint-by-number have one natural view either way.
  */
 export function defaultRenderMode(type: PatternType, purpose: 'edit' | 'read'): RenderMode {
-  if (type === 'diamond') return 'diamond';
-  if (type === 'fuse_bead') return 'bead';
-  if (type === 'color_by_number') return 'paint-by-number';
-  return purpose === 'edit' ? 'block' : 'symbol';
+  return craftProfile(type).view[purpose];
 }
 
 export interface SizingDefaults {
@@ -85,18 +88,26 @@ export interface SizingDefaults {
  */
 export function physicalUnit(
   type: PatternType,
-  meta: Pick<PatternMeta, 'fabricCount' | 'drillSizeMm' | 'beadCatalogueId'>,
+  meta: Pick<PatternMeta, 'fabricCount' | 'drillSizeMm' | 'beadCatalogueId' | 'meshCount'>,
   defaults: SizingDefaults,
 ): number {
-  if (type === 'diamond') return meta.drillSizeMm ?? defaults.drillSizeMm;
-  if (type === 'fuse_bead') return beadCatalogueFor(meta).beadSizeMm;
-  return meta.fabricCount ?? defaults.fabricCount;
+  switch (craftProfile(type).sizing) {
+    case 'canvas-mesh':
+      return canvasMesh(type, meta.meshCount) ?? defaults.fabricCount;
+    case 'drill-size':
+      return meta.drillSizeMm ?? defaults.drillSizeMm;
+    case 'bead-line':
+      return beadCatalogueFor(meta).beadSizeMm;
+    case 'fabric-count':
+      return meta.fabricCount ?? defaults.fabricCount;
+  }
 }
 
-/** Fuse-bead choices for a new pattern. */
+/** Fuse-bead choices (and, for canvas crafts, the mesh) for a new pattern. */
 export interface BeadSizing {
-  beadCatalogueId: string;
+  beadCatalogueId?: string;
   boardPegs?: number;
+  meshCount?: number;
 }
 
 /** The sizing fields a new pattern of this type should carry in its meta. */
@@ -104,11 +115,40 @@ export function sizingMeta(
   type: PatternType,
   sizing: SizingDefaults,
   beads?: BeadSizing,
-): Pick<PatternMeta, 'fabricCount' | 'drillSizeMm' | 'beadCatalogueId' | 'boardPegs'> {
-  if (type === 'diamond') return { drillSizeMm: sizing.drillSizeMm };
-  if (type === 'fuse_bead') {
-    const meta = { beadCatalogueId: beads?.beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID };
-    return { ...meta, boardPegs: beads?.boardPegs ?? boardPegsFor(meta) };
+): Pick<
+  PatternMeta,
+  'fabricCount' | 'drillSizeMm' | 'beadCatalogueId' | 'boardPegs' | 'meshCount'
+> {
+  switch (craftProfile(type).sizing) {
+    case 'canvas-mesh':
+      return { meshCount: canvasMesh(type, beads?.meshCount) ?? undefined };
+    case 'drill-size':
+      return { drillSizeMm: sizing.drillSizeMm };
+    case 'bead-line': {
+      const meta = { beadCatalogueId: beads?.beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID };
+      return { ...meta, boardPegs: beads?.boardPegs ?? boardPegsFor(meta) };
+    }
+    case 'fabric-count':
+      return { fabricCount: sizing.fabricCount };
   }
-  return { fabricCount: sizing.fabricCount };
+}
+
+/** Whether a pattern of this type uses fuse beads (bead line, boards, bead colours). */
+export function usesBeads(type: PatternType): boolean {
+  return craftProfile(type).palette === 'beads';
+}
+
+/** Canvas meshes (holes per inch) to offer for a craft; empty for crafts not sized by canvas. */
+export function canvasMeshOptions(type: PatternType): readonly number[] {
+  return craftProfile(type).canvas?.meshes ?? [];
+}
+
+/** Whether a pattern of this type can have half and quarter stitches. */
+export function hasPartialStitches(type: PatternType): boolean {
+  return craftProfile(type).partialStitches;
+}
+
+/** Whether a pattern of this type is painted in regions (paint by number). */
+export function paintsRegions(type: PatternType): boolean {
+  return craftProfile(type).converter.paintRegions;
 }

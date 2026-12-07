@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
-import type { ConversionJob, ImageAnalysis } from '@stitchcraft/types';
+import type { ConversionJob, ImageAnalysis } from '@hobbygrid/types';
 
 import { encodeJpeg, loadImageFile } from '@app/core/browser/image-io';
 import { ConversionsApiService } from '@app/data-access/conversions-api.service';
@@ -289,6 +289,51 @@ describe('ConverterComponent', () => {
 
     component.setTargetType('cross_stitch');
     expect(component['conversionParams']()).not.toHaveProperty('beadCatalogueId');
+  });
+
+  it('starts latch hook with few colours and no blending, and says the colours are a reference', async () => {
+    await selectPhoto();
+    expect(component['colorCount']()).toBe(24);
+    component.setTargetType('latch_hook');
+    fixture.detectChanges();
+    expect(component['colorCount']()).toBe(10);
+    expect(component['dither']()).toBe('none');
+    expect(component['allowsBlending']()).toBe(false);
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('Width (knots)');
+    expect(text).toContain('closest stranded-cotton');
+    expect(component['conversionParams']()).toMatchObject({
+      targetType: 'latch_hook',
+      colorCount: 10,
+      cleanup: true,
+    });
+
+    component.setTargetType('cross_stitch');
+    fixture.detectChanges();
+    expect(component['colorCount']()).toBe(24);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'closest stranded-cotton',
+    );
+  });
+
+  it('keeps a colour count the user chose when switching craft', async () => {
+    await selectPhoto();
+    component.setColorCount(16);
+    component.setTargetType('latch_hook');
+    expect(component['colorCount']()).toBe(16);
+  });
+
+  it('converts needlepoint without blending by default, but allows it', async () => {
+    await selectPhoto();
+    component.setTargetType('needlepoint');
+    fixture.detectChanges();
+    expect(component['dither']()).toBe('none');
+    expect(component['allowsBlending']()).toBe(true);
+    expect(component['colorCount']()).toBe(24);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Width (stitches)');
+    const labels = component['targetTypeOptions'].map((o) => o.label);
+    expect(labels).toContain('Needlepoint');
+    expect(labels).toContain('Latch Hook');
   });
 
   it('offers colour blending for every craft but paint by number', async () => {

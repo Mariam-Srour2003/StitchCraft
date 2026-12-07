@@ -8,7 +8,7 @@ import {
   PART_SEGMENT,
   PartialStitch,
   RegionMap,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import {
   colorHexForCell,
@@ -19,7 +19,7 @@ import {
 } from './grid-render-math';
 
 export interface GridRenderParams {
-  /** Decoded grid rows; a cell value of -1 (EMPTY_CELL from @stitchcraft/types) means unpainted. */
+  /** Decoded grid rows; a cell value of -1 (EMPTY_CELL from @hobbygrid/types) means unpainted. */
   grid: readonly (Int16Array | number[])[];
   width: number;
   height: number;
@@ -195,6 +195,20 @@ export class GridRenderingService {
       ctx.arc(cx, cy, cellSize * 0.45, 0, Math.PI * 2);
       ctx.arc(cx, cy, cellSize * 0.18, 0, Math.PI * 2, true);
       ctx.fill('evenodd');
+      return;
+    }
+
+    if (mode === 'pile') {
+      // Latch-hook pile from above: each knot a soft rounded tuft that
+      // nearly touches its neighbours, over the pale rug canvas.
+      ctx.fillStyle = theme.paintedCellFill;
+      ctx.fillRect(left, top, cellSize, cellSize);
+      const inset = cellSize * 0.04;
+      const side = cellSize - 2 * inset;
+      ctx.fillStyle = hex;
+      ctx.beginPath();
+      ctx.roundRect(left + inset, top + inset, side, side, side * 0.4);
+      ctx.fill();
       return;
     }
 

@@ -7,7 +7,7 @@ import {
   materialColumnLabel,
   planRareColorMerge,
   srgbToLab,
-} from '@stitchcraft/color';
+} from '@hobbygrid/color';
 import {
   Backstitch,
   backstitchLengthByIndex,
@@ -25,7 +25,7 @@ import {
   Pattern,
   remapCells,
   removeStrayStitches,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
@@ -76,7 +76,11 @@ import {
   rectPoints,
   Symmetry,
 } from '@app/domain/grid/shapes';
-import { defaultRenderMode, RenderMode } from '@app/domain/pattern/pattern-rules';
+import {
+  defaultRenderMode,
+  hasPartialStitches,
+  RenderMode,
+} from '@app/domain/pattern/pattern-rules';
 import {
   blankProgress,
   decodeProgress,
@@ -205,7 +209,7 @@ export class EditorStore {
       palette.length,
     );
     const type = this.typeSignal();
-    const fabricCount = this.metaSignal().fabricCount;
+    const { fabricCount, meshCount } = this.metaSignal();
     const strands = this.settings.strands();
     const lineLengths = backstitchLengthByIndex(this.backstitchesSignal(), palette.length);
     const partials = partialThreadByIndex(this.partialsSignal(), palette.length);
@@ -215,6 +219,7 @@ export class EditorStore {
       done: done[i],
       buy: estimateMaterial(type, counts[i], {
         fabricCount,
+        meshCount,
         strands,
         backstitchLength: lineLengths[i],
         partialStitches: partials[i],
@@ -595,7 +600,7 @@ export class EditorStore {
     const tool = this.toolSignal();
     const paletteIndex = this.selectedPaletteIndexSignal();
     // Partial stitches are a cross-stitch technique; drills and paint have no halves.
-    if (!isPartialTool(tool) || paletteIndex === null || this.typeSignal() !== 'cross_stitch') {
+    if (!isPartialTool(tool) || paletteIndex === null || !hasPartialStitches(this.typeSignal())) {
       return;
     }
     const at = partAt(

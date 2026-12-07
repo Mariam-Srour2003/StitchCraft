@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { backstitchLength, ExportResponse, isDmcColor } from '@stitchcraft/types';
+import { backstitchLength, ExportResponse, isDmcColor } from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
@@ -25,8 +25,12 @@ import {
   boardPegsFor,
   boldLineInterval,
   cellNoun,
+  hasPartialStitches,
+  paintsRegions,
   physicalUnit,
+  usesBeads,
 } from '@app/domain/pattern/pattern-rules';
+import { beadStructure } from '@app/domain/pattern/bead-structure';
 import { BeadColorSearchComponent } from '@app/shared/bead-color-search/bead-color-search.component';
 import { GridCanvas, GridCanvasTool } from '@app/shared/canvas/grid-canvas';
 import {
@@ -85,6 +89,7 @@ const MODE_OPTIONS: SegmentedToggleOption<RenderMode>[] = [
   { value: 'block', label: 'Block' },
   { value: 'diamond', label: 'Diamond' },
   { value: 'bead', label: 'Bead' },
+  { value: 'pile', label: 'Pile' },
   { value: 'symbol', label: 'Symbol' },
   { value: 'number', label: 'Number' },
   { value: 'paint-by-number', label: 'Paint #' },
@@ -177,14 +182,38 @@ export class EditorComponent {
     boldLineInterval(this.store.type(), this.store.meta()),
   );
 
+  /** Half and quarter stitches exist only for crafts that have them (cross-stitch). */
+  protected readonly hasPartialStitches = computed(() => hasPartialStitches(this.store.type()));
+  /** Paint-by-number patterns get the region tidy controls. */
+  protected readonly paintsRegions = computed(() => paintsRegions(this.store.type()));
+
   /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
   protected readonly boardPegs = computed(() =>
-    this.store.type() === 'fuse_bead' ? boardPegsFor(this.store.meta()) : null,
+    usesBeads(this.store.type()) ? boardPegsFor(this.store.meta()) : null,
   );
+
+  /**
+   * Fuse beads: will it hold together once ironed? Beads fuse only where
+   * their sides touch, so lone and corner-only beads fall off.
+   */
+  protected readonly beadCheck = computed(() => {
+    if (!usesBeads(this.store.type())) return null;
+    const { loose, pieces } = beadStructure(
+      this.store.grid(),
+      this.store.width(),
+      this.store.height(),
+    );
+    const shown = loose.slice(0, 6).map((c) => `column ${c.x + 1}, row ${c.y + 1}`);
+    return {
+      loose: loose.length,
+      pieces,
+      where: shown.join('; ') + (loose.length > shown.length ? '; …' : ''),
+    };
+  });
 
   /** The bead line a fuse-bead pattern draws its colours from. */
   protected readonly beadCatalogue = computed(() =>
-    this.store.type() === 'fuse_bead' ? beadCatalogueFor(this.store.meta()) : null,
+    usesBeads(this.store.type()) ? beadCatalogueFor(this.store.meta()) : null,
   );
 
   protected readonly paletteDmcCodes = computed(() =>
@@ -408,7 +437,7 @@ export class EditorComponent {
         return this.save();
       case 'tool':
         // D/Q (half/quarter stitch) only exist for cross-stitch patterns, like their buttons.
-        if (isPartialTool(action.tool) && this.store.type() !== 'cross_stitch') return;
+        if (isPartialTool(action.tool) && !hasPartialStitches(this.store.type())) return;
         return this.selectTool(action.tool);
       case 'toggle-highlight': {
         const index = this.store.selectedPaletteIndex();

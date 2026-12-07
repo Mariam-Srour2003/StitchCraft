@@ -1,6 +1,7 @@
 import {
   assignSymbols,
   beadColorsForConversion,
+  craftProfile,
   createNearestColorMatcher,
   ditherToPalette,
   DEFAULT_BEAD_CATALOGUE_ID,
@@ -12,7 +13,7 @@ import {
   nearestDmc,
   planRareColorMerge,
   srgbToLab,
-} from '@stitchcraft/color';
+} from '@hobbygrid/color';
 import type {
   DitherMode,
   DmcColor,
@@ -20,7 +21,7 @@ import type {
   PaletteEntry,
   PatternType,
   Rgb,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 import {
   countDecodedCells,
   EMPTY_CELL,
@@ -28,7 +29,7 @@ import {
   mergeSmallRegions,
   remapCells,
   removeStrayStitches,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 export interface BuildGridOptions {
   /**
@@ -59,7 +60,7 @@ export function conversionCatalogue(
   targetType: PatternType | undefined,
   beadCatalogueId: string | undefined,
 ): readonly DmcColor[] {
-  if (targetType !== 'fuse_bead') return DMC_COLORS;
+  if (!targetType || craftProfile(targetType).palette !== 'beads') return DMC_COLORS;
   const catalogue =
     findBeadCatalogue(beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID) ??
     findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);
@@ -72,7 +73,8 @@ export function effectiveDither(
   targetType: PatternType | undefined,
   dither: DitherMode | undefined,
 ): DitherMode {
-  return targetType === 'color_by_number' ? 'none' : (dither ?? 'none');
+  if (targetType && !craftProfile(targetType).converter.allowsDither) return 'none';
+  return dither ?? 'none';
 }
 
 export interface CleanupReport {
@@ -106,6 +108,21 @@ export function minCellsPerColor(cellCount: number): number {
  */
 export function minPaintAreaCells(cellCount: number): number {
   return Math.max(4, Math.round(cellCount / 2500));
+}
+
+/**
+ * Smallest area cleanup keeps for a craft, or undefined when cleanup only
+ * removes lone cells: paint by number keeps paintable areas, and crafts
+ * with a `cleanupMinRegion` (latch hook) clear specks smaller than that.
+ */
+export function cleanupMinRegionSize(
+  targetType: PatternType | undefined,
+  cellCount: number,
+): number | undefined {
+  if (!targetType) return undefined;
+  const { paintRegions, cleanupMinRegion } = craftProfile(targetType).converter;
+  if (paintRegions) return minPaintAreaCells(cellCount);
+  return cleanupMinRegion;
 }
 
 /**

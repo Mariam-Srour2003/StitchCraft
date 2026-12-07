@@ -1,5 +1,6 @@
 import {
   boldLineInterval,
+  canvasMeshOptions,
   cellNoun,
   defaultRenderMode,
   physicalUnit,
@@ -51,5 +52,29 @@ describe('pattern rules', () => {
     expect(cellNoun('diamond')).toBe('Drills');
     expect(cellNoun('cross_stitch')).toBe('Stitches');
     expect(cellNoun('fuse_bead')).toBe('Beads');
+  });
+
+  it("sizes canvas crafts by canvas mesh, falling back to the craft's usual mesh", () => {
+    expect(physicalUnit('needlepoint', {}, defaults)).toBe(13);
+    expect(physicalUnit('needlepoint', { meshCount: 18 }, defaults)).toBe(18);
+    expect(physicalUnit('latch_hook', {}, defaults)).toBe(3.75);
+    expect(physicalUnit('latch_hook', { meshCount: 5, fabricCount: 14 }, defaults)).toBe(5);
+    expect(sizingMeta('needlepoint', defaults)).toEqual({ meshCount: 13 });
+    expect(sizingMeta('latch_hook', defaults, { meshCount: 5 })).toEqual({ meshCount: 5 });
+  });
+
+  it('offers the meshes each canvas craft is sold in', () => {
+    expect(canvasMeshOptions('needlepoint')).toEqual([10, 12, 13, 14, 18]);
+    expect(canvasMeshOptions('latch_hook')).toEqual([3.75, 5]);
+    expect(canvasMeshOptions('cross_stitch')).toEqual([]);
+  });
+
+  it('edits canvas crafts in blocks; reads needlepoint as symbols and latch hook as pile', () => {
+    expect(defaultRenderMode('needlepoint', 'edit')).toBe('block');
+    expect(defaultRenderMode('needlepoint', 'read')).toBe('symbol');
+    expect(defaultRenderMode('latch_hook', 'edit')).toBe('block');
+    expect(defaultRenderMode('latch_hook', 'read')).toBe('pile');
+    expect(cellNoun('needlepoint')).toBe('Stitches');
+    expect(cellNoun('latch_hook')).toBe('Knots');
   });
 });

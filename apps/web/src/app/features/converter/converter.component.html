@@ -143,7 +143,7 @@
             />
           </div>
 
-          @if (targetType() === 'fuse_bead') {
+          @if (usesBeads()) {
             <label class="converter-page__field">
               <span>Bead line</span>
               <select
@@ -203,6 +203,9 @@
             [value]="colorCount()"
             (valueChange)="setColorCount($event)"
           />
+          @if (colourNote(); as note) {
+            <small class="converter-page__hint">{{ note }}</small>
+          }
 
           <label class="converter-page__check">
             <input
@@ -226,7 +229,7 @@
             >
           </label>
 
-          @if (targetType() !== 'color_by_number') {
+          @if (allowsBlending()) {
             <div class="converter-page__field">
               <span>Colour blending</span>
               <sc-segmented-toggle

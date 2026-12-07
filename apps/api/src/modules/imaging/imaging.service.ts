@@ -8,16 +8,16 @@ import {
   ImageAnalysis,
   PatternType,
   VisionAdvice,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { AI_PROVIDER, AiProvider } from './ai-provider';
 import { analyzeImage } from './analyze-image';
 import {
   buildGridFromPixels,
   BuildGridResult,
+  cleanupMinRegionSize,
   conversionCatalogue,
   effectiveDither,
-  minPaintAreaCells,
 } from './build-grid-from-pixels';
 import { stitchPixels } from './stitch-pixels';
 
@@ -63,10 +63,7 @@ export class ImagingService {
       cleanup: opts.cleanup,
       dither: effectiveDither(opts.targetType, opts.dither),
       catalogue: conversionCatalogue(opts.targetType, opts.beadCatalogueId),
-      minRegionSize:
-        opts.targetType === 'color_by_number'
-          ? minPaintAreaCells(opts.width * opts.height)
-          : undefined,
+      minRegionSize: cleanupMinRegionSize(opts.targetType, opts.width * opts.height),
     });
   }
 

@@ -1,5 +1,5 @@
-import type { Pattern } from '@stitchcraft/types';
-import { encodeGrid } from '@stitchcraft/types';
+import type { Pattern } from '@hobbygrid/types';
+import { encodeGrid } from '@hobbygrid/types';
 
 import { buildMaterialsListCsv } from './build-materials-list';
 
@@ -93,6 +93,37 @@ describe('buildMaterialsListCsv', () => {
     );
     expect(csv.split('\r\n')[0]).toBe('Symbol,Hama Code,Name,Hex,Count,Bead packs');
     expect(csv).toContain('A,H01,White,#E5ECF1,3,1');
+  });
+
+  it('estimates needlepoint yarn in yards at the pattern mesh', () => {
+    // 100 x 100 stitches of black on 10-mesh = 100 sq in -> 150 yd + 10% = 165 yd
+    const csv = buildMaterialsListCsv(
+      makePattern({
+        type: 'needlepoint',
+        width: 100,
+        height: 100,
+        palette: [makePattern().palette[0]],
+        grid: encodeGrid(Array.from({ length: 100 }, () => new Array(100).fill(0))),
+        meta: { createdFrom: 'blank', meshCount: 10 },
+      }),
+    );
+    expect(csv.split('\r\n')[0]).toBe('Symbol,DMC Code,Name,Hex,Count,Yarn (yards)');
+    expect(csv).toContain('A,310,Black,#000000,10000,165');
+  });
+
+  it('buys latch-hook yarn in packs of 320 with 5% spare', () => {
+    // 305 knots * 1.05 = 320.25 pieces -> 2 packs
+    const csv = buildMaterialsListCsv(
+      makePattern({
+        type: 'latch_hook',
+        width: 305,
+        height: 1,
+        palette: [makePattern().palette[0]],
+        grid: encodeGrid([new Array(305).fill(0)]),
+      }),
+    );
+    expect(csv.split('\r\n')[0]).toBe('Symbol,DMC Code,Name,Hex,Count,Yarn packs');
+    expect(csv).toContain('A,310,Black,#000000,305,2');
   });
 
   it('has no buy column for color-by-number (painted, not bought by count)', () => {
