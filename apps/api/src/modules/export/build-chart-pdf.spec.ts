@@ -1,7 +1,9 @@
+import { inflateSync } from 'node:zlib';
+
 import type { Pattern } from '@hobbygrid/types';
 import { encodeGrid } from '@hobbygrid/types';
 
-import { buildChartPdf } from './build-chart-pdf';
+import { buildChartPdf, chartPdfLayout, finishedSizeNote } from './build-chart-pdf';
 
 function makePattern(overrides: Partial<Pattern> = {}): Pattern {
   return {
@@ -113,5 +115,129 @@ describe('buildChartPdf', () => {
     );
     expect(knit.subarray(0, 5).toString('latin1')).toBe('%PDF-');
     expect((knit.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThan(5);
+  });
+
+  describe('cell shape', () => {
+    const pageCount = (buffer: Buffer) =>
+      (buffer.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length;
+
+    /** Every page content stream, inflated, joined. */
+    function contentStreams(buffer: Buffer): string {
+      const raw = buffer.toString('latin1');
+      const out: string[] = [];
+      const re = /(?<!end)stream\r?\n/g;
+      let match: RegExpExecArray | null;
+      while ((match = re.exec(raw))) {
+        const start = match.index + match[0].length;
+        const end = raw.indexOf('endstream', start);
+        if (end < 0) break;
+        const bytes = buffer.subarray(start, end);
+        try {
+          out.push(inflateSync(bytes).toString('latin1'));
+        } catch {
+          // not a Flate stream (fonts etc.)
+        }
+        re.lastIndex = end;
+      }
+      return out.join('\n');
+    }
+
+    /** Filled cell rectangles ("x y w h re") whose size is w x h. */
+    function rectsOfSize(streams: string, w: string, h: string): number {
+      return (streams.match(new RegExp(`[\\d.]+ [\\d.]+ ${w} ${h} re`, 'g')) ?? []).length;
+    }
+
+    function fullGrid(width: number, height: number) {
+      return encodeGrid(Array.from({ length: height }, () => new Array(width).fill(0)));
+    }
+
+    it('square crafts keep the old layout: 14 pt cells, 37 x 48 per page, same page count', async () => {
+      for (const type of ['cross_stitch', 'diamond', 'fuse_bead', 'color_by_number'] as const) {
+        const layout = chartPdfLayout(
+          makePattern({ type, width: 60, height: 60, meta: { createdFrom: 'blank' } }),
+        );
+        expect(layout).toMatchObject({
+          cellWidth: 14,
+          cellHeight: 14,
+          cellsPerPageX: 37,
+          cellsPerPageY: 48,
+          originX: 54,
+          originY: 60,
+          tilesX: 2,
+          tilesY: 2,
+          totalTiles: 4,
+        });
+      }
+      // Even a gauge saved on a square-celled pattern changes nothing.
+      expect(
+        chartPdfLayout(
+          makePattern({ meta: { createdFrom: 'blank', stitchGauge: 20, rowGauge: 28 } }),
+        ),
+      ).toMatchObject({ cellWidth: 14, cellHeight: 14 });
+
+      const cross = await buildChartPdf(
+        makePattern({ width: 60, height: 60, grid: fullGrid(60, 60) }),
+      );
+      expect(pageCount(cross)).toBe(4 + 1); // chart pages + legend
+      const streams = contentStreams(cross);
+      expect(rectsOfSize(streams, '14', '14')).toBeGreaterThanOrEqual(60 * 60);
+      expect(streams).toContain('54 60 14 14 re');
+    });
+
+    it('knitting draws cells rows:stitches wide (19.6 x 14 pt at 20 x 28)', async () => {
+      const knit = makePattern({
+        type: 'knit_colorwork',
+        width: 30,
+        height: 10,
+        grid: fullGrid(30, 10),
+        meta: { createdFrom: 'blank', stitchGauge: 20, rowGauge: 28 },
+      });
+      const layout = chartPdfLayout(knit);
+      expect(layout.cellWidth / layout.cellHeight).toBeCloseTo(28 / 20);
+      expect(layout.cellsPerPageX).toBe(26);
+      expect(layout.totalTiles).toBe(2);
+
+      const buffer = await buildChartPdf(knit);
+      // 2 chart pages + legend + row instructions
+      expect(pageCount(buffer)).toBe(4);
+      const streams = contentStreams(buffer);
+      expect(rectsOfSize(streams, '19.6', '14')).toBe(30 * 10);
+      // The only square left is the legend's colour swatch.
+      expect(rectsOfSize(streams, '14', '14')).toBe(knit.palette.length);
+      expect(streams).toContain('54 60 19.6 14 re');
+      // Second cell of the first row starts one stitch width along.
+      expect(streams).toContain('73.6 60 19.6 14 re');
+    });
+
+    it("follows the pattern's own gauge", () => {
+      const layout = chartPdfLayout(
+        makePattern({
+          type: 'knit_colorwork',
+          meta: { createdFrom: 'blank', stitchGauge: 22, rowGauge: 33 },
+        }),
+      );
+      expect(layout.cellHeight).toBe(14);
+      expect(layout.cellWidth).toBeCloseTo(21);
+    });
+
+    it('states the finished size when the pattern stores a gauge', () => {
+      const note = finishedSizeNote(
+        makePattern({
+          type: 'knit_colorwork',
+          width: 40,
+          height: 56,
+          meta: { createdFrom: 'blank', stitchGauge: 20, rowGauge: 28 },
+        }),
+      );
+      expect(note).toContain('20 sts x 28 rows per 10 cm');
+      expect(note).toContain('20.0 x 20.0 cm');
+      expect(note).toContain('7.9 x 7.9 in');
+      expect(finishedSizeNote(makePattern({ type: 'knit_colorwork' }))).toBeNull();
+      expect(
+        finishedSizeNote(
+          makePattern({ meta: { createdFrom: 'blank', stitchGauge: 20, rowGauge: 28 } }),
+        ),
+      ).toBeNull();
+    });
   });
 });
