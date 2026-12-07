@@ -24,19 +24,22 @@ import {
   timer,
 } from 'rxjs';
 
-import { BEAD_CATALOGUES, DEFAULT_BEAD_CATALOGUE_ID } from '@stitchcraft/color';
+import { BEAD_CATALOGUES, craftProfile, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
 import {
   AdviceFix,
   AnalyzeImageParams,
+  ColorSet,
   DitherMode,
   ImageAnalysis,
   MAX_PATTERN_DIMENSION,
+  PATTERN_TYPE_VALUES,
   PatternType,
   RelativeBox,
   VisionAdvice,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { encodeJpeg, loadImageFile } from '@app/core/browser/image-io';
+import { ColorSetsApiService } from '@app/data-access/color-sets-api.service';
 import { ConversionsApiService } from '@app/data-access/conversions-api.service';
 import {
   applyEdits,
@@ -52,7 +55,7 @@ import {
   RgbaImage,
   Rotation,
 } from '@app/domain/image/image-ops';
-import { cellNoun } from '@app/domain/pattern/pattern-rules';
+import { cellNoun, usesBeads } from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
 import { FileDrop } from '@app/shared/ui/file-drop/file-drop';
 import { IconButton } from '@app/shared/ui/icon-button/icon-button';
@@ -66,12 +69,9 @@ import { Slider } from '@app/shared/ui/slider/slider';
 import { AdviceState, PhotoAdvice } from './photo-advice/photo-advice';
 import { FaceMarker, PhotoCropper } from './photo-cropper/photo-cropper';
 
-const TARGET_TYPE_OPTIONS: SegmentedToggleOption<PatternType>[] = [
-  { value: 'cross_stitch', label: 'Cross-Stitch' },
-  { value: 'color_by_number', label: 'Color by Number' },
-  { value: 'diamond', label: 'Diamond' },
-  { value: 'fuse_bead', label: 'Fuse Beads' },
-];
+const TARGET_TYPE_OPTIONS: SegmentedToggleOption<PatternType>[] = PATTERN_TYPE_VALUES.map(
+  (type) => ({ value: type, label: craftProfile(type).shortLabel }),
+);
 
 const DITHER_OPTIONS: SegmentedToggleOption<DitherMode>[] = [
   { value: 'none', label: 'Off' },
@@ -81,7 +81,7 @@ const DITHER_OPTIONS: SegmentedToggleOption<DitherMode>[] = [
 
 /** Blending suits crafts placed piece by piece; stitching wants solid areas. */
 function defaultDither(type: PatternType): DitherMode {
-  return type === 'diamond' || type === 'fuse_bead' ? 'light' : 'none';
+  return craftProfile(type).converter.defaultDither;
 }
 
 /** Bead lines to convert into, e.g. "Hama Midi (5 mm)". */
@@ -150,6 +150,7 @@ export class ConverterComponent {
   readonly projectId = input.required<string>();
 
   private readonly conversionsApi = inject(ConversionsApiService);
+  private readonly colorSetsApi = inject(ColorSetsApiService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly analysisDebounceMs = inject(ANALYSIS_DEBOUNCE_MS);
@@ -181,8 +182,34 @@ export class ConverterComponent {
   protected readonly cleanup = signal(true);
   protected readonly dither = signal<DitherMode>('none');
   protected readonly beadCatalogueId = signal(DEFAULT_BEAD_CATALOGUE_ID);
+  /** The user's own colour sets, for the "Colours" choice. */
+  protected readonly colorSets = signal<ColorSet[]>([]);
+  /** '' = the craft's own colours (DMC thread or the bead line); otherwise a colour set id. */
+  protected readonly colorSetId = signal('');
+  /** The chosen craft may be converted with the user's own colours. */
+  protected readonly allowsCustomColors = computed(
+    () => craftProfile(this.targetType()).allowsCustomColors,
+  );
+  /** The colour set in use, if any (only for crafts that allow one). */
+  protected readonly chosenColorSet = computed(() => {
+    const id = this.colorSetId();
+    if (!id || !this.allowsCustomColors()) return null;
+    return this.colorSets().find((s) => s.id === id) ?? null;
+  });
+  /** What "the craft's own colours" means for the chosen craft. */
+  protected readonly defaultColoursLabel = computed(() => {
+    if (!this.usesBeads()) return 'DMC thread colours';
+    const line = BEAD_LINE_OPTIONS.find((l) => l.id === this.beadCatalogueId());
+    return `${line?.label ?? 'Bead line'} colours`;
+  });
   /** What one cell is, for the size labels: stitches, drills or beads. */
   protected readonly cellWord = computed(() => cellNoun(this.targetType()).toLowerCase());
+  /** The chosen craft matches against a bead line, so the bead-line picker shows. */
+  protected readonly usesBeads = computed(() => usesBeads(this.targetType()));
+  /** The chosen craft may blend colours (paint by number may not). */
+  protected readonly allowsBlending = computed(
+    () => craftProfile(this.targetType()).converter.allowsDither,
+  );
   /** Once the user picks a blending level, changing pattern type stops resetting it. */
   private ditherChosen = false;
 
@@ -246,6 +273,14 @@ export class ConverterComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(({ enabled }) => this.visionEnabled.set(enabled));
+
+    this.colorSetsApi
+      .list()
+      .pipe(
+        catchError(() => of([] as ColorSet[])),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((sets) => this.colorSets.set(sets));
 
     this.analysisRequests
       .pipe(
@@ -375,6 +410,12 @@ export class ConverterComponent {
 
   setBeadCatalogue(id: string): void {
     this.beadCatalogueId.set(id);
+    this.requestAnalysis();
+  }
+
+  /** '' for the craft's own colours, or one of the user's colour sets. */
+  setColorSet(id: string): void {
+    this.colorSetId.set(id);
     this.requestAnalysis();
   }
 
@@ -540,7 +581,8 @@ export class ConverterComponent {
       enhance: this.enhance(),
       cleanup: this.cleanup(),
       dither: this.dither(),
-      ...(this.targetType() === 'fuse_bead' ? { beadCatalogueId: this.beadCatalogueId() } : {}),
+      ...(this.usesBeads() ? { beadCatalogueId: this.beadCatalogueId() } : {}),
+      ...(this.chosenColorSet() ? { colorSetId: this.colorSetId() } : {}),
     };
   }
 

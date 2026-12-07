@@ -2,10 +2,16 @@ import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 
-import { DEFAULT_BEAD_CATALOGUE_ID, defaultBoardPegs, findBeadCatalogue } from '@stitchcraft/color';
-import { ConversionParams, PatternMeta } from '@stitchcraft/types';
+import {
+  craftProfile,
+  DEFAULT_BEAD_CATALOGUE_ID,
+  defaultBoardPegs,
+  findBeadCatalogue,
+} from '@hobbygrid/color';
+import { ConversionParams, PatternMeta } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
+import { ColorSetsService } from '../color-sets/color-sets.service';
 import { ImagingService } from '../imaging/imaging.service';
 import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage-adapter';
 import { ConversionsGateway } from './conversion.gateway';
@@ -20,6 +26,7 @@ export class ConversionsProcessor extends WorkerHost {
     private readonly imaging: ImagingService,
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
     private readonly gateway: ConversionsGateway,
+    private readonly colorSets: ColorSetsService,
   ) {
     super();
   }
@@ -34,6 +41,15 @@ export class ConversionsProcessor extends WorkerHost {
     await job.updateProgress(10);
     const imageBuffer = await this.storage.get(params.sourceImageRef);
 
+    // Checked again here: the set may have been deleted since the job was queued.
+    const colorSet = params.colorSetId
+      ? await this.colorSets.resolveForConversion(
+          conversionJob.userId,
+          params.colorSetId,
+          params.targetType,
+        )
+      : undefined;
+
     await job.updateProgress(25);
     const { palette, grid, cleanup } = await this.imaging.convertImageToGrid(imageBuffer, {
       width: params.width,
@@ -45,6 +61,7 @@ export class ConversionsProcessor extends WorkerHost {
       cleanup: params.cleanup,
       dither: params.dither,
       beadCatalogueId: params.beadCatalogueId,
+      colorSet,
       targetType: params.targetType,
     });
 
@@ -133,7 +150,7 @@ export class ConversionsProcessor extends WorkerHost {
 
 /** Fuse-bead patterns remember their bead line and pegboard size. */
 function beadMeta(params: ConversionParams): Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs'> {
-  if (params.targetType !== 'fuse_bead') return {};
+  if (craftProfile(params.targetType).palette !== 'beads') return {};
   const catalogue =
     findBeadCatalogue(params.beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID) ??
     findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);

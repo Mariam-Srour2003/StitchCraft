@@ -1,3 +1,4 @@
+import { craftProfile } from '@hobbygrid/color';
 import { Inject, Injectable } from '@nestjs/common';
 
 import sharp from 'sharp';
@@ -5,10 +6,11 @@ import sharp from 'sharp';
 import {
   AnalyzeImageParams,
   DitherMode,
+  DmcColor,
   ImageAnalysis,
   PatternType,
   VisionAdvice,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { AI_PROVIDER, AiProvider } from './ai-provider';
 import { analyzeImage } from './analyze-image';
@@ -35,6 +37,11 @@ export interface ConvertImageOptions {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against. */
   beadCatalogueId?: string;
+  /**
+   * The user's own colour set, resolved to colours (the caller checks it
+   * is theirs). Used instead of DMC or the bead line when the craft allows.
+   */
+  colorSet?: readonly DmcColor[];
   /** Paint by number also merges areas too small to paint when cleaning up. */
   targetType?: PatternType;
 }
@@ -62,9 +69,9 @@ export class ImagingService {
     return buildGridFromPixels(pixels, opts.width, opts.height, opts.colorCount, {
       cleanup: opts.cleanup,
       dither: effectiveDither(opts.targetType, opts.dither),
-      catalogue: conversionCatalogue(opts.targetType, opts.beadCatalogueId),
+      catalogue: conversionCatalogue(opts.targetType, opts.beadCatalogueId, opts.colorSet),
       minRegionSize:
-        opts.targetType === 'color_by_number'
+        opts.targetType && craftProfile(opts.targetType).converter.paintRegions
           ? minPaintAreaCells(opts.width * opts.height)
           : undefined,
     });
@@ -75,8 +82,12 @@ export class ImagingService {
    * and what would make it better? Runs the same pipeline as a conversion on
    * a small copy, plus face detection.
    */
-  analyze(imageBuffer: Buffer, params: AnalyzeImageParams): Promise<ImageAnalysis> {
-    return analyzeImage(imageBuffer, params);
+  analyze(
+    imageBuffer: Buffer,
+    params: AnalyzeImageParams,
+    colorSet?: readonly DmcColor[],
+  ): Promise<ImageAnalysis> {
+    return analyzeImage(imageBuffer, params, colorSet);
   }
 
   /** Whether the optional AI second opinion is switched on. */

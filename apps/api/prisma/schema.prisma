@@ -19,6 +19,7 @@ model User {
   projects      Project[]
   palettes      Palette[]
   conversionJobs ConversionJob[]
+  colorSets     ColorSet[]
 
   @@map("users")
 }
@@ -52,9 +53,9 @@ model Pattern {
   type      PatternType
   width     Int
   height    Int
-  /// PaletteEntry[] (see @stitchcraft/types) - stored as JSON, validated at the DTO layer
+  /// PaletteEntry[] (see @hobbygrid/types) - stored as JSON, validated at the DTO layer
   palette   Json
-  /// EncodedRow[] run-length-encoded grid rows (see @stitchcraft/types)
+  /// EncodedRow[] run-length-encoded grid rows (see @hobbygrid/types)
   grid      Json
   /// PatternMeta (fabricCount, drillSizeMm, createdFrom, ...)
   meta      Json
@@ -76,7 +77,7 @@ model Palette {
   ownerId   String
   kind      PaletteKind @default(custom)
   name      String
-  /// PaletteEntry[] with CustomColor entries (see @stitchcraft/types)
+  /// PaletteEntry[] with CustomColor entries (see @hobbygrid/types)
   entries   Json
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
@@ -85,6 +86,25 @@ model Palette {
 
   @@index([ownerId])
   @@map("palettes")
+}
+
+/// A user's own colours (the beads, yarn, tiles or paints they own), which
+/// photos can be converted with instead of a bundled catalogue.
+model ColorSet {
+  id        String       @id @default(uuid())
+  userId    String
+  name      String
+  /// The craft the set is meant for; only a hint, any craft may use it.
+  craftHint PatternType?
+  /// ColorSetColor[] ({ code?, name, hex }, see @hobbygrid/types) - validated at the DTO layer
+  colors    Json
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("color_sets")
 }
 
 enum ConversionJobStatus {
@@ -99,7 +119,7 @@ model ConversionJob {
   userId         String
   status         ConversionJobStatus @default(queued)
   progress       Int                 @default(0)
-  /// ConversionParams (see @stitchcraft/types)
+  /// ConversionParams (see @hobbygrid/types)
   params         Json
   resultPatternId String?
   error          String?

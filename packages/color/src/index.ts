@@ -1,5 +1,7 @@
 export * from './cleanup/merge-rare-colors';
+export * from './color-sets/color-set-catalogue';
 export * from './contrast/contrast-text-color';
+export * from './crafts/craft-profiles';
 export * from './difference/ciede2000';
 export * from './dither/error-diffusion';
 export * from './beads';

@@ -36,9 +36,18 @@
           <sc-button variant="secondary" [disabled]="busy()" (pressed)="duplicate()"
             >Duplicate</sc-button
           >
+          <sc-button variant="secondary" [disabled]="busy()" (pressed)="saveColorsAsSet()"
+            >Save colours as a set</sc-button
+          >
           <sc-button variant="secondary" (pressed)="print()">Print chart</sc-button>
           <sc-button variant="ghost" [disabled]="busy()" (pressed)="remove()">Delete</sc-button>
         </div>
+        <p class="sc-no-print" role="status" aria-live="polite">
+          {{ colorSetMessage() }}
+          @if (colorSetMessage().startsWith('Saved')) {
+            <a routerLink="/my-colours">Open My colours</a>
+          }
+        </p>
       </header>
 
       @if (stats(); as s) {

@@ -1,13 +1,14 @@
 import {
   backstitchSkeinFraction,
   beadPacksNeeded,
+  craftProfile,
   drillBagsNeeded,
   skeinFraction,
-} from '@stitchcraft/color';
-import type { DmcColor, Pattern } from '@stitchcraft/types';
-import { backstitchLengthByIndex, isDmcColor, partialThreadByIndex } from '@stitchcraft/types';
+} from '@hobbygrid/color';
+import type { DmcColor, Pattern } from '@hobbygrid/types';
+import { backstitchLengthByIndex, isDmcColor, partialThreadByIndex } from '@hobbygrid/types';
 
-import { beadCatalogueFor } from '@app/domain/pattern/pattern-rules';
+import { beadCatalogueFor, usesBeads } from '@app/domain/pattern/pattern-rules';
 import { patternStats } from '@app/domain/pattern/pattern-stats';
 
 export interface ShoppingLine {
@@ -67,15 +68,8 @@ export function buildShoppingList(
 
   for (const pattern of patterns) {
     const stats = patternStats(pattern);
-    const group =
-      pattern.type === 'diamond'
-        ? groups.drills
-        : pattern.type === 'fuse_bead'
-          ? groups.beads
-          : pattern.type === 'cross_stitch'
-            ? groups.threads
-            : groups.paints;
-    const beadLine = pattern.type === 'fuse_bead' ? beadCatalogueFor(pattern.meta).line : null;
+    const group = groups[craftProfile(pattern.type).shopping.group];
+    const beadLine = usesBeads(pattern.type) ? beadCatalogueFor(pattern.meta).line : null;
     const fabricCount = pattern.meta.fabricCount ?? options.defaultFabricCount ?? 14;
     const lineLengths = backstitchLengthByIndex(pattern.meta.backstitches, pattern.palette.length);
     const partials = partialThreadByIndex(pattern.meta.partialStitches, pattern.palette.length);
@@ -87,11 +81,14 @@ export function buildShoppingList(
       if (count === 0 && lineLength === 0 && partial === 0) return;
       const color = entry.color;
       const dmc = isDmcColor(color) ? color : null;
-      const key = dmc
-        ? beadLine
-          ? `${beadLine} ${dmc.code}`
-          : dmc.code
-        : entry.color.hex.toLowerCase();
+      // A colour from the user's own set is never the DMC thread or bead with the same code.
+      const key = dmc?.colorSet
+        ? `set:${dmc.colorSet.id} ${dmc.code || `${dmc.name} ${dmc.hex.toLowerCase()}`}`
+        : dmc
+          ? beadLine
+            ? `${beadLine} ${dmc.code}`
+            : dmc.code
+          : entry.color.hex.toLowerCase();
       const acc =
         group.get(key) ??
         ({
@@ -122,7 +119,7 @@ export function buildShoppingList(
               : kind === 'bead'
                 ? beadPacksNeeded(acc.count)
                 : 0;
-        const have = kind === 'thread' && acc.dmc ? owned(acc.dmc.code) : 0;
+        const have = kind === 'thread' && acc.dmc && !acc.dmc.colorSet ? owned(acc.dmc.code) : 0;
         return {
           key,
           dmc: acc.dmc,

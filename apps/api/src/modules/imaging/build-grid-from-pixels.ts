@@ -1,6 +1,7 @@
 import {
   assignSymbols,
   beadColorsForConversion,
+  craftProfile,
   createNearestColorMatcher,
   ditherToPalette,
   DEFAULT_BEAD_CATALOGUE_ID,
@@ -12,7 +13,7 @@ import {
   nearestDmc,
   planRareColorMerge,
   srgbToLab,
-} from '@stitchcraft/color';
+} from '@hobbygrid/color';
 import type {
   DitherMode,
   DmcColor,
@@ -20,7 +21,7 @@ import type {
   PaletteEntry,
   PatternType,
   Rgb,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 import {
   countDecodedCells,
   EMPTY_CELL,
@@ -28,7 +29,7 @@ import {
   mergeSmallRegions,
   remapCells,
   removeStrayStitches,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 export interface BuildGridOptions {
   /**
@@ -52,14 +53,24 @@ export interface BuildGridOptions {
 export const DITHER_STRENGTH: Record<DitherMode, number> = { none: 0, light: 0.5, full: 1 };
 
 /**
- * The colours a conversion matches against: the chosen bead line's opaque
- * beads for fuse beads (Perler when none is named), DMC thread otherwise.
+ * The colours a conversion matches against: the user's own colour set when
+ * one is given (already resolved to colours, see `colorSetCatalogue`) and
+ * the craft allows it; otherwise the chosen bead line's opaque beads for
+ * fuse beads (Perler when none is named), DMC thread for the rest.
  */
 export function conversionCatalogue(
   targetType: PatternType | undefined,
   beadCatalogueId: string | undefined,
+  colorSet?: readonly DmcColor[],
 ): readonly DmcColor[] {
-  if (targetType !== 'fuse_bead') return DMC_COLORS;
+  if (
+    colorSet &&
+    colorSet.length > 0 &&
+    (!targetType || craftProfile(targetType).allowsCustomColors)
+  ) {
+    return colorSet;
+  }
+  if (!targetType || craftProfile(targetType).palette !== 'beads') return DMC_COLORS;
   const catalogue =
     findBeadCatalogue(beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID) ??
     findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);
@@ -72,7 +83,8 @@ export function effectiveDither(
   targetType: PatternType | undefined,
   dither: DitherMode | undefined,
 ): DitherMode {
-  return targetType === 'color_by_number' ? 'none' : (dither ?? 'none');
+  if (targetType && !craftProfile(targetType).converter.allowsDither) return 'none';
+  return dither ?? 'none';
 }
 
 export interface CleanupReport {
@@ -114,13 +126,16 @@ export function minPaintAreaCells(cellCount: number): number {
  * to the same thread the palette is topped back up with the threads that
  * reduce the colour error most (fillPalette). Before the top-up, asking for
  * 30 colours delivered about 22 on photos. Fewer come back only when more
- * would not change the picture, e.g. a six-colour logo.
+ * would not change the picture, e.g. a six-colour logo - or when the
+ * catalogue is a user's colour set smaller than the count asked for, which
+ * delivers what the set has.
  */
 export function chooseThreads(
   pixels: readonly Rgb[],
-  colorCount: number,
+  requestedCount: number,
   catalogue: readonly DmcColor[] = DMC_COLORS,
 ): DmcColor[] {
+  const colorCount = Math.min(requestedCount, catalogue.length);
   const snapped: DmcColor[] = [];
   for (const centre of kMeansQuantize(pixels, colorCount)) {
     const thread = nearestDmc(centre, catalogue).color;

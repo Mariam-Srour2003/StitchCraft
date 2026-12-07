@@ -10,12 +10,13 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { estimateMaterial, materialColumnLabel } from '@stitchcraft/color';
-import type { Pattern } from '@stitchcraft/types';
-import { backstitchLengthByIndex, decodeGrid, partialThreadByIndex } from '@stitchcraft/types';
+import { estimateMaterial, materialColumnLabel } from '@hobbygrid/color';
+import type { Pattern } from '@hobbygrid/types';
+import { backstitchLengthByIndex, decodeGrid, partialThreadByIndex } from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
+import { ColorSetsApiService } from '@app/data-access/color-sets-api.service';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import type { RenderMode } from '@app/domain/pattern/pattern-rules';
 import {
@@ -25,6 +26,7 @@ import {
   defaultRenderMode,
   PATTERN_TYPE_LABELS,
   physicalUnit,
+  usesBeads,
 } from '@app/domain/pattern/pattern-rules';
 import { hoursRemaining, patternStats } from '@app/domain/pattern/pattern-stats';
 import { decodeProgress } from '@app/domain/pattern/progress';
@@ -78,6 +80,7 @@ export class PatternViewComponent {
   private readonly confirmer = inject(ConfirmService);
   private readonly settings = inject(SettingsStore);
   private readonly router = inject(Router);
+  private readonly colorSetsApi = inject(ColorSetsApiService);
 
   protected readonly viewModes = VIEW_MODES;
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
@@ -90,6 +93,8 @@ export class PatternViewComponent {
   protected readonly mode = signal<RenderMode>('symbol');
   protected readonly zoom = signal(100);
   protected readonly showProgress = signal(true);
+  /** Result of "Save colours as a set", announced politely. */
+  protected readonly colorSetMessage = signal('');
 
   protected readonly grid = computed(() => {
     const p = this.pattern();
@@ -131,7 +136,7 @@ export class PatternViewComponent {
   /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
   protected readonly boardPegs = computed(() => {
     const p = this.pattern();
-    return p?.type === 'fuse_bead' ? boardPegsFor(p.meta) : null;
+    return p && usesBeads(p.type) ? boardPegsFor(p.meta) : null;
   });
 
   protected readonly buyLabel = computed(() => {
@@ -207,6 +212,23 @@ export class PatternViewComponent {
     try {
       await firstValueFrom(this.patternsApi.remove(p.id));
       await this.router.navigate(['/projects']);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Keeps this pattern's colours as one of "My colours", to convert other photos with. */
+  async saveColorsAsSet(): Promise<void> {
+    const p = this.pattern();
+    if (!p) return;
+    this.busy.set(true);
+    try {
+      const set = await firstValueFrom(this.colorSetsApi.fromPattern({ patternId: p.id }));
+      this.colorSetMessage.set(
+        `Saved ${set.colors.length} colours as "${set.name}" in My colours.`,
+      );
+    } catch {
+      this.colorSetMessage.set('The colours could not be saved as a set. Please try again.');
     } finally {
       this.busy.set(false);
     }
