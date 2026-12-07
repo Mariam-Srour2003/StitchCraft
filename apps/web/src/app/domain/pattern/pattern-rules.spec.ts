@@ -2,8 +2,14 @@ import {
   boldLineInterval,
   cellNoun,
   defaultRenderMode,
+  isStaggered,
+  paletteNote,
+  patternLattice,
+  patternStitch,
   physicalUnit,
+  renderModesFor,
   sizingMeta,
+  stitchOptions,
 } from './pattern-rules';
 
 const defaults = { fabricCount: 14, drillSizeMm: 2.8 };
@@ -51,5 +57,46 @@ describe('pattern rules', () => {
     expect(cellNoun('diamond')).toBe('Drills');
     expect(cellNoun('cross_stitch')).toBe('Stitches');
     expect(cellNoun('fuse_bead')).toBe('Beads');
+  });
+
+  describe('bead weaving', () => {
+    it('opens as seed beads, counts beads, guides every 10', () => {
+      expect(defaultRenderMode('bead_weaving', 'edit')).toBe('seed-bead');
+      expect(defaultRenderMode('bead_weaving', 'read')).toBe('seed-bead');
+      expect(cellNoun('bead_weaving')).toBe('Beads');
+      expect(boldLineInterval('bead_weaving', {})).toBe(10);
+    });
+
+    it('offers peyote and brick, peyote by default, stored in meta', () => {
+      expect(stitchOptions('bead_weaving')).toEqual([
+        { value: 'peyote', label: 'Peyote' },
+        { value: 'brick', label: 'Brick' },
+      ]);
+      expect(stitchOptions('cross_stitch')).toEqual([]);
+      expect(patternStitch('bead_weaving', {})).toBe('peyote');
+      expect(patternStitch('cross_stitch', { beadStitch: 'brick' })).toBeNull();
+      expect(sizingMeta('bead_weaving', defaults, { beadStitch: 'brick' })).toEqual({
+        beadStitch: 'brick',
+      });
+      expect(sizingMeta('bead_weaving', defaults)).toEqual({ beadStitch: 'peyote' });
+    });
+
+    it('lays beads out staggered; every other craft stays square', () => {
+      expect(patternLattice('bead_weaving', { beadStitch: 'brick' }).offset).toBe('rows');
+      expect(isStaggered('bead_weaving')).toBe(true);
+      expect(isStaggered('fuse_bead')).toBe(false);
+      expect(renderModesFor('bead_weaving')).toEqual(['seed-bead', 'symbol', 'number']);
+      expect(renderModesFor('cross_stitch')).toBeNull();
+    });
+
+    it('sizes by the bead width as charted (brick turns the bead)', () => {
+      expect(physicalUnit('bead_weaving', {}, defaults)).toBe(1.3);
+      expect(physicalUnit('bead_weaving', { beadStitch: 'brick' }, defaults)).toBe(1.6);
+    });
+
+    it('says the palette is closest colours', () => {
+      expect(paletteNote('bead_weaving')).toMatch(/closest colours/i);
+      expect(paletteNote('cross_stitch')).toBeNull();
+    });
   });
 });

@@ -10,9 +10,9 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { estimateMaterial, materialColumnLabel } from '@stitchcraft/color';
-import type { Pattern } from '@stitchcraft/types';
-import { backstitchLengthByIndex, decodeGrid, partialThreadByIndex } from '@stitchcraft/types';
+import { estimateMaterial, materialColumnLabel } from '@hobbygrid/color';
+import type { Pattern } from '@hobbygrid/types';
+import { backstitchLengthByIndex, decodeGrid, partialThreadByIndex } from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
@@ -23,8 +23,14 @@ import {
   boldLineInterval,
   cellNoun,
   defaultRenderMode,
+  paletteNote,
   PATTERN_TYPE_LABELS,
+  patternLattice,
+  patternStitch,
   physicalUnit,
+  renderModesFor,
+  stitchOptions,
+  usesBeads,
 } from '@app/domain/pattern/pattern-rules';
 import { hoursRemaining, patternStats } from '@app/domain/pattern/pattern-stats';
 import { decodeProgress } from '@app/domain/pattern/progress';
@@ -38,6 +44,7 @@ import {
 } from '@app/shared/ui/segmented-toggle/segmented-toggle';
 import { SizeReadout } from '@app/shared/ui/size-readout/size-readout';
 import { Slider } from '@app/shared/ui/slider/slider';
+import { WordChart } from '@app/shared/ui/word-chart/word-chart';
 
 const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
   { value: 'symbol', label: 'Chart' },
@@ -45,6 +52,8 @@ const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
   { value: 'block', label: 'Block' },
   { value: 'diamond', label: 'Diamond' },
   { value: 'bead', label: 'Bead' },
+  { value: 'seed-bead', label: 'Beads' },
+  { value: 'number', label: 'Numbers' },
   { value: 'paint-by-number', label: 'Paint #' },
 ];
 
@@ -65,6 +74,7 @@ const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
     SegmentedToggle,
     SizeReadout,
     Slider,
+    WordChart,
   ],
   templateUrl: './pattern-view.component.html',
   styleUrl: './pattern-view.component.scss',
@@ -79,7 +89,14 @@ export class PatternViewComponent {
   private readonly settings = inject(SettingsStore);
   private readonly router = inject(Router);
 
-  protected readonly viewModes = VIEW_MODES;
+  /** Chart views for this pattern: beads (and their symbols/numbers) on a staggered lattice. */
+  protected readonly viewModes = computed(() => {
+    const p = this.pattern();
+    const allowed = p ? renderModesFor(p.type, p.meta) : null;
+    return allowed
+      ? VIEW_MODES.filter((o) => allowed.includes(o.value))
+      : VIEW_MODES.filter((o) => o.value !== 'seed-bead' && o.value !== 'number');
+  });
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
   protected readonly cellNoun = cellNoun;
 
@@ -90,6 +107,24 @@ export class PatternViewComponent {
   protected readonly mode = signal<RenderMode>('symbol');
   protected readonly zoom = signal(100);
   protected readonly showProgress = signal(true);
+
+  /** Square grid, or bead weaving's peyote/brick lattice. */
+  protected readonly lattice = computed(() => {
+    const p = this.pattern();
+    return p ? patternLattice(p.type, p.meta) : patternLattice('cross_stitch');
+  });
+
+  /** "Peyote" / "Brick" for bead weaving; null otherwise. */
+  protected readonly stitchLabel = computed(() => {
+    const p = this.pattern();
+    const id = p ? patternStitch(p.type, p.meta) : null;
+    return p && id ? (stitchOptions(p.type).find((o) => o.value === id)?.label ?? null) : null;
+  });
+
+  protected readonly paletteNote = computed(() => {
+    const p = this.pattern();
+    return p ? paletteNote(p.type) : null;
+  });
 
   protected readonly grid = computed(() => {
     const p = this.pattern();
@@ -131,7 +166,7 @@ export class PatternViewComponent {
   /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
   protected readonly boardPegs = computed(() => {
     const p = this.pattern();
-    return p?.type === 'fuse_bead' ? boardPegsFor(p.meta) : null;
+    return p && usesBeads(p.type) ? boardPegsFor(p.meta) : null;
   });
 
   protected readonly buyLabel = computed(() => {

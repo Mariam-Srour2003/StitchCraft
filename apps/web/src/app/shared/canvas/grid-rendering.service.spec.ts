@@ -1,4 +1,4 @@
-import type { PaletteEntry } from '@stitchcraft/types';
+import type { PaletteEntry } from '@hobbygrid/types';
 
 import type { GridTheme } from './grid-render-math';
 import type { GridRenderParams } from './grid-rendering.service';
@@ -58,6 +58,7 @@ function createMockCtx() {
     fill: jest.fn(() => fillPathCalls.push({ fillStyle: ctx.fillStyle })),
     setLineDash: jest.fn(),
     arc: jest.fn(),
+    arcTo: jest.fn(),
     lineCap: '',
     globalAlpha: 1,
   };
@@ -306,6 +307,97 @@ describe('GridRenderingService', () => {
       // quarter from the bottom-right corner of cell (2,2) to its centre
       expect(mock.ctx.moveTo).toHaveBeenCalledWith(30, 30);
       expect(mock.ctx.lineTo).toHaveBeenCalledWith(25, 25);
+    });
+  });
+
+  describe('staggered seed-bead lattice', () => {
+    const peyote = { offset: 'columns' as const, cellAspect: 1.25 };
+    const brick = { offset: 'rows' as const, cellAspect: 0.8 };
+
+    /** Bead path starts (moveTo(left + r, top)), with the fill each bead got. */
+    function beadStarts(ctx: CanvasRenderingContext2D) {
+      const moveTo = ctx.moveTo as jest.Mock;
+      const arcTo = ctx.arcTo as jest.Mock;
+      // every bead path is moveTo followed by four arcTo corners
+      return moveTo.mock.calls
+        .map((call, i) => ({ call, order: moveTo.mock.invocationCallOrder[i] }))
+        .filter(({ order }) => arcTo.mock.invocationCallOrder.includes(order + 1))
+        .map(({ call }) => ({ x: call[0] as number, y: call[1] as number }));
+    }
+
+    it('draws peyote beads as rounded rectangles, odd columns half a bead lower', () => {
+      const { ctx, fillPathCalls } = createMockCtx();
+      service.renderAll(
+        ctx,
+        baseParams({
+          mode: 'seed-bead',
+          grid: [Int16Array.from([0, 1]), Int16Array.from([1, 0])],
+          width: 2,
+          height: 2,
+          lattice: peyote,
+        }),
+      );
+      const starts = beadStarts(ctx);
+      expect(starts).toHaveLength(4);
+      // cellSize 20: beads are 20 wide, 25 tall; column 1 starts 12.5 px lower
+      const [a, b, c, d] = starts; // (0,0) (1,0) (0,1) (1,1)
+      expect(b.y - a.y).toBeCloseTo(12.5);
+      expect(c.y - a.y).toBeCloseTo(25);
+      expect(d.y - b.y).toBeCloseTo(25);
+      expect(b.x - a.x).toBeCloseTo(20);
+      expect(fillPathCalls.map((f) => f.fillStyle)).toEqual([
+        '#FF0000',
+        '#00FF00',
+        '#00FF00',
+        '#FF0000',
+      ]);
+      // the canvas is cleared to the lattice's extent (2.5 beads tall)
+      expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, 40, 62.5);
+    });
+
+    it('draws brick beads with odd rows half a bead to the right', () => {
+      const { ctx } = createMockCtx();
+      service.renderAll(
+        ctx,
+        baseParams({
+          mode: 'seed-bead',
+          grid: [Int16Array.from([0, 0]), Int16Array.from([0, 0])],
+          width: 2,
+          height: 2,
+          lattice: brick,
+        }),
+      );
+      const [a, , c] = beadStarts(ctx);
+      expect(c.x - a.x).toBeCloseTo(10);
+      expect(c.y - a.y).toBeCloseTo(16);
+    });
+
+    it('symbol mode draws the glyph in the bead colour on a pale bead', () => {
+      const { ctx, fillTextCalls } = createMockCtx();
+      service.renderAll(
+        ctx,
+        baseParams({ mode: 'symbol', lattice: peyote, grid: [Int16Array.from([1, -1])] }),
+      );
+      expect(fillTextCalls).toEqual([{ text: 'B', fillStyle: '#00FF00' }]);
+    });
+
+    it('draws bold guides as polylines along the bead edges', () => {
+      const { ctx, strokeCalls } = createMockCtx();
+      service.renderAll(ctx, baseParams({ mode: 'seed-bead', lattice: peyote }));
+      expect(strokeCalls.some((c) => c.strokeStyle === theme.gridLineBold)).toBe(true);
+    });
+
+    it('renderCell repaints only that bead (plus guides)', () => {
+      const { ctx, fillPathCalls } = createMockCtx();
+      service.renderCell(
+        ctx,
+        baseParams({ mode: 'seed-bead', lattice: peyote, grid: [Int16Array.from([0, 1])] }),
+        1,
+        0,
+      );
+      expect(fillPathCalls.map((f) => f.fillStyle)).toEqual(['#00FF00']);
+      // background behind bead (1, 0): 20 px in, half a 25 px bead down
+      expect(ctx.fillRect).toHaveBeenCalledWith(20, 12.5, 20, 25);
     });
   });
 });

@@ -1,4 +1,4 @@
-import type { PatternType } from './pattern.model';
+import type { BeadStitch, PatternType } from './pattern.model';
 
 export type ConversionJobStatus = 'queued' | 'processing' | 'completed' | 'failed';
 
@@ -27,6 +27,8 @@ export interface ConversionParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against (a BeadCatalogue id). */
   beadCatalogueId?: string;
+  /** Bead weaving only: peyote or brick, which sets the offset lattice beads are sampled on. */
+  beadStitch?: BeadStitch;
 }
 
 export interface ConversionJob {

@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 
-import type { Rgb } from '@stitchcraft/types';
+import type { CellLattice, Rgb } from '@hobbygrid/types';
+import { isOffsetLattice, latticeSampleSize, sampleLattice } from '@hobbygrid/types';
 
 /**
  * Turns a photo into exactly width x height pixels, one per stitch: applies
@@ -43,4 +44,23 @@ export async function stitchPixels(
     pixels[i] = { r: data[offset], g: data[offset + 1], b: data[offset + 2] };
   }
   return pixels;
+}
+
+/**
+ * One pixel per cell for any lattice. On a square grid this is exactly
+ * `stitchPixels`. On a staggered bead lattice the photo is resized to the
+ * lattice's sampling raster (one pixel per half bead along the offset, cell
+ * shape included) and each bead then takes the colour at its own centre.
+ */
+export async function latticePixels(
+  buffer: Buffer,
+  width: number,
+  height: number,
+  lattice: CellLattice,
+  enhance = false,
+): Promise<Rgb[]> {
+  if (!isOffsetLattice(lattice)) return stitchPixels(buffer, width, height, enhance);
+  const raster = latticeSampleSize(lattice, width, height);
+  const pixels = await stitchPixels(buffer, raster.width, raster.height, enhance);
+  return sampleLattice(pixels, lattice, width, height);
 }

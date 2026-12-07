@@ -34,4 +34,14 @@ describe('computeFinishedSize', () => {
     expect(computeFinishedSize('cross_stitch', 100, 100, 0)).toBeNull();
     expect(computeFinishedSize('diamond', 100, 100, -1)).toBeNull();
   });
+
+  it('seed beads: Delica width x the lattice, tall beads plus the half-bead stagger', () => {
+    // peyote, 40 x 32 beads of 1.3 x 1.6 mm: 52 mm wide, (32 + 0.5) x 1.6 = 52 mm tall
+    const size = computeFinishedSize('bead_weaving', 40, 32, 1.3, {
+      offset: 'columns',
+      cellAspect: 1.6 / 1.3,
+    });
+    expect(size?.cm.width).toBeCloseTo(5.2, 5);
+    expect(size?.cm.height).toBeCloseTo(5.2, 5);
+  });
 });

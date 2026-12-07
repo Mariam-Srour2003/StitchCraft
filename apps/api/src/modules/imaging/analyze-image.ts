@@ -1,5 +1,7 @@
 import sharp from 'sharp';
 
+import { craftLattice, craftProfile } from '@hobbygrid/color';
+
 import type {
   AdviceFix,
   AnalyzeImageParams,
@@ -10,13 +12,15 @@ import type {
   PaletteEntry,
   PatternType,
   RelativeBox,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 import {
   computeRegions,
   decodeGrid,
+  latticeExtent,
+  latticeHeightFor,
   MAX_PATTERN_DIMENSION,
   removeStrayStitches,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import {
   buildGridFromPixels,
@@ -27,7 +31,7 @@ import {
 import cascadeJson from './faces/frontalface-alt2.json';
 import type { Box, GrayImage, HaarCascade } from './faces/haar-cascade';
 import { detectMultiScale, toGray } from './faces/haar-cascade';
-import { stitchPixels } from './stitch-pixels';
+import { latticePixels } from './stitch-pixels';
 
 const FACE_CASCADE = cascadeJson as unknown as HaarCascade;
 
@@ -186,16 +190,21 @@ async function simulateConversion(
   const shrink = Math.min(1, Math.sqrt(SIMULATION_CELLS / (target.width * target.height)));
   const width = Math.max(1, Math.round(target.width * shrink));
   const height = Math.max(1, Math.round(target.height * shrink));
-  const pixels = await stitchPixels(oriented, width, height, target.enhance);
+  const pixels = await latticePixels(
+    oriented,
+    width,
+    height,
+    craftLattice(target.targetType, target.beadStitch),
+    target.enhance,
+  );
   const result = buildGridFromPixels(pixels, width, height, target.colorCount, {
     cleanup: target.cleanup,
     dither: effectiveDither(target.targetType, target.dither),
     catalogue: conversionCatalogue(target.targetType, target.beadCatalogueId),
     // the trial grid can be smaller than the pattern; scale the area threshold with it
-    minRegionSize:
-      target.targetType === 'color_by_number'
-        ? Math.max(2, Math.round(minPaintAreaCells(target.width * target.height) * shrink * shrink))
-        : undefined,
+    minRegionSize: craftProfile(target.targetType).converter.paintRegions
+      ? Math.max(2, Math.round(minPaintAreaCells(target.width * target.height) * shrink * shrink))
+      : undefined,
   });
   const rows = decodeGrid(result.grid, width);
   // Confetti is measured before cleanup - it's what cleanup is for.
@@ -246,12 +255,18 @@ export function adviseFromMeasurements(
 ): ImageAnalysis {
   const advice: ImageAdvice[] = [];
   const add = (item: ImageAdvice) => advice.push(item);
-  const isPhotoCraft = target.targetType !== 'color_by_number';
+  const isPhotoCraft = !craftProfile(target.targetType).converter.paintRegions;
   const sourceAspect = m.source.width / m.source.height;
-  const targetAspect = target.width / target.height;
+  // Shapes compare as charted: seed beads are taller than wide and staggered.
+  const lattice = craftLattice(target.targetType, target.beadStitch);
+  const extent = latticeExtent(lattice, target.width, target.height);
+  const targetAspect = extent.width / extent.height;
+  /** Rows that keep the photo's proportions at a given width. */
+  const heightFor = (width: number) =>
+    clampDimension(latticeHeightFor(lattice, width, sourceAspect));
 
   // Size that keeps the photo's proportions at the requested width.
-  const proportionalHeight = clampDimension(target.width / sourceAspect);
+  const proportionalHeight = heightFor(target.width);
 
   // 1. Proportions
   const stretch = targetAspect / sourceAspect - 1;
@@ -279,7 +294,7 @@ export function adviseFromMeasurements(
       detail:
         `There is less than one photo pixel per stitch, so the pattern will be made of blurry, blocky guesses. ` +
         `Use a bigger photo, or make the pattern at most ${m.source.width} stitches wide.`,
-      fix: { kind: 'size', width, height: clampDimension(width / sourceAspect) },
+      fix: { kind: 'size', width, height: heightFor(width) },
       fixLabel: `Shrink to ${width} wide`,
     });
   } else if (pixelsPerStitch < 2) {
@@ -308,7 +323,7 @@ export function adviseFromMeasurements(
     );
     const growFactor = FACE_STITCHES.good / Math.max(1, largest);
     const grownWidth = clampDimension(target.width * growFactor);
-    const grownHeight = clampDimension(grownWidth / sourceAspect);
+    const grownHeight = heightFor(grownWidth);
     const sizeFix: AdviceFix | undefined =
       growFactor > 1 && target.width * growFactor <= MAX_PATTERN_DIMENSION
         ? { kind: 'size', width: grownWidth, height: grownHeight }
@@ -433,7 +448,7 @@ export function adviseFromMeasurements(
   }
 
   // 6. Busy detail -> confetti / tiny regions
-  if (target.targetType === 'color_by_number') {
+  if (craftProfile(target.targetType).converter.paintRegions) {
     if (m.averageRegionSize < 6) {
       add({
         code: 'too-many-regions',
@@ -529,7 +544,7 @@ export function adviseFromMeasurements(
     clipped: round2(m.clipped),
     confetti: round2(m.confetti),
     colorsUsed: m.colorsUsed,
-    ...(target.targetType === 'color_by_number'
+    ...(craftProfile(target.targetType).converter.paintRegions
       ? { averageRegionSize: round2(m.averageRegionSize) }
       : {}),
   };
@@ -622,11 +637,6 @@ const round4 = (n: number) => Math.round(n * 10000) / 10000;
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const pickSize = ({ width, height }: AnalyzeImageParams) => ({ width, height });
 
-/**
- * Diamond drills and fuse beads go on one at a time, so a lone colour costs
- * no more than any other piece - unlike a lone cross stitch, which costs a
- * thread change.
- */
 function placedPieceByPiece(type: PatternType): boolean {
-  return type === 'diamond' || type === 'fuse_bead';
+  return craftProfile(type).converter.placedPieceByPiece;
 }

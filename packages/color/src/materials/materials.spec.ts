@@ -5,6 +5,7 @@ import {
   drillBagsNeeded,
   estimateMaterial,
   materialColumnLabel,
+  seedBeadGrams,
   skeinFraction,
   skeinsNeeded,
   stitchesPerSkein,
@@ -67,6 +68,24 @@ describe('materials', () => {
     expect(materialColumnLabel('diamond')).toBe('Drill bags');
     expect(materialColumnLabel('fuse_bead')).toBe('Bead packs');
     expect(materialColumnLabel('color_by_number')).toBeNull();
+    expect(materialColumnLabel('bead_weaving')).toBe('Grams');
+  });
+
+  it('weighs seed beads: count plus 5% spare at 200 beads a gram, rounded up', () => {
+    expect(seedBeadGrams(0, 200, 0.05)).toBe(0);
+    // 1,000 beads + 50 spare = 1,050 / 200 = 5.25 g -> 6 g
+    expect(seedBeadGrams(1000, 200, 0.05)).toBe(6);
+    // 380 + 19 = 399 -> 1.995 g -> 2 g; 381 + 19.05 = 400.05 -> 3 g
+    expect(seedBeadGrams(380, 200, 0.05)).toBe(2);
+    expect(seedBeadGrams(381, 200, 0.05)).toBe(3);
+    // exactly 2 g needs no third gram
+    expect(seedBeadGrams(400, 200)).toBe(2);
+    expect(seedBeadGrams(1, 200, 0.05)).toBe(1);
+  });
+
+  it('bead weaving is bought in grams, from the profile', () => {
+    expect(estimateMaterial('bead_weaving', 1000)).toEqual({ quantity: 6, unit: 'gram' });
+    expect(estimateMaterial('bead_weaving', 0)).toEqual({ quantity: 0, unit: 'gram' });
   });
 
   it('estimates backstitch thread from line length', () => {

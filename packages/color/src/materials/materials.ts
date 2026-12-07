@@ -1,4 +1,6 @@
-import type { PatternType } from '@stitchcraft/types';
+import type { PatternType } from '@hobbygrid/types';
+
+import { craftProfile } from '../crafts/craft-profiles';
 
 /**
  * Shopping-quantity estimates: how many skeins of floss (cross-stitch) or bags
@@ -23,6 +25,10 @@ import type { PatternType } from '@stitchcraft/types';
  * Fuse-bead model: 5% spare beads (they roll away), sold in packs of 1,000 -
  * the single-colour pack size Perler and Hama sell. Other pack sizes exist,
  * so the count itself is always shown alongside.
+ *
+ * Seed-bead model (bead weaving): sold by weight. Beads per gram and the
+ * spare share come from the craft profile (Delica 11/0: about 200 a gram,
+ * 5% spare); the grams are rounded up.
  */
 
 export const SKEIN_LENGTH_CM = 800;
@@ -68,9 +74,16 @@ export function beadPacksNeeded(beadCount: number): number {
   return Math.ceil((beadCount * (1 + BEAD_SPARE_FRACTION)) / BEADS_PER_PACK);
 }
 
+/** Grams of seed beads for a bead count: count plus spares, divided by beads per gram, rounded up. */
+export function seedBeadGrams(beadCount: number, beadsPerGram: number, spareFraction = 0): number {
+  if (beadCount <= 0 || beadsPerGram <= 0) return 0;
+  // The epsilon absorbs float noise so an exact gram doesn't round up to the next.
+  return Math.ceil((beadCount * (1 + spareFraction)) / beadsPerGram - 1e-9);
+}
+
 export interface MaterialEstimate {
   quantity: number;
-  unit: 'skein' | 'bag' | 'pack';
+  unit: 'skein' | 'bag' | 'pack' | 'gram';
 }
 
 /**
@@ -88,9 +101,17 @@ export function estimateMaterial(
     partialStitches?: number;
   } = {},
 ): MaterialEstimate | null {
-  if (type === 'diamond') return { quantity: drillBagsNeeded(count), unit: 'bag' };
-  if (type === 'fuse_bead') return { quantity: beadPacksNeeded(count), unit: 'pack' };
-  if (type === 'cross_stitch') {
+  const shopping = craftProfile(type).shopping;
+  const unit = shopping.unit;
+  if (unit === 'gram') {
+    return {
+      quantity: seedBeadGrams(count, shopping.perUnit ?? 1, shopping.spareFraction),
+      unit: 'gram',
+    };
+  }
+  if (unit === 'bag') return { quantity: drillBagsNeeded(count), unit: 'bag' };
+  if (unit === 'pack') return { quantity: beadPacksNeeded(count), unit: 'pack' };
+  if (unit === 'skein') {
     const fabricCount = options.fabricCount ?? 14;
     // Cross stitches and backstitch in the same color come off the same skeins,
     // so their fractions are added before rounding up once.
@@ -116,11 +137,8 @@ export function skeinFraction(stitchCount: number, fabricCount: number, strands?
 /** Column header for shopping quantities by pattern type; null when the type isn't bought by count. */
 export function materialColumnLabel(
   type: PatternType,
-): 'Skeins' | 'Drill bags' | 'Bead packs' | null {
-  if (type === 'diamond') return 'Drill bags';
-  if (type === 'fuse_bead') return 'Bead packs';
-  if (type === 'cross_stitch') return 'Skeins';
-  return null;
+): 'Skeins' | 'Drill bags' | 'Bead packs' | 'Grams' | null {
+  return craftProfile(type).shopping.columnLabel;
 }
 
 /**

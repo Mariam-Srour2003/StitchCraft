@@ -1,9 +1,10 @@
+import { craftProfile, craftStitch } from '@hobbygrid/color';
 import { InjectQueue } from '@nestjs/bullmq';
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { randomUUID } from 'crypto';
 
-import { ConversionJob, ConversionParams } from '@stitchcraft/types';
+import { ConversionJob, ConversionParams } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage-adapter';
@@ -43,7 +44,9 @@ export class ConversionsService {
       enhance: dto.enhance,
       cleanup: dto.cleanup,
       dither: dto.dither,
-      beadCatalogueId: dto.targetType === 'fuse_bead' ? dto.beadCatalogueId : undefined,
+      beadCatalogueId:
+        craftProfile(dto.targetType).palette === 'beads' ? dto.beadCatalogueId : undefined,
+      beadStitch: craftStitch(dto.targetType, dto.beadStitch)?.id,
     };
 
     const conversionJob = await this.prisma.conversionJob.create({

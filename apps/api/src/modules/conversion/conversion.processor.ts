@@ -2,8 +2,14 @@ import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 
-import { DEFAULT_BEAD_CATALOGUE_ID, defaultBoardPegs, findBeadCatalogue } from '@stitchcraft/color';
-import { ConversionParams, PatternMeta } from '@stitchcraft/types';
+import {
+  craftProfile,
+  craftStitch,
+  DEFAULT_BEAD_CATALOGUE_ID,
+  defaultBoardPegs,
+  findBeadCatalogue,
+} from '@hobbygrid/color';
+import { ConversionParams, PatternMeta } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { ImagingService } from '../imaging/imaging.service';
@@ -45,6 +51,7 @@ export class ConversionsProcessor extends WorkerHost {
       cleanup: params.cleanup,
       dither: params.dither,
       beadCatalogueId: params.beadCatalogueId,
+      beadStitch: params.beadStitch,
       targetType: params.targetType,
     });
 
@@ -63,6 +70,7 @@ export class ConversionsProcessor extends WorkerHost {
           sourceConversionJobId: conversionJobId,
           ...(cleanup ? { conversionCleanup: { ...cleanup } } : {}),
           ...beadMeta(params),
+          ...stitchMeta(params),
         },
       },
     });
@@ -133,10 +141,16 @@ export class ConversionsProcessor extends WorkerHost {
 
 /** Fuse-bead patterns remember their bead line and pegboard size. */
 function beadMeta(params: ConversionParams): Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs'> {
-  if (params.targetType !== 'fuse_bead') return {};
+  if (craftProfile(params.targetType).palette !== 'beads') return {};
   const catalogue =
     findBeadCatalogue(params.beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID) ??
     findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);
   if (!catalogue) return {};
   return { beadCatalogueId: catalogue.id, boardPegs: defaultBoardPegs(catalogue.beadSizeMm) };
+}
+
+/** Bead-weaving patterns remember their stitch (peyote or brick). */
+function stitchMeta(params: ConversionParams): Pick<PatternMeta, 'beadStitch'> {
+  const stitch = craftStitch(params.targetType, params.beadStitch);
+  return stitch ? { beadStitch: stitch.id } : {};
 }

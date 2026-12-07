@@ -1,5 +1,5 @@
-import type { Pattern } from '@stitchcraft/types';
-import { encodeGrid } from '@stitchcraft/types';
+import type { Pattern } from '@hobbygrid/types';
+import { encodeGrid } from '@hobbygrid/types';
 
 import { buildChartSvg } from './build-chart-svg';
 
@@ -111,5 +111,40 @@ describe('buildChartSvg', () => {
     );
     // quarter from the bottom-right corner of cell (0,1) to its centre
     expect(svg).toContain('<line x1="10" y1="20" x2="5" y2="15"');
+  });
+
+  describe('bead weaving', () => {
+    const weave = (beadStitch: 'peyote' | 'brick') =>
+      makePattern({
+        type: 'bead_weaving',
+        grid: encodeGrid([
+          [0, 0],
+          [0, null],
+        ]),
+        meta: { createdFrom: 'blank', beadStitch },
+      });
+    const rects = (svg: string) =>
+      [
+        ...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx/g),
+      ].map((m) => m.slice(1).map(Number));
+
+    it('peyote: rounded beads 1.6/1.3 tall, the second column half a bead lower', () => {
+      const svg = buildChartSvg(weave('peyote'), { cellSize: 13 });
+      // 2 beads wide (26 px); 2.5 beads of 16 px tall (40 px)
+      expect(svg).toContain('width="26" height="40"');
+      const [a, b, c] = rects(svg);
+      expect(b[1] - a[1]).toBeCloseTo(8);
+      expect(c[1] - a[1]).toBeCloseTo(16);
+      expect(b[0] - a[0]).toBeCloseTo(13);
+      expect(svg).toContain('<polyline');
+    });
+
+    it('brick: wide beads, the second row half a bead to the right', () => {
+      const svg = buildChartSvg(weave('brick'), { cellSize: 16 });
+      expect(svg).toContain('width="40" height="26"');
+      const [a, , c] = rects(svg);
+      expect(c[0] - a[0]).toBeCloseTo(8);
+      expect(c[1] - a[1]).toBeCloseTo(13);
+    });
   });
 });

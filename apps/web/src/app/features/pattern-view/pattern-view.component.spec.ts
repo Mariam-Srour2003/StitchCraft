@@ -2,8 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
-import type { Pattern } from '@stitchcraft/types';
-import { encodeGrid } from '@stitchcraft/types';
+import type { Pattern } from '@hobbygrid/types';
+import { encodeGrid } from '@hobbygrid/types';
 
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 
@@ -63,6 +63,34 @@ describe('PatternViewComponent', () => {
     expect(text).toContain('DMC 310');
     expect(fixture.componentInstance['legendRows']()).toHaveLength(1);
     expect(text).toContain('Skeins');
+  });
+
+  it('bead weaving: brick beads read-only, grams to buy and the word chart', async () => {
+    const weave: Pattern = {
+      ...pattern,
+      type: 'bead_weaving',
+      width: 3,
+      height: 2,
+      grid: encodeGrid([
+        [0, 0, 1],
+        [1, 1, 1],
+      ]),
+      meta: { createdFrom: 'blank', beadStitch: 'brick' },
+    };
+    const fixture = await setup(jest.fn().mockReturnValue(of(weave)));
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Bead weaving');
+    expect(el.textContent).toContain('Brick stitch');
+    expect(el.textContent).toContain('Grams');
+    expect(fixture.componentInstance['lattice']()).toEqual({
+      offset: 'rows',
+      cellAspect: 1.3 / 1.6,
+    });
+    expect(fixture.componentInstance['mode']()).toBe('seed-bead');
+    const rows = Array.from(el.querySelectorAll('.sc-word-chart__rows li')).map((li) =>
+      li.textContent?.trim(),
+    );
+    expect(rows).toEqual(['Row 1 (L→R): 2 A, 1 B (3)', 'Row 2 (R→L): 3 B (3)']);
   });
 
   it('shows a not-found state when loading fails', async () => {

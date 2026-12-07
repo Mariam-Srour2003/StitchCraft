@@ -3,7 +3,8 @@ import type { EncodedRow } from './grid';
 import type { PartialStitch } from './partial-stitch';
 import type { PaletteEntry } from './palette.model';
 
-export type PatternType = 'cross_stitch' | 'color_by_number' | 'diamond' | 'fuse_bead';
+export type PatternType =
+  'cross_stitch' | 'color_by_number' | 'diamond' | 'fuse_bead' | 'bead_weaving';
 
 /** Every pattern type, in the order screens list them. */
 export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
@@ -11,7 +12,16 @@ export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
   'color_by_number',
   'diamond',
   'fuse_bead',
+  'bead_weaving',
 ];
+
+/**
+ * Seed-bead weaving stitches. Peyote: beads in columns, every other column
+ * half a bead lower. Brick: beads in rows, every other row half a bead to
+ * the right.
+ */
+export type BeadStitch = 'peyote' | 'brick';
+export const BEAD_STITCH_VALUES: readonly BeadStitch[] = ['peyote', 'brick'];
 
 /** Pegs along one side of a standard square pegboard for 5 mm beads (29 x 29). */
 export const DEFAULT_BOARD_PEGS = 29;
@@ -25,6 +35,8 @@ export interface PatternMeta {
   beadCatalogueId?: string;
   /** Fuse beads only: pegs along one side of the square pegboard the design is split across. */
   boardPegs?: number;
+  /** Bead weaving only: the stitch, which sets how beads are offset. Peyote when absent. */
+  beadStitch?: BeadStitch;
   createdFrom: 'blank' | 'conversion';
   sourceConversionJobId?: string;
   /** What the converter's cleanup step changed, for patterns made from a photo. */
