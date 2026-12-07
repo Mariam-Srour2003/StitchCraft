@@ -1,11 +1,15 @@
+import { nearestColorIndex, srgbToLab } from '@hobbygrid/color';
 import type { Rgb } from '@hobbygrid/types';
 import { decodeGrid } from '@hobbygrid/types';
 
 import {
   buildGridFromPixels,
+  chooseThreads,
   conversionCatalogue,
   effectiveDither,
+  usesSubjectWeighting,
 } from './build-grid-from-pixels';
+import { subjectWeights } from './subject-weights';
 
 function solidBlock(color: Rgb, count: number): Rgb[] {
   return Array.from({ length: count }, () => ({ ...color }));
@@ -226,5 +230,73 @@ describe('buildGridFromPixels', () => {
     expect(pbn.cleanup?.regionsMerged).toBe(1);
     const rows = decodeGrid(pbn.grid, 10);
     expect(rows[4][1]).toBe(rows[0][0]); // clump is red now
+  });
+
+  describe('subject weighting', () => {
+    // A 30x30 picture: two blues above, two greens below, and a small
+    // skin-coloured "face" (4x4) in the sky.
+    const SKY: Rgb = { r: 110, g: 160, b: 225 };
+    const SKY_DARK: Rgb = { r: 70, g: 110, b: 190 };
+    const GRASS: Rgb = { r: 60, g: 150, b: 60 };
+    const GRASS_DARK: Rgb = { r: 30, g: 90, b: 40 };
+    const SKIN: Rgb = { r: 230, g: 175, b: 145 };
+    const SIZE = 30;
+    const face = { x: 12 / SIZE, y: 6 / SIZE, width: 4 / SIZE, height: 4 / SIZE };
+    const pixels: Rgb[] = [];
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        if (x >= 12 && x < 16 && y >= 6 && y < 10) pixels.push(SKIN);
+        else if (y < 15) pixels.push(x < 15 ? SKY : SKY_DARK);
+        else pixels.push(x < 15 ? GRASS : GRASS_DARK);
+      }
+    }
+    // A tiny face in a toy picture needs a strong weight to win one of four colours.
+    const strong = { weight: 20, margin: { top: 0, bottom: 0, side: 0 }, falloff: 0 };
+    const threadFor = (result: ReturnType<typeof buildGridFromPixels>, x: number, y: number) =>
+      result.palette[decodeGrid(result.grid, SIZE)[y][x]].color;
+    const distance = (a: Rgb, b: Rgb) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+
+    it('gives the face a colour that unweighted selection leaves out', () => {
+      const plain = buildGridFromPixels(pixels, SIZE, SIZE, 4);
+      const focused = buildGridFromPixels(pixels, SIZE, SIZE, 4, {
+        subjects: [face],
+        subjectWeighting: strong,
+      });
+      expect(distance(threadFor(plain, 13, 7).rgb, SKIN)).toBeGreaterThan(100);
+      expect(distance(threadFor(focused, 13, 7).rgb, SKIN)).toBeLessThan(30);
+    });
+
+    it('still maps every pixel to its nearest chosen thread (mapping is unweighted)', () => {
+      const focused = buildGridFromPixels(pixels, SIZE, SIZE, 4, {
+        subjects: [face],
+        subjectWeighting: strong,
+      });
+      const rows = decodeGrid(focused.grid, SIZE);
+      const threadLabs = focused.palette.map((p) => p.color.lab);
+      for (let y = 0; y < SIZE; y++) {
+        for (let x = 0; x < SIZE; x++) {
+          const lab = srgbToLab(pixels[y * SIZE + x]);
+          expect(rows[y][x]).toBe(nearestColorIndex(lab, threadLabs));
+        }
+      }
+    });
+
+    it('changes nothing without a subject', () => {
+      const plain = buildGridFromPixels(pixels, SIZE, SIZE, 3);
+      expect(buildGridFromPixels(pixels, SIZE, SIZE, 3, { subjects: [] })).toEqual(plain);
+      expect(chooseThreads(pixels, 3, undefined, subjectWeights(SIZE, SIZE, []))).toEqual(
+        chooseThreads(pixels, 3),
+      );
+    });
+
+    it('is on by default for every craft but paint by number, unless asked otherwise', () => {
+      expect(usesSubjectWeighting('cross_stitch', undefined)).toBe(true);
+      expect(usesSubjectWeighting('diamond', undefined)).toBe(true);
+      expect(usesSubjectWeighting('fuse_bead', undefined)).toBe(true);
+      expect(usesSubjectWeighting('color_by_number', undefined)).toBe(false);
+      expect(usesSubjectWeighting(undefined, undefined)).toBe(true);
+      expect(usesSubjectWeighting('cross_stitch', false)).toBe(false);
+      expect(usesSubjectWeighting('color_by_number', true)).toBe(true);
+    });
   });
 });

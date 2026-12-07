@@ -189,6 +189,16 @@ export class ConverterComponent {
   );
   /** Once the user picks a blending level, changing pattern type stops resetting it. */
   private ditherChosen = false;
+  /**
+   * "Focus colours on faces" as the user set it, or null to leave it to the
+   * craft's default (on for all but paint by number).
+   */
+  protected readonly focusFaces = signal<boolean | null>(null);
+  protected readonly focusFacesChecked = computed(
+    () => this.focusFaces() ?? craftProfile(this.targetType()).converter.focusFacesByDefault,
+  );
+  /** The photo check found a face, so focusing colours on faces would change something. */
+  protected readonly hasFaces = computed(() => (this.analysis()?.faces.length ?? 0) > 0);
 
   protected readonly analysis = signal<ImageAnalysis | null>(null);
   protected readonly analysisState = signal<AdviceState>('idle');
@@ -294,6 +304,7 @@ export class ConverterComponent {
       this.cropShape.set('free');
       this.previewMode.set('photo');
       this.analysis.set(null);
+      this.focusFaces.set(null);
       this.clearVision();
       this.uploadCache = null;
       this.syncHeight();
@@ -421,6 +432,11 @@ export class ConverterComponent {
     this.requestAnalysis();
   }
 
+  setFocusFaces(on: boolean): void {
+    this.focusFaces.set(on);
+    this.requestAnalysis();
+  }
+
   /** Width / height of the photo as it will be converted. */
   private photoAspect(): number {
     const working = this.working();
@@ -536,6 +552,7 @@ export class ConverterComponent {
   }
 
   private conversionParams(): AnalyzeImageParams {
+    const focusFaces = this.focusFaces();
     return {
       targetType: this.targetType(),
       width: this.width(),
@@ -545,6 +562,8 @@ export class ConverterComponent {
       cleanup: this.cleanup(),
       dither: this.dither(),
       ...(this.usesBeads() ? { beadCatalogueId: this.beadCatalogueId() } : {}),
+      // Unset leaves it to the server: on for faces unless paint by number.
+      ...(focusFaces !== null ? { subjectWeighting: focusFaces } : {}),
     };
   }
 

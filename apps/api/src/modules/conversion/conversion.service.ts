@@ -46,6 +46,7 @@ export class ConversionsService {
       dither: dto.dither,
       beadCatalogueId:
         craftProfile(dto.targetType).palette === 'beads' ? dto.beadCatalogueId : undefined,
+      subjectWeighting: dto.subjectWeighting,
     };
 
     const conversionJob = await this.prisma.conversionJob.create({

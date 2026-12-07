@@ -186,6 +186,23 @@ describe('analyzeImage (real photo)', () => {
     expect(result.preview.dataUrl).toMatch(/^data:image\/png;base64,/);
   });
 
+  it('focuses the trial conversion on the face, as the conversion will', async () => {
+    const settings = { width: 60, height: 60, colorCount: 8 };
+    const preview = async (over: Partial<AnalyzeImageParams>) =>
+      (await analyzeImage(photo, target({ ...settings, ...over }))).preview.dataUrl;
+    const [off, on, crossDefault, paintDefault, paintOff] = await Promise.all([
+      preview({ subjectWeighting: false }),
+      preview({ subjectWeighting: true }),
+      preview({}),
+      preview({ targetType: 'color_by_number' }),
+      preview({ targetType: 'color_by_number', subjectWeighting: false }),
+    ]);
+    expect(on).not.toBe(off);
+    // On by default for cross-stitch; off by default for paint by number.
+    expect(crossDefault).toBe(on);
+    expect(paintDefault).toBe(paintOff);
+  }, 30_000);
+
   it('shrinks the preview for big patterns but keeps proportions', async () => {
     const result = await analyzeImage(photo, target({ width: 400, height: 200, cleanup: true }));
     expect(result.preview.width * result.preview.height).toBeLessThanOrEqual(120 * 120 + 200);

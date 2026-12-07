@@ -45,6 +45,12 @@ describe('craft profiles', () => {
     expect(p.shopping.unit).toBe('pack');
   });
 
+  it('focuses colours on faces by default for every craft but paint by number', () => {
+    expect(
+      PATTERN_TYPE_VALUES.filter((t) => !craftProfile(t).converter.focusFacesByDefault),
+    ).toEqual(['color_by_number']);
+  });
+
   it('only fuse beads draw board guides, only cross-stitch has partial stitches', () => {
     const with_ = (key: 'boardGuides' | 'partialStitches') =>
       PATTERN_TYPE_VALUES.filter((t) => craftProfile(t)[key]);

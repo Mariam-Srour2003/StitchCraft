@@ -27,6 +27,12 @@ export interface ConversionParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against (a BeadCatalogue id). */
   beadCatalogueId?: string;
+  /**
+   * Subject weighting: when the photo has a face, give it more of the
+   * palette's colours (fewer go to the background). Absent: on for every
+   * craft whose profile focuses on faces by default (all but paint by number).
+   */
+  subjectWeighting?: boolean;
 }
 
 export interface ConversionJob {

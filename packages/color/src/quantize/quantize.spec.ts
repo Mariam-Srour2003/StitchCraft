@@ -1,5 +1,6 @@
 import type { Rgb } from '@hobbygrid/types';
 
+import { srgbToLab } from '../space/srgb-lab';
 import { kMeansQuantize } from './k-means';
 import { medianCutQuantize } from './median-cut';
 
@@ -72,5 +73,34 @@ describe('kMeansQuantize on a lopsided image', () => {
     const result = kMeansQuantize(pixels, 2);
     expect(result).toHaveLength(2);
     expect(result.some((c) => c.b > 150 && c.r < 60)).toBe(true);
+  });
+});
+
+describe('kMeansQuantize with pixel weights', () => {
+  // Three big areas and a small skin-coloured one; with three centres the
+  // skin is folded into its neighbours.
+  const SKIN: Rgb = { r: 235, g: 170, b: 140 };
+  const DARK_RED: Rgb = { r: 120, g: 10, b: 10 };
+  const pixels = [...repeat(RED, 500), ...repeat(DARK_RED, 450), ...repeat(GREEN, 400)];
+  const withSkin = [...pixels, ...repeat(SKIN, 40)];
+  const skinWeights = (weight: number) => withSkin.map((_, i) => (i >= pixels.length ? weight : 1));
+  const skinMiss = (colours: Rgb[]) => {
+    const skin = srgbToLab(SKIN);
+    return Math.min(
+      ...colours.map(srgbToLab).map((c) => Math.hypot(c.l - skin.l, c.a - skin.a, c.b - skin.b)),
+    );
+  };
+
+  it('lets a heavily weighted region pull a centre towards it', () => {
+    const unweighted = skinMiss(kMeansQuantize(withSkin, 3));
+    const weighted = skinMiss(kMeansQuantize(withSkin, 3, { pixelWeights: skinWeights(10) }));
+    expect(unweighted).toBeGreaterThan(45);
+    expect(weighted).toBeLessThan(unweighted * 0.65);
+  });
+
+  it('gives the same result as no weights when every weight is 1', () => {
+    expect(kMeansQuantize(withSkin, 3, { pixelWeights: skinWeights(1) })).toEqual(
+      kMeansQuantize(withSkin, 3),
+    );
   });
 });

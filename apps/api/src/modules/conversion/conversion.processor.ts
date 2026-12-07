@@ -51,6 +51,7 @@ export class ConversionsProcessor extends WorkerHost {
       dither: params.dither,
       beadCatalogueId: params.beadCatalogueId,
       targetType: params.targetType,
+      subjectWeighting: params.subjectWeighting,
     });
 
     await job.updateProgress(85);

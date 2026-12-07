@@ -1,5 +1,5 @@
 import { ciede2000, srgbToLab } from '@hobbygrid/color';
-import type { Lab, Rgb } from '@hobbygrid/types';
+import type { Lab, RelativeBox, Rgb } from '@hobbygrid/types';
 import { decodeGrid, EMPTY_CELL, type EncodedRow, type PaletteEntry } from '@hobbygrid/types';
 
 export interface PatternMetrics {
@@ -16,11 +16,19 @@ export interface PatternMetrics {
   confettiPct: number;
   /** Unbroken same-colour runs along rows: a rough proxy for thread changes. */
   runs: number;
+  /**
+   * Mean ΔE and view ΔE over the face boxes only (the detector's boxes,
+   * brow to chin), or null when the image has no face: how good the part
+   * people look at first came out.
+   */
+  faceMeanDE: number | null;
+  faceViewDE: number | null;
 }
 
 /**
  * Scores a converted pattern against the pixels it was made from. Empty
  * cells are skipped in the colour errors (they are fabric, not a thread).
+ * `faces` (relative boxes) adds the face-only errors.
  */
 export function measurePattern(
   pixels: readonly Rgb[],
@@ -28,6 +36,7 @@ export function measurePattern(
   height: number,
   palette: readonly PaletteEntry[],
   grid: readonly EncodedRow[],
+  faces: readonly RelativeBox[] = [],
 ): PatternMetrics {
   const rows = decodeGrid(grid as EncodedRow[], width);
   const paletteLabs = palette.map((entry) => srgbToLab(entry.color.rgb));
@@ -42,13 +51,21 @@ export function measurePattern(
     }
   }
 
+  const inFace = faceMask(width, height, faces);
   let de = 0;
   let counted = 0;
+  let faceDE = 0;
+  let faceCounted = 0;
   for (let i = 0; i < outLabs.length; i++) {
     const out = outLabs[i];
     if (!out) continue;
-    de += ciede2000(sourceLabs[i], out);
+    const d = ciede2000(sourceLabs[i], out);
+    de += d;
     counted++;
+    if (inFace[i]) {
+      faceDE += d;
+      faceCounted++;
+    }
   }
 
   const blurredSource = blur(sourceLabs, width, height);
@@ -58,9 +75,12 @@ export function measurePattern(
     height,
   );
   let viewDE = 0;
+  let faceViewDE = 0;
   for (let i = 0; i < outLabs.length; i++) {
     if (!outLabs[i]) continue;
-    viewDE += ciede2000(blurredSource[i], blurredOut[i]);
+    const d = ciede2000(blurredSource[i], blurredOut[i]);
+    viewDE += d;
+    if (inFace[i]) faceViewDE += d;
   }
 
   let confetti = 0;
@@ -92,7 +112,25 @@ export function measurePattern(
     viewDE: counted ? viewDE / counted : 0,
     confettiPct: stitches ? (100 * confetti) / stitches : 0,
     runs,
+    faceMeanDE: faceCounted ? faceDE / faceCounted : null,
+    faceViewDE: faceCounted ? faceViewDE / faceCounted : null,
   };
+}
+
+/** Which pixels (cell centres) fall inside any of the boxes. */
+function faceMask(width: number, height: number, boxes: readonly RelativeBox[]): Uint8Array {
+  const mask = new Uint8Array(width * height);
+  for (const box of boxes) {
+    for (let y = 0; y < height; y++) {
+      const cy = (y + 0.5) / height;
+      if (cy < box.y || cy > box.y + box.height) continue;
+      for (let x = 0; x < width; x++) {
+        const cx = (x + 0.5) / width;
+        if (cx >= box.x && cx <= box.x + box.width) mask[y * width + x] = 1;
+      }
+    }
+  }
+  return mask;
 }
 
 /** Separable 5-tap binomial blur in Lab. */

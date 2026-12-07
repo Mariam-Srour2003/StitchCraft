@@ -19,7 +19,9 @@ import {
   conversionCatalogue,
   effectiveDither,
   minPaintAreaCells,
+  usesSubjectWeighting,
 } from './build-grid-from-pixels';
+import { findFaces } from './faces/find-faces';
 import { stitchPixels } from './stitch-pixels';
 
 export interface ConvertImageOptions {
@@ -38,6 +40,8 @@ export interface ConvertImageOptions {
   beadCatalogueId?: string;
   /** Paint by number also merges areas too small to paint when cleaning up. */
   targetType?: PatternType;
+  /** Give detected faces more of the colours; absent = the craft's default. */
+  subjectWeighting?: boolean;
 }
 
 @Injectable()
@@ -59,8 +63,16 @@ export class ImagingService {
       working = await this.aiProvider.upscale(working);
     }
 
-    const pixels = await stitchPixels(working, opts.width, opts.height, opts.enhance);
+    const [pixels, subjects] = await Promise.all([
+      stitchPixels(working, opts.width, opts.height, opts.enhance),
+      // Faces are relative boxes, so finding them on the full photo is
+      // right for the stitch-sized copy too.
+      usesSubjectWeighting(opts.targetType, opts.subjectWeighting)
+        ? findFaces(working)
+        : Promise.resolve([]),
+    ]);
     return buildGridFromPixels(pixels, opts.width, opts.height, opts.colorCount, {
+      subjects,
       cleanup: opts.cleanup,
       dither: effectiveDither(opts.targetType, opts.dither),
       catalogue: conversionCatalogue(opts.targetType, opts.beadCatalogueId),

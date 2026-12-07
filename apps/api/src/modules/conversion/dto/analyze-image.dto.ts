@@ -50,4 +50,10 @@ export class AnalyzeImageDto {
   @IsOptional()
   @IsIn(BEAD_CATALOGUE_IDS)
   beadCatalogueId?: string;
+
+  /** Give detected faces more of the palette's colours; absent = the craft's default. */
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  subjectWeighting?: boolean;
 }

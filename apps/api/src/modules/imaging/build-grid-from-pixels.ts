@@ -20,6 +20,7 @@ import type {
   EncodedRow,
   PaletteEntry,
   PatternType,
+  RelativeBox,
   Rgb,
 } from '@hobbygrid/types';
 import {
@@ -30,6 +31,8 @@ import {
   remapCells,
   removeStrayStitches,
 } from '@hobbygrid/types';
+
+import { type SubjectWeighting, subjectWeights } from './subject-weights';
 
 export interface BuildGridOptions {
   /**
@@ -47,6 +50,15 @@ export interface BuildGridOptions {
   dither?: DitherMode;
   /** Colours to match against: DMC thread by default, or a bead line's colours. */
   catalogue?: readonly DmcColor[];
+  /**
+   * Subject weighting: boxes (relative to the image, e.g. detected faces)
+   * whose colours count for more when the palette is chosen, so a face gets
+   * more of the threads and a plain background fewer. Pixels are still each
+   * mapped to their nearest chosen thread. Empty or absent: no weighting.
+   */
+  subjects?: readonly RelativeBox[];
+  /** How strongly `subjects` count; SUBJECT_WEIGHTING by default (the benchmark tunes it). */
+  subjectWeighting?: SubjectWeighting;
 }
 
 /** Share of each stitch's colour miss passed on to its neighbours, per mode. */
@@ -75,6 +87,19 @@ export function effectiveDither(
 ): DitherMode {
   if (targetType && !craftProfile(targetType).converter.allowsDither) return 'none';
   return dither ?? 'none';
+}
+
+/**
+ * Whether a conversion focuses colours on faces (subject weighting): as
+ * asked, else the craft's default - on for all but paint by number. (It only
+ * changes anything when a face is found.)
+ */
+export function usesSubjectWeighting(
+  targetType: PatternType | undefined,
+  requested: boolean | undefined,
+): boolean {
+  if (requested !== undefined) return requested;
+  return !targetType || craftProfile(targetType).converter.focusFacesByDefault;
 }
 
 export interface CleanupReport {
@@ -114,7 +139,8 @@ export function minPaintAreaCells(cellCount: number): number {
  * Picks up to `colorCount` DMC threads for these pixels: k-means finds the
  * image's main colours, each snaps to its nearest thread, and when two snap
  * to the same thread the palette is topped back up with the threads that
- * reduce the colour error most (fillPalette). Before the top-up, asking for
+ * reduce the colour error most (fillPalette). `pixelWeights` (subject
+ * weighting) makes some pixels count for more in both steps. Before the top-up, asking for
  * 30 colours delivered about 22 on photos. Fewer come back only when more
  * would not change the picture, e.g. a six-colour logo.
  */
@@ -122,14 +148,20 @@ export function chooseThreads(
   pixels: readonly Rgb[],
   colorCount: number,
   catalogue: readonly DmcColor[] = DMC_COLORS,
+  pixelWeights?: ArrayLike<number>,
 ): DmcColor[] {
   const snapped: DmcColor[] = [];
-  for (const centre of kMeansQuantize(pixels, colorCount)) {
+  for (const centre of kMeansQuantize(pixels, colorCount, { pixelWeights })) {
     const thread = nearestDmc(centre, catalogue).color;
     if (!snapped.includes(thread)) snapped.push(thread);
   }
   if (snapped.length >= colorCount) return snapped;
-  return fillPalette(labHistogram(pixels, srgbToLab), snapped, catalogue, colorCount);
+  return fillPalette(
+    labHistogram(pixels, srgbToLab, undefined, pixelWeights),
+    snapped,
+    catalogue,
+    colorCount,
+  );
 }
 
 /**
@@ -152,7 +184,12 @@ export function buildGridFromPixels(
     throw new Error(`buildGridFromPixels: expected ${width * height} pixels, got ${pixels.length}`);
   }
 
-  let colors = chooseThreads(pixels, colorCount, options.catalogue);
+  // Weights only when there is a subject: without one the palette is chosen
+  // exactly as it always was.
+  const weights = options.subjects?.length
+    ? subjectWeights(width, height, options.subjects, options.subjectWeighting)
+    : undefined;
+  let colors = chooseThreads(pixels, colorCount, options.catalogue, weights);
 
   // Every pixel goes to its nearest *thread* (or, with blending on, to the
   // thread error diffusion picks). It used to go to its nearest k-means

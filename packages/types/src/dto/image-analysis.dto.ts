@@ -88,6 +88,8 @@ export interface AnalyzeImageParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against. */
   beadCatalogueId?: string;
+  /** Give detected faces more of the colours; absent = the craft's default (see ConversionParams). */
+  subjectWeighting?: boolean;
 }
 
 /**
