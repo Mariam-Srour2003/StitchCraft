@@ -30,13 +30,28 @@ test('upload an image, convert it, and land in the editor on the saved result', 
 
   // --- Prepare the photo: rotate, drag a crop, then take the advisor's crop ---
   await page.getByRole('button', { name: 'Rotate right' }).click();
+  // The toolbar sits below the photo, so clicking it scrolls the page and can push
+  // the top of the photo out of the viewport. Bring the photo back before measuring
+  // it: raw mouse coordinates outside the viewport never reach the page.
+  await photo.scrollIntoViewIfNeeded();
   const box = await photo.boundingBox();
   if (!box) throw new Error('photo has no layout box');
   await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.1);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.8, { steps: 5 });
   await page.mouse.up();
-  await expect(page.getByRole('group', { name: /Crop area/ })).toBeVisible();
+  const cropArea = page.getByRole('group', { name: /Crop area/ });
+  await expect(cropArea).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove crop' })).toBeVisible();
+
+  // The crop box can be adjusted from the keyboard too.
+  const leftBefore = await cropArea.evaluate((el) => (el as HTMLElement).style.left);
+  await cropArea.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect
+    .poll(() => cropArea.evaluate((el) => (el as HTMLElement).style.left))
+    .not.toBe(leftBefore);
+
   await page.getByRole('button', { name: 'Crop to the face' }).click();
   await page.getByLabel('Brightness').fill('20');
 
