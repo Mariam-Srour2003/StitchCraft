@@ -1,7 +1,7 @@
 import {
   craftProfile,
   CRAFT_PROFILES,
-  gaugeAspect,
+  gaugeFor,
   defaultBoardPegs,
   DEFAULT_BEAD_CATALOGUE_ID,
   findBeadCatalogue,
@@ -79,42 +79,10 @@ export interface SizingDefaults {
   drillSizeMm: number;
 }
 
-/** Stitches and rows per 10 cm. */
-export interface Gauge {
-  stitches: number;
-  rows: number;
-}
-
-/**
- * A gauge-sized pattern's gauge (its own, else the craft's default); null
- * for crafts not sized by gauge.
- */
-export function gaugeFor(
-  type: PatternType,
-  meta: Pick<PatternMeta, 'stitchGauge' | 'rowGauge'>,
-): Gauge | null {
-  const fallback = craftProfile(type).defaultGauge;
-  if (!fallback) return null;
-  return {
-    stitches: positiveOr(meta.stitchGauge, fallback.stitches),
-    rows: positiveOr(meta.rowGauge, fallback.rows),
-  };
-}
-
-/**
- * One cell's width / height as drawn: 1 for square-celled crafts; for a
- * craft with non-square cells, from the pattern's gauge (rows over
- * stitches per 10 cm), falling back to the craft's default.
- */
-export function cellAspectFor(
-  type: PatternType,
-  meta: Pick<PatternMeta, 'stitchGauge' | 'rowGauge'>,
-): number {
-  const profile = craftProfile(type);
-  if (profile.cellAspect === 1) return 1;
-  const gauge = gaugeFor(type, meta);
-  return gauge ? gaugeAspect(gauge.stitches, gauge.rows) : profile.cellAspect;
-}
+// Gauge and cell shape live in `@hobbygrid/color` so the chart PDF draws
+// cells exactly as the canvas does.
+export { cellAspectFor, gaugeFor } from '@hobbygrid/color';
+export type { Gauge } from '@hobbygrid/color';
 
 /**
  * Rows a photo needs so the finished piece isn't stretched: the photo's
@@ -145,10 +113,6 @@ export function hasRowInstructions(type: PatternType): boolean {
 /** Shown next to colour pickers when the palette is only a colour reference (knitting). */
 export function paletteNote(type: PatternType): string | null {
   return craftProfile(type).paletteNote;
-}
-
-function positiveOr(value: number | undefined, fallback: number): number {
-  return value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
 /**
