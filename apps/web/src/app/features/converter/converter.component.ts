@@ -24,17 +24,18 @@ import {
   timer,
 } from 'rxjs';
 
-import { BEAD_CATALOGUES, DEFAULT_BEAD_CATALOGUE_ID } from '@stitchcraft/color';
+import { BEAD_CATALOGUES, craftProfile, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
 import {
   AdviceFix,
   AnalyzeImageParams,
   DitherMode,
   ImageAnalysis,
   MAX_PATTERN_DIMENSION,
+  PATTERN_TYPE_VALUES,
   PatternType,
   RelativeBox,
   VisionAdvice,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { encodeJpeg, loadImageFile } from '@app/core/browser/image-io';
 import { ConversionsApiService } from '@app/data-access/conversions-api.service';
@@ -52,7 +53,8 @@ import {
   RgbaImage,
   Rotation,
 } from '@app/domain/image/image-ops';
-import { cellNoun } from '@app/domain/pattern/pattern-rules';
+import { cellNoun, usesBeads } from '@app/domain/pattern/pattern-rules';
+import { PatternThumbnail } from '@app/shared/pattern/pattern-thumbnail';
 import { Button } from '@app/shared/ui/button/button';
 import { FileDrop } from '@app/shared/ui/file-drop/file-drop';
 import { IconButton } from '@app/shared/ui/icon-button/icon-button';
@@ -63,15 +65,14 @@ import {
 } from '@app/shared/ui/segmented-toggle/segmented-toggle';
 import { Slider } from '@app/shared/ui/slider/slider';
 
+import { LivePreview, LivePreviewClient } from './live-preview/live-preview-client';
+import { PREVIEW_WORKER_FACTORY } from './live-preview/preview-worker-factory';
 import { AdviceState, PhotoAdvice } from './photo-advice/photo-advice';
 import { FaceMarker, PhotoCropper } from './photo-cropper/photo-cropper';
 
-const TARGET_TYPE_OPTIONS: SegmentedToggleOption<PatternType>[] = [
-  { value: 'cross_stitch', label: 'Cross-Stitch' },
-  { value: 'color_by_number', label: 'Color by Number' },
-  { value: 'diamond', label: 'Diamond' },
-  { value: 'fuse_bead', label: 'Fuse Beads' },
-];
+const TARGET_TYPE_OPTIONS: SegmentedToggleOption<PatternType>[] = PATTERN_TYPE_VALUES.map(
+  (type) => ({ value: type, label: craftProfile(type).shortLabel }),
+);
 
 const DITHER_OPTIONS: SegmentedToggleOption<DitherMode>[] = [
   { value: 'none', label: 'Off' },
@@ -81,7 +82,7 @@ const DITHER_OPTIONS: SegmentedToggleOption<DitherMode>[] = [
 
 /** Blending suits crafts placed piece by piece; stitching wants solid areas. */
 function defaultDither(type: PatternType): DitherMode {
-  return type === 'diamond' || type === 'fuse_bead' ? 'light' : 'none';
+  return craftProfile(type).converter.defaultDither;
 }
 
 /** Bead lines to convert into, e.g. "Hama Midi (5 mm)". */
@@ -112,9 +113,26 @@ const PREVIEW_OPTIONS: SegmentedToggleOption<PreviewMode>[] = [
 
 export const POLL_INTERVAL_MS = 1200;
 
-/** How long settings must sit still before the photo is re-checked. */
+/**
+ * How long settings must sit still before the photo is re-checked, when the
+ * server check also draws the pattern preview (no live preview).
+ */
 export const ANALYSIS_DEBOUNCE_MS = new InjectionToken<number>('ANALYSIS_DEBOUNCE_MS', {
   factory: () => 700,
+});
+
+/**
+ * With the live preview drawing the pattern, the server check is only for
+ * its advice (faces, warnings, suggestions), so it waits for a real pause
+ * rather than following a slider.
+ */
+export const ADVICE_DEBOUNCE_MS = new InjectionToken<number>('ADVICE_DEBOUNCE_MS', {
+  factory: () => 800,
+});
+
+/** How long settings must sit still before the live preview is redrawn. */
+export const PREVIEW_DEBOUNCE_MS = new InjectionToken<number>('PREVIEW_DEBOUNCE_MS', {
+  factory: () => 150,
 });
 
 /** Edited photos are converted from a copy this big (long side): 4+ px per stitch at the 500 max. */
@@ -137,6 +155,7 @@ const clampDimension = (n: number) =>
     FileDrop,
     IconButton,
     PhotoAdvice,
+    PatternThumbnail,
     PhotoCropper,
     Progress,
     SegmentedToggle,
@@ -153,6 +172,9 @@ export class ConverterComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly analysisDebounceMs = inject(ANALYSIS_DEBOUNCE_MS);
+  private readonly adviceDebounceMs = inject(ADVICE_DEBOUNCE_MS);
+  private readonly previewDebounceMs = inject(PREVIEW_DEBOUNCE_MS);
+  private readonly previewWorkerFactory = inject(PREVIEW_WORKER_FACTORY);
 
   protected readonly targetTypeOptions = TARGET_TYPE_OPTIONS;
   protected readonly ditherOptions = DITHER_OPTIONS;
@@ -183,6 +205,12 @@ export class ConverterComponent {
   protected readonly beadCatalogueId = signal(DEFAULT_BEAD_CATALOGUE_ID);
   /** What one cell is, for the size labels: stitches, drills or beads. */
   protected readonly cellWord = computed(() => cellNoun(this.targetType()).toLowerCase());
+  /** The chosen craft matches against a bead line, so the bead-line picker shows. */
+  protected readonly usesBeads = computed(() => usesBeads(this.targetType()));
+  /** The chosen craft may blend colours (paint by number may not). */
+  protected readonly allowsBlending = computed(
+    () => craftProfile(this.targetType()).converter.allowsDither,
+  );
   /** Once the user picks a blending level, changing pattern type stops resetting it. */
   private ditherChosen = false;
 
@@ -208,6 +236,22 @@ export class ConverterComponent {
   protected readonly visionStale = signal(false);
   /** Which photo the pending/received AI advice belongs to. */
   private visionFile: File | null = null;
+
+  /**
+   * The pattern preview, converted in a web worker by the same code as the
+   * server. Null where the browser can't run it: the server check's preview
+   * is shown instead, as before.
+   */
+  private livePreviewClient: LivePreviewClient | null = null;
+  protected readonly livePreviewAvailable = signal(false);
+  protected readonly livePreview = signal<LivePreview | null>(null);
+  protected readonly livePreviewState = signal<'idle' | 'loading' | 'ready'>('idle');
+  private readonly previewRequests = new Subject<void>();
+  /** The photo as it will be converted, at screen size: what the preview converts. */
+  private readonly previewSource = computed(() => {
+    const display = this.display();
+    return display ? applyEdits(display, this.edits()) : null;
+  });
 
   protected readonly progress = signal(0);
   protected readonly statusMessage = signal('');
@@ -247,9 +291,13 @@ export class ConverterComponent {
       )
       .subscribe(({ enabled }) => this.visionEnabled.set(enabled));
 
+    this.startLivePreview();
+
     this.analysisRequests
       .pipe(
-        debounce(() => timer(this.analysisDebounceMs)),
+        debounce(() =>
+          timer(this.livePreviewAvailable() ? this.adviceDebounceMs : this.analysisDebounceMs),
+        ),
         switchMap((generation) => {
           const file = this.selectedFile();
           if (!file) return of(null);
@@ -290,6 +338,7 @@ export class ConverterComponent {
       this.cropShape.set('free');
       this.previewMode.set('photo');
       this.analysis.set(null);
+      this.clearLivePreview();
       this.clearVision();
       this.uploadCache = null;
       this.syncHeight();
@@ -309,6 +358,7 @@ export class ConverterComponent {
     this.edits.set(NO_EDITS);
     this.analysis.set(null);
     this.analysisState.set('idle');
+    this.clearLivePreview();
     this.clearVision();
     this.uploadCache = null;
     this.progress.set(0);
@@ -428,6 +478,63 @@ export class ConverterComponent {
     if (this.keepProportions()) this.height.set(clampDimension(this.width() / this.photoAspect()));
   }
 
+  // --- live preview ---------------------------------------------------------------
+
+  setPreviewMode(mode: PreviewMode): void {
+    this.previewMode.set(mode);
+    this.requestPreview();
+  }
+
+  private startLivePreview(): void {
+    const worker = this.previewWorkerFactory();
+    if (!worker) return;
+    const client = new LivePreviewClient(worker, {
+      ready: (preview) => {
+        this.livePreview.set(preview);
+        this.livePreviewState.set('ready');
+      },
+      failed: () => this.stopLivePreview(),
+    });
+    this.livePreviewClient = client;
+    this.livePreviewAvailable.set(true);
+    this.destroyRef.onDestroy(() => client.dispose());
+    this.previewRequests
+      .pipe(
+        debounce(() => timer(this.previewDebounceMs)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        const source = this.previewSource();
+        if (source && this.livePreviewClient) {
+          this.livePreviewClient.request(source, this.conversionParams());
+        }
+      });
+  }
+
+  /** The worker failed: fall back to the server check's preview, as before. */
+  private stopLivePreview(): void {
+    this.livePreviewClient?.dispose();
+    this.livePreviewClient = null;
+    this.livePreviewAvailable.set(false);
+    this.clearLivePreview();
+    this.requestAnalysis();
+  }
+
+  /** Redraws the live preview (debounced) when it's on screen. */
+  private requestPreview(): void {
+    if (!this.livePreviewClient || !this.selectedFile() || this.previewMode() !== 'pattern') {
+      return;
+    }
+    this.livePreviewState.set('loading');
+    this.previewRequests.next();
+  }
+
+  private clearLivePreview(): void {
+    this.livePreviewClient?.cancel();
+    this.livePreview.set(null);
+    this.livePreviewState.set('idle');
+  }
+
   // --- advice --------------------------------------------------------------------
 
   applyFix(fix: AdviceFix): void {
@@ -524,9 +631,14 @@ export class ConverterComponent {
     this.visionStale.set(false);
   }
 
+  /**
+   * Something changed: redraw the live preview at once (debounced ~150 ms)
+   * and re-check the photo on the server once things settle.
+   */
   requestAnalysis(): void {
     if (this.visionAdvice()) this.visionStale.set(true);
     if (!this.selectedFile()) return;
+    this.requestPreview();
     this.analysisState.set('loading');
     this.analysisRequests.next(++this.analysisGeneration);
   }
@@ -540,7 +652,7 @@ export class ConverterComponent {
       enhance: this.enhance(),
       cleanup: this.cleanup(),
       dither: this.dither(),
-      ...(this.targetType() === 'fuse_bead' ? { beadCatalogueId: this.beadCatalogueId() } : {}),
+      ...(this.usesBeads() ? { beadCatalogueId: this.beadCatalogueId() } : {}),
     };
   }
 

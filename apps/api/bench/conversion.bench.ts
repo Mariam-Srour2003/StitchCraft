@@ -16,13 +16,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import sharp from 'sharp';
 
-import { decodeGrid, EMPTY_CELL } from '@stitchcraft/types';
+import { buildGridFromPixels, type BuildGridOptions, conversionCatalogue } from '@hobbygrid/color';
+import { decodeGrid, EMPTY_CELL } from '@hobbygrid/types';
 
-import {
-  buildGridFromPixels,
-  type BuildGridOptions,
-  conversionCatalogue,
-} from '../src/modules/imaging/build-grid-from-pixels';
 import { stitchPixels } from '../src/modules/imaging/stitch-pixels';
 import { measurePattern, type PatternMetrics } from './metrics';
 import { loadSampleImages } from './sample-images';

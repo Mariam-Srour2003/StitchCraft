@@ -4,19 +4,32 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
-import type { ConversionJob, ImageAnalysis } from '@stitchcraft/types';
+import type { ConversionJob, ImageAnalysis, PaletteEntry } from '@hobbygrid/types';
 
 import { encodeJpeg, loadImageFile } from '@app/core/browser/image-io';
 import { ConversionsApiService } from '@app/data-access/conversions-api.service';
 import type { RgbaImage } from '@app/domain/image/image-ops';
 
-import { ANALYSIS_DEBOUNCE_MS, ConverterComponent, POLL_INTERVAL_MS } from './converter.component';
+import {
+  ADVICE_DEBOUNCE_MS,
+  ANALYSIS_DEBOUNCE_MS,
+  ConverterComponent,
+  POLL_INTERVAL_MS,
+  PREVIEW_DEBOUNCE_MS,
+} from './converter.component';
+import type { PreviewWorker } from './live-preview/live-preview-client';
+import type { PreviewRequest, PreviewResponse } from './live-preview/preview-protocol';
+import { PREVIEW_WORKER_FACTORY } from './live-preview/preview-worker-factory';
 
 jest.mock('@app/core/browser/image-io', () => ({
   loadImageFile: jest.fn(),
   encodeJpeg: jest.fn(),
   paintToCanvas: jest.fn(),
 }));
+
+// The real factory needs import.meta (a bundler feature); jsdom has no
+// workers anyway. Tests that want the live preview provide a fake worker.
+jest.mock('./live-preview/create-preview-worker', () => ({ createPreviewWorker: () => null }));
 
 const loadImage = loadImageFile as jest.Mock;
 const encode = encodeJpeg as jest.Mock;
@@ -530,5 +543,197 @@ describe('ConverterComponent', () => {
       expect(component['phase']()).toBe('failed');
       expect(component['errorMessage']()).toBe('Unsupported image');
     });
+  });
+
+  describe('live preview', () => {
+    class FakeWorker implements PreviewWorker {
+      readonly sent: PreviewRequest[] = [];
+      onmessage: ((event: MessageEvent<PreviewResponse>) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      terminate = jest.fn();
+      postMessage(message: PreviewRequest): void {
+        this.sent.push(message);
+      }
+      /** Ids of the preview jobs sent, oldest first. */
+      jobIds(): number[] {
+        return this.sent.flatMap((m) => (m.type === 'preview' ? [m.jobId] : []));
+      }
+      lastJobId(): number {
+        return this.jobIds()[this.jobIds().length - 1];
+      }
+      reply(message: PreviewResponse): void {
+        this.onmessage?.({ data: message } as MessageEvent<PreviewResponse>);
+      }
+    }
+
+    const palette: PaletteEntry[] = [
+      {
+        index: 0,
+        symbol: 'A',
+        color: {
+          code: '321',
+          name: 'Red',
+          hex: '#c72b3b',
+          rgb: { r: 199, g: 43, b: 59 },
+          lab: { l: 44, a: 61, b: 30 },
+        },
+      },
+    ];
+    const result = (jobId: number): PreviewResponse => ({
+      type: 'result',
+      jobId,
+      width: 2,
+      height: 1,
+      palette,
+      cells: new Int16Array([0, 0]),
+      ms: 40,
+    });
+
+    let worker: FakeWorker;
+
+    /** A converter whose browser can run the preview worker. */
+    async function liveComponent(adviceDebounceMs = 0): Promise<void> {
+      worker = new FakeWorker();
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [ConverterComponent],
+        providers: [
+          { provide: ConversionsApiService, useValue: conversionsApi },
+          { provide: Router, useValue: router },
+          { provide: ANALYSIS_DEBOUNCE_MS, useValue: 0 },
+          { provide: ADVICE_DEBOUNCE_MS, useValue: adviceDebounceMs },
+          { provide: PREVIEW_DEBOUNCE_MS, useValue: 0 },
+          { provide: PREVIEW_WORKER_FACTORY, useValue: () => worker },
+        ],
+      }).compileComponents();
+      fixture = TestBed.createComponent(ConverterComponent);
+      fixture.componentRef.setInput('projectId', 'proj-1');
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await selectPhoto();
+    }
+
+    beforeEach(() => {
+      HTMLCanvasElement.prototype.getContext = jest.fn(() => null);
+    });
+
+    it('converts in the browser while the pattern is shown, once per burst of changes', async () => {
+      await liveComponent();
+      component.setColorCount(5);
+      await settle();
+      expect(worker.sent).toEqual([]); // photo shown: nothing to draw
+
+      component.setPreviewMode('pattern');
+      component.setColorCount(10);
+      component.setColorCount(12);
+      component.setDither('full');
+      await settle();
+      expect(worker.sent.map((m) => m.type)).toEqual(['image', 'preview']);
+      expect(worker.sent[1]).toMatchObject({
+        settings: { colorCount: 12, dither: 'full', width: 60, height: 40 },
+      });
+      // the photo as it will be converted, at screen size
+      expect(worker.sent[0]).toMatchObject({ type: 'image', width: 300, height: 200 });
+
+      worker.reply(result(worker.lastJobId()));
+      fixture.detectChanges();
+      const text = fixture.nativeElement.textContent;
+      expect(text).toContain('Preview');
+      expect(text).toContain('1 colours');
+      expect(fixture.nativeElement.querySelector('sc-pattern-thumbnail')).not.toBeNull();
+      expect(
+        fixture.nativeElement.querySelector('.converter-page__pattern-preview img'),
+      ).toBeNull();
+    });
+
+    it('only sends the photo again after it was edited', async () => {
+      await liveComponent();
+      component.setPreviewMode('pattern');
+      await settle();
+      component.setColorCount(30);
+      await settle();
+      expect(worker.sent.map((m) => m.type)).toEqual(['image', 'preview', 'preview']);
+      component.setAdjustment('brightness', 20);
+      await settle();
+      expect(worker.sent.map((m) => m.type)).toEqual([
+        'image',
+        'preview',
+        'preview',
+        'image',
+        'preview',
+      ]);
+    });
+
+    it('ignores a preview that is out of date by the time it arrives', async () => {
+      await liveComponent();
+      component.setPreviewMode('pattern');
+      await settle();
+      component.setColorCount(40);
+      await settle();
+      const [older, newer] = worker.jobIds();
+      expect(newer).toBeGreaterThan(older);
+
+      worker.reply(result(older));
+      expect(component['livePreview']()).toBeNull();
+      expect(component['livePreviewState']()).toBe('loading');
+      worker.reply(result(newer));
+      expect(component['livePreview']()).not.toBeNull();
+      expect(component['livePreviewState']()).toBe('ready');
+    });
+
+    it('drops a preview that finishes after the photo was cleared', async () => {
+      await liveComponent();
+      component.setPreviewMode('pattern');
+      await settle();
+      component.reset();
+      worker.reply(result(worker.lastJobId()));
+      expect(component['livePreview']()).toBeNull();
+    });
+
+    it('checks the photo on the server only after a longer pause, for the advice', async () => {
+      await liveComponent(40);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      conversionsApi.analyze.mockClear();
+      component.setPreviewMode('pattern');
+      component.setColorCount(10);
+      await settle();
+      expect(worker.jobIds()).toHaveLength(1); // the preview is already on its way
+      expect(conversionsApi.analyze).not.toHaveBeenCalled();
+      component.setColorCount(11);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(conversionsApi.analyze).toHaveBeenCalledTimes(1);
+      expect(conversionsApi.analyze.mock.calls[0][1]).toMatchObject({ colorCount: 11 });
+    });
+
+    it("falls back to the server's preview when the worker fails", async () => {
+      await liveComponent();
+      await settle();
+      component.setPreviewMode('pattern');
+      await settle();
+      conversionsApi.analyze.mockClear();
+      worker.reply({
+        type: 'error',
+        jobId: worker.lastJobId(),
+        message: 'OffscreenCanvas 2D is not available',
+      });
+      expect(worker.terminate).toHaveBeenCalled();
+      expect(component['livePreviewAvailable']()).toBe(false);
+      await settle();
+      expect(conversionsApi.analyze).toHaveBeenCalledTimes(1);
+      fixture.detectChanges();
+      const img = fixture.nativeElement.querySelector('.converter-page__pattern-preview img');
+      expect(img?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    });
+  });
+
+  it("shows the server's preview where the browser can't run the worker", async () => {
+    await selectPhoto();
+    await settle();
+    component.setPreviewMode('pattern');
+    fixture.detectChanges();
+    expect(component['livePreviewAvailable']()).toBe(false);
+    const img = fixture.nativeElement.querySelector('.converter-page__pattern-preview img');
+    expect(img?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    expect(fixture.nativeElement.textContent).toContain('Thread colours, 20 used.');
   });
 });

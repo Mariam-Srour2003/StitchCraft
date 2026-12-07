@@ -5,15 +5,15 @@
 import sharp from 'sharp';
 
 import {
+  buildGridFromPixels,
   DMC_COLORS,
   fillPalette,
   kMeansQuantize,
   labHistogram,
   nearestDmc,
   srgbToLab,
-} from '@stitchcraft/color';
+} from '@hobbygrid/color';
 
-import { buildGridFromPixels } from '../src/modules/imaging/build-grid-from-pixels';
 import { stitchPixels } from '../src/modules/imaging/stitch-pixels';
 import { loadSampleImages } from './sample-images';
 

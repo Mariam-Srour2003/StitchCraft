@@ -42,6 +42,8 @@ test('upload an image, convert it, and land in the editor on the saved result', 
 
   await page.getByRole('radio', { name: 'Pattern preview' }).click();
   await expect(page.getByRole('img', { name: /Preview of the pattern/ })).toBeVisible();
+  // drawn in the browser by the preview worker, with its colour count and time
+  await expect(page.getByText(/\d+ colours · \d+ ms/)).toBeVisible();
 
   // --- Configure and start the conversion ---
   await page.getByRole('button', { name: 'Convert', exact: true }).click();
