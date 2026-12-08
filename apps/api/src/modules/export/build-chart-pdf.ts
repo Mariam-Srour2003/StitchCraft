@@ -4,11 +4,14 @@ import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 
 import {
+  cellAspectFor,
   colorLetter,
   craftLattice,
   craftProfile,
   craftStitch,
   estimateMaterial,
+  finishedSizeCm,
+  storedGauge,
   writtenInstructions,
 } from '@hobbygrid/color';
 import type { CellLattice, Pattern, PrintPaper, Rgb } from '@hobbygrid/types';
@@ -75,12 +78,68 @@ export interface ChartPdfOptions {
   paper?: PrintPaper;
 }
 
-/** Cells that fit on one chart page of the given paper. */
-export function chartCellsPerPage(paper: PrintPaper): { across: number; down: number } {
+/**
+ * A chart cell's width and height in points. The shorter side is CELL_PT;
+ * with a cell aspect (width / height) other than 1 - knit stitches from the
+ * pattern's gauge (#39) - the other side grows, so the chart has the
+ * finished piece's proportions. Square crafts keep CELL_PT x CELL_PT.
+ */
+export function chartCellSize(cellAspect = 1): { cellWidth: number; cellHeight: number } {
+  const aspect = Number.isFinite(cellAspect) && cellAspect > 0 ? cellAspect : 1;
+  return aspect >= 1
+    ? { cellWidth: CELL_PT * aspect, cellHeight: CELL_PT }
+    : { cellWidth: CELL_PT, cellHeight: CELL_PT / aspect };
+}
+
+/** Cells that fit on one chart page of the given paper (cells of the given aspect). */
+export function chartCellsPerPage(
+  paper: PrintPaper,
+  cellAspect = 1,
+): { across: number; down: number } {
   const spec = PAPER_SPECS[paper];
+  const { cellWidth, cellHeight } = chartCellSize(cellAspect);
   return {
-    across: Math.floor((spec.width - 2 * spec.margin - RULER_LEFT) / CELL_PT),
-    down: Math.floor((spec.height - 2 * spec.margin - HEADER_HEIGHT - RULER_TOP) / CELL_PT),
+    across: Math.floor((spec.width - 2 * spec.margin - RULER_LEFT) / cellWidth),
+    down: Math.floor((spec.height - 2 * spec.margin - HEADER_HEIGHT - RULER_TOP) / cellHeight),
+  };
+}
+
+/**
+ * The chart pages' geometry for a pattern on the given paper: cells shaped
+ * by the craft's cell aspect (the pattern's gauge for knitting, square
+ * otherwise), and how many pages across and down that takes.
+ */
+export function chartPdfLayout(
+  pattern: Pattern,
+  paper: PrintPaper = 'a4',
+): {
+  cellWidth: number;
+  cellHeight: number;
+  cellsPerPageX: number;
+  cellsPerPageY: number;
+  originX: number;
+  originY: number;
+  tilesX: number;
+  tilesY: number;
+  totalTiles: number;
+} {
+  const spec = PAPER_SPECS[paper];
+  const aspect = cellAspectFor(pattern.type, pattern.meta);
+  const { cellWidth, cellHeight } = chartCellSize(aspect);
+  const { across, down } = chartCellsPerPage(paper, aspect);
+  const plan = planChartPages(pattern.width, pattern.height, across, down, PAGE_OVERLAP);
+  const tilesX = new Set(plan.pages.map((p) => p.columns.start)).size;
+  const tilesY = new Set(plan.pages.map((p) => p.rows.start)).size;
+  return {
+    cellWidth,
+    cellHeight,
+    cellsPerPageX: across,
+    cellsPerPageY: down,
+    originX: spec.margin + RULER_LEFT,
+    originY: spec.margin + HEADER_HEIGHT + RULER_TOP,
+    tilesX,
+    tilesY,
+    totalTiles: plan.pages.length,
   };
 }
 
@@ -166,11 +225,12 @@ export async function buildChartPdf(
       return;
     }
 
-    const { across, down } = chartCellsPerPage(options.paper ?? 'a4');
+    const cellAspect = cellAspectFor(pattern.type, pattern.meta);
+    const { across, down } = chartCellsPerPage(options.paper ?? 'a4', cellAspect);
     const plan = planChartPages(pattern.width, pattern.height, across, down, PAGE_OVERLAP);
     plan.pages.forEach((page, index) => {
       if (index > 0) addPage();
-      drawTilePage(doc, spec, pattern, decoded, labels, plan, page, index);
+      drawTilePage(doc, spec, pattern, decoded, labels, plan, page, index, cellAspect);
     });
 
     addPage();
@@ -197,6 +257,9 @@ interface TileGeometry {
   page: ChartPage;
   originX: number;
   originY: number;
+  /** Cell width and height in points (non-square for knitting, #39). */
+  cw: number;
+  ch: number;
 }
 
 function inOverlap(page: ChartPage, x: number, y: number): boolean {
@@ -212,12 +275,14 @@ function drawTilePage(
   plan: ChartPagePlan,
   page: ChartPage,
   pageIndex: number,
+  cellAspect = 1,
 ): void {
   const { columns, rows } = page;
   const margin = spec.margin;
   const originX = margin + RULER_LEFT;
   const originY = margin + HEADER_HEIGHT + RULER_TOP;
-  const geometry: TileGeometry = { page, originX, originY };
+  const { cellWidth: cw, cellHeight: ch } = chartCellSize(cellAspect);
+  const geometry: TileGeometry = { page, originX, originY, cw, ch };
   const multiPage = plan.pages.length > 1;
 
   const mapWidth = multiPage ? drawPageMap(doc, spec, plan, page) : 0;
@@ -250,17 +315,17 @@ function drawTilePage(
   doc.fontSize(6).fillColor('#666666');
   for (let x = columns.start; x < columns.end; x++) {
     if ((x + 1) % 10 !== 0 && x !== columns.ownStart) continue;
-    const px = originX + (x - columns.start) * CELL_PT;
+    const px = originX + (x - columns.start) * cw;
     doc.text(String(x + 1), px - 4, originY - 8, {
-      width: CELL_PT + 8,
+      width: cw + 8,
       align: 'center',
       lineBreak: false,
     });
   }
   for (let y = rows.start; y < rows.end; y++) {
     if ((y + 1) % 10 !== 0 && y !== rows.ownStart) continue;
-    const py = originY + (y - rows.start) * CELL_PT;
-    doc.text(String(y + 1), margin - 4, py + 3, {
+    const py = originY + (y - rows.start) * ch;
+    doc.text(String(y + 1), margin - 4, py + (ch - 6) / 2, {
       width: RULER_LEFT + 1,
       align: 'right',
       lineBreak: false,
@@ -275,40 +340,42 @@ function drawTilePage(
       const paletteIndex = decoded[y][x];
       const entry = pattern.palette[paletteIndex];
       const repeated = inOverlap(page, x, y);
-      const px = originX + (x - columns.start) * CELL_PT;
-      const py = originY + (y - rows.start) * CELL_PT;
+      const px = originX + (x - columns.start) * cw;
+      const py = originY + (y - rows.start) * ch;
       if (mesh) {
         if (paletteIndex >= 0) {
-          doc.rect(px, py, CELL_PT, CELL_PT).fill(repeated ? OVERLAP_INK : '#2b2622');
+          doc.rect(px, py, cw, ch).fill(repeated ? OVERLAP_INK : '#2b2622');
         } else {
           doc
             .lineWidth(0.4)
-            .rect(px + CELL_PT * 0.3, py + CELL_PT * 0.3, CELL_PT * 0.4, CELL_PT * 0.4)
+            .rect(px + cw * 0.3, py + ch * 0.3, cw * 0.4, ch * 0.4)
             .stroke('#8a8178');
         }
         continue;
       }
       if (paletteIndex < 0 || !entry) continue;
 
-      doc.rect(px, py, CELL_PT, CELL_PT).fill(repeated ? OVERLAP_FILL : entry.color.hex);
+      doc.rect(px, py, cw, ch).fill(repeated ? OVERLAP_FILL : entry.color.hex);
+      // The symbol sits in a square on the cell's shorter side, centred.
+      const s = Math.min(cw, ch);
       drawSymbol(
         doc,
         labels[paletteIndex],
-        px,
-        py,
-        CELL_PT,
+        px + (cw - s) / 2,
+        py + (ch - s) / 2,
+        s,
         repeated ? OVERLAP_INK : symbolInk(entry.color.rgb),
       );
     }
   }
 
-  const tileWidthPt = (columns.end - columns.start) * CELL_PT;
-  const tileHeightPt = (rows.end - rows.start) * CELL_PT;
+  const tileWidthPt = (columns.end - columns.start) * cw;
+  const tileHeightPt = (rows.end - rows.start) * ch;
   drawPartialStitches(doc, pattern, geometry);
   drawBackstitches(doc, pattern, geometry);
   for (let x = columns.start; x <= columns.end; x++) {
     const bold = x % 10 === 0;
-    const px = originX + (x - columns.start) * CELL_PT;
+    const px = originX + (x - columns.start) * cw;
     doc
       .lineWidth(bold ? 0.75 : 0.25)
       .strokeColor(bold ? '#808080' : '#c4c4c4')
@@ -318,7 +385,7 @@ function drawTilePage(
   }
   for (let y = rows.start; y <= rows.end; y++) {
     const bold = y % 10 === 0;
-    const py = originY + (y - rows.start) * CELL_PT;
+    const py = originY + (y - rows.start) * ch;
     doc
       .lineWidth(bold ? 0.75 : 0.25)
       .strokeColor(bold ? '#808080' : '#c4c4c4')
@@ -330,14 +397,14 @@ function drawTilePage(
   // Where the new part of the page starts: a dashed rule along the overlap.
   doc.save().lineWidth(1).strokeColor('#333333').dash(3, { space: 2 });
   if (columns.ownStart > columns.start) {
-    const px = originX + (columns.ownStart - columns.start) * CELL_PT;
+    const px = originX + (columns.ownStart - columns.start) * cw;
     doc
       .moveTo(px, originY)
       .lineTo(px, originY + tileHeightPt)
       .stroke();
   }
   if (rows.ownStart > rows.start) {
-    const py = originY + (rows.ownStart - rows.start) * CELL_PT;
+    const py = originY + (rows.ownStart - rows.start) * ch;
     doc
       .moveTo(originX, py)
       .lineTo(originX + tileWidthPt, py)
@@ -400,7 +467,7 @@ function drawPageMap(doc: PdfDoc, spec: PaperSpec, plan: ChartPagePlan, page: Ch
 
 /** Half and quarter stitches on this page: a thick stroke in the thread colour, edged darker. */
 function drawPartialStitches(doc: PdfDoc, pattern: Pattern, geometry: TileGeometry): void {
-  const { page, originX, originY } = geometry;
+  const { page, originX, originY, cw, ch } = geometry;
   const { columns, rows } = page;
   const stitches = (pattern.meta.partialStitches ?? []).filter(
     (s) => s.x >= columns.start && s.x < columns.end && s.y >= rows.start && s.y < rows.end,
@@ -414,14 +481,14 @@ function drawPartialStitches(doc: PdfDoc, pattern: Pattern, geometry: TileGeomet
       if (!entry) continue;
       const repeated = inOverlap(page, stitch.x, stitch.y);
       const [fx1, fy1, fx2, fy2] = PART_SEGMENT[stitch.part];
-      const x = originX + (stitch.x - columns.start) * CELL_PT;
-      const y = originY + (stitch.y - rows.start) * CELL_PT;
+      const x = originX + (stitch.x - columns.start) * cw;
+      const y = originY + (stitch.y - rows.start) * ch;
       const colour = repeated ? OVERLAP_INK : entry.color.hex;
       doc
         .lineWidth(pass === 'edge' ? 3.6 : 2.6)
         .strokeColor(pass === 'edge' ? (repeated ? '#6e6e6e' : '#3a3530') : colour)
-        .moveTo(x + fx1 * CELL_PT, y + fy1 * CELL_PT)
-        .lineTo(x + fx2 * CELL_PT, y + fy2 * CELL_PT)
+        .moveTo(x + fx1 * cw, y + fy1 * ch)
+        .lineTo(x + fx2 * cw, y + fy2 * ch)
         .stroke();
     }
   }
@@ -438,7 +505,7 @@ function spanRegion(columns: AxisSpan, rows: AxisSpan): Region {
  * inside the repeated (overlap) strip is drawn in grey.
  */
 function drawBackstitches(doc: PdfDoc, pattern: Pattern, geometry: TileGeometry): void {
-  const { page, originX, originY } = geometry;
+  const { page, originX, originY, cw, ch } = geometry;
   const lines = pattern.meta.backstitches ?? [];
   if (lines.length === 0) return;
 
@@ -446,10 +513,10 @@ function drawBackstitches(doc: PdfDoc, pattern: Pattern, geometry: TileGeometry)
   const all = spanRegion(columns, rows);
   const own: Region = { x0: columns.ownStart, y0: rows.ownStart, x1: columns.end, y1: rows.end };
   const toPt = (region: Region) => ({
-    x: originX + (region.x0 - columns.start) * CELL_PT,
-    y: originY + (region.y0 - rows.start) * CELL_PT,
-    w: (region.x1 - region.x0) * CELL_PT,
-    h: (region.y1 - region.y0) * CELL_PT,
+    x: originX + (region.x0 - columns.start) * cw,
+    y: originY + (region.y0 - rows.start) * ch,
+    w: (region.x1 - region.x0) * cw,
+    h: (region.y1 - region.y0) * ch,
   });
   const visible = lines.filter(
     (line) =>
@@ -468,14 +535,8 @@ function drawBackstitches(doc: PdfDoc, pattern: Pattern, geometry: TileGeometry)
     for (const line of visible) {
       doc
         .strokeColor(grey ? OVERLAP_INK : pattern.palette[line.paletteIndex].color.hex)
-        .moveTo(
-          originX + (line.x1 - columns.start) * CELL_PT,
-          originY + (line.y1 - rows.start) * CELL_PT,
-        )
-        .lineTo(
-          originX + (line.x2 - columns.start) * CELL_PT,
-          originY + (line.y2 - rows.start) * CELL_PT,
-        )
+        .moveTo(originX + (line.x1 - columns.start) * cw, originY + (line.y1 - rows.start) * ch)
+        .lineTo(originX + (line.x2 - columns.start) * cw, originY + (line.y2 - rows.start) * ch)
         .stroke();
     }
   };
@@ -520,6 +581,15 @@ function drawLegendPage(
     );
 
   let cursorY = margin + 40;
+  // Knitting with a saved gauge (#39): the finished size, and that the cells have its shape.
+  const sizeNote = finishedSizeNote(pattern);
+  if (sizeNote) {
+    doc
+      .fontSize(9)
+      .fillColor('#444444')
+      .text(sizeNote, margin, cursorY, { width: spec.width - 2 * margin });
+    cursorY = doc.y + 12;
+  }
   const newPageIfFull = () => {
     if (cursorY > bottom) {
       addPage();
@@ -851,4 +921,23 @@ function drawWordChart(
  */
 export function pdfText(text: string): string {
   return text.replace(/↗/g, 'up-right').replace(/↙/g, 'down-left');
+}
+
+/**
+ * For a pattern that stores its own gauge: the finished size at that gauge,
+ * and a reminder that the chart's cells already have the stitches' shape.
+ * Null otherwise (square crafts, or no gauge saved), leaving the legend as it was.
+ */
+export function finishedSizeNote(pattern: Pattern): string | null {
+  const gauge = storedGauge(pattern.type, pattern.meta);
+  if (!gauge) return null;
+  const { widthCm, heightCm } = finishedSizeCm(pattern.width, pattern.height, gauge);
+  const inches = (cm: number) => (cm / 2.54).toFixed(1);
+  return (
+    `Finished size at ${gauge.stitches} sts x ${gauge.rows} rows per 10 cm: ` +
+    `${widthCm.toFixed(1)} x ${heightCm.toFixed(1)} cm ` +
+    `(${inches(widthCm)} x ${inches(heightCm)} in), ${pattern.width} stitches x ${pattern.height} rows. ` +
+    'Chart cells are drawn in the proportions of your stitches, so the chart looks like the ' +
+    'finished piece.'
+  );
 }

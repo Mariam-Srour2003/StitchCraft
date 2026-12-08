@@ -7,6 +7,8 @@ import { inflateSync } from 'zlib';
 import {
   buildChartPdf,
   chartCellsPerPage,
+  chartPdfLayout,
+  finishedSizeNote,
   pdfText as pdfSafeText,
   symbolInk,
   symbolsMissingFromChartFont,
@@ -359,6 +361,104 @@ describe('buildChartPdf', () => {
     it('spells out the C2C arrows, which the standard PDF fonts lack', () => {
       expect(pdfSafeText('Row 5 (↗, increase): 2 A')).toBe('Row 5 (up-right, increase): 2 A');
       expect(pdfSafeText('Row 6 (↙, decrease): 1 A')).toBe('Row 6 (down-left, decrease): 1 A');
+    });
+  });
+
+  describe('cell shape (#39, on the A4/Letter layout of #27)', () => {
+    /** Every page content stream, inflated, joined. */
+    function contentStreams(buffer: Buffer): string {
+      const raw = buffer.toString('latin1');
+      const out: string[] = [];
+      const re = /(?<!end)stream\r?\n/g;
+      let match: RegExpExecArray | null;
+      while ((match = re.exec(raw))) {
+        const start = match.index + match[0].length;
+        const end = raw.indexOf('endstream', start);
+        if (end < 0) break;
+        try {
+          out.push(inflateSync(buffer.subarray(start, end)).toString('latin1'));
+        } catch {
+          // not a Flate stream (fonts etc.)
+        }
+        re.lastIndex = end;
+      }
+      return out.join('\n');
+    }
+
+    /** Filled cell rectangles ("x y w h re") whose size is w x h. */
+    function rectsOfSize(streams: string, w: string, h: string): number {
+      return (streams.match(new RegExp(`[\\d.]+ [\\d.]+ ${w} ${h} re`, 'g')) ?? []).length;
+    }
+
+    const fullGrid = (width: number, height: number) =>
+      encodeGrid(Array.from({ length: height }, () => new Array(width).fill(0)));
+
+    it('square crafts keep square cells and the usual cells per page', () => {
+      for (const type of ['cross_stitch', 'diamond', 'fuse_bead', 'color_by_number'] as const) {
+        const layout = chartPdfLayout(
+          makePattern({ type, width: 60, height: 60, meta: { createdFrom: 'blank' } }),
+        );
+        expect(layout).toMatchObject({
+          cellWidth: 12,
+          cellHeight: 12,
+          cellsPerPageX: chartCellsPerPage('a4').across,
+          cellsPerPageY: chartCellsPerPage('a4').down,
+        });
+      }
+      // Even a gauge saved on a square-celled pattern changes nothing.
+      expect(
+        chartPdfLayout(
+          makePattern({ meta: { createdFrom: 'blank', stitchGauge: 20, rowGauge: 28 } }),
+        ),
+      ).toMatchObject({ cellWidth: 12, cellHeight: 12 });
+    });
+
+    it('knitting draws cells rows:stitches wide (16.8 x 12 pt at 20 x 28)', async () => {
+      const knit = makePattern({
+        type: 'knit_colorwork',
+        width: 30,
+        height: 10,
+        grid: fullGrid(30, 10),
+        meta: { createdFrom: 'blank', stitchGauge: 20, rowGauge: 28 },
+      });
+      const layout = chartPdfLayout(knit);
+      expect(layout.cellWidth / layout.cellHeight).toBeCloseTo(28 / 20);
+      expect(layout.cellsPerPageX).toBe(chartCellsPerPage('a4', 28 / 20).across);
+      expect(layout.cellsPerPageX).toBeLessThan(chartCellsPerPage('a4').across);
+      const streams = contentStreams(await buildChartPdf(knit));
+      expect(rectsOfSize(streams, '16.8', '12')).toBe(30 * 10 * layout.totalTiles);
+      expect(rectsOfSize(streams, '12', '12')).toBe(0);
+    });
+
+    it("follows the pattern's own gauge", () => {
+      const layout = chartPdfLayout(
+        makePattern({
+          type: 'knit_colorwork',
+          meta: { createdFrom: 'blank', stitchGauge: 22, rowGauge: 33 },
+        }),
+      );
+      expect(layout.cellHeight).toBe(12);
+      expect(layout.cellWidth).toBeCloseTo(18);
+    });
+
+    it('states the finished size when the pattern stores a gauge', () => {
+      const note = finishedSizeNote(
+        makePattern({
+          type: 'knit_colorwork',
+          width: 40,
+          height: 56,
+          meta: { createdFrom: 'blank', stitchGauge: 20, rowGauge: 28 },
+        }),
+      );
+      expect(note).toContain('20 sts x 28 rows per 10 cm');
+      expect(note).toContain('20.0 x 20.0 cm');
+      expect(note).toContain('7.9 x 7.9 in');
+      expect(finishedSizeNote(makePattern({ type: 'knit_colorwork' }))).toBeNull();
+      expect(
+        finishedSizeNote(
+          makePattern({ meta: { createdFrom: 'blank', stitchGauge: 20, rowGauge: 28 } }),
+        ),
+      ).toBeNull();
     });
   });
 });

@@ -5,6 +5,7 @@ export * from './convert/build-grid';
 export * from './convert/subject-weights';
 export * from './crafts/craft-profiles';
 export * from './crafts/written-instructions';
+export * from './crafts/gauge';
 export * from './difference/ciede2000';
 export * from './dither/error-diffusion';
 export * from './beads';
