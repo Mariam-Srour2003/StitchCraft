@@ -169,6 +169,39 @@ npx nx graph             # visualize the project dependency graph
 npx playwright test
 ```
 
+## Install & offline
+
+Hobbygrid is an installable web app, so a chart can be read and stitched away
+from Wi-Fi.
+
+- **Install**: Chrome, Edge and Android show an **Install app** button in the
+  header; on iPhone/iPad Safari a hint says _Share → Add to Home Screen_. The
+  manifest is `apps/web/public/manifest.webmanifest`; the icons are generated
+  by `node tools/pwa/generate-icons.mjs` (commit the PNGs it writes).
+- **Service worker**: hand-written (`apps/web/src/app/core/pwa/sw/`), bundled
+  by `tools/pwa/build-service-worker.mjs`, which `nx run web:build` runs after
+  `ng build` to write `sw.js` with the list of built files to precache. It is
+  only registered in production builds, over HTTPS or on localhost.
+- **What is cached**: the app shell (every built file, cache-first, one cache
+  per release, old ones deleted on activate) and `GET` responses for patterns
+  and projects (network-first, last copy used offline or after 4 s).
+  **Never cached**: `/api/auth/*`, `/api/users/*`, any `POST/PUT/PATCH/DELETE`,
+  exports and downloads (`/api/exports/*`, `/api/storage/*`), signed or
+  tokenised URLs, and other origins. Signing out deletes the pattern cache.
+- **Saving offline**: a save made without a connection (e.g. stitches marked
+  in Stitch mode) is kept in IndexedDB, shown when the pattern is reopened,
+  and sent automatically when the browser is back online.
+- **Updates**: a new release installs in the background; an _Update available
+  — Reload_ toast switches to it when you choose.
+
+Try it locally (the worker doesn't run under `ng serve`):
+
+```sh
+npx nx run web:serve-static          # production build on http://localhost:4521, /api -> :3000
+npx nx run web:build && E2E_BASE_URL=http://localhost:4521 \
+  npx playwright test e2e/installable-app.spec.ts   # install + offline checks in Chrome
+```
+
 ## Repository layout
 
 ```

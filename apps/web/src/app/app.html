@@ -14,6 +14,7 @@
       }
     </nav>
     <div class="app-shell__account">
+      <sc-install-button />
       @if (authStore.isAuthenticated()) {
       <a routerLink="/settings" routerLinkActive="app-shell__link--active" class="app-shell__link"
         >Settings</a
@@ -26,8 +27,10 @@
       }
     </div>
   </header>
+  <sc-offline-banner class="sc-no-print" />
 
   <main class="app-shell__main" id="main" tabindex="-1">
     <router-outlet />
   </main>
+  <sc-update-toast class="sc-no-print" />
 </div>

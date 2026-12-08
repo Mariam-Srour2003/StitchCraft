@@ -75,8 +75,21 @@
           (valueChange)="store.setZoomPercent($event)"
         />
         <sc-button variant="secondary" [disabled]="store.saving()" (pressed)="save()">
-          {{ store.saving() ? 'Saving…' : store.dirty() ? 'Save' : 'Saved' }}
+          {{
+            store.saving()
+              ? 'Saving…'
+              : store.dirty()
+                ? 'Save'
+                : store.savedOffline()
+                  ? 'Saved on this device'
+                  : 'Saved'
+          }}
         </sc-button>
+        @if (store.savedOffline() && !store.dirty()) {
+          <span class="sc-visually-hidden" role="status"
+            >Saved on this device. It will sync when you're back online.</span
+          >
+        }
         <sc-segmented-toggle
           [options]="paperOptions"
           [value]="exportPaper()"

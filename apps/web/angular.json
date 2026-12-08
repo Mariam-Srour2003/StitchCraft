@@ -18,7 +18,10 @@
             "polyfills": ["zone.js"],
             "tsConfig": "tsconfig.app.json",
             "webWorkerTsConfig": "tsconfig.worker.json",
-            "assets": [{ "glob": "**/*", "input": "src/assets", "output": "assets" }],
+            "assets": [
+              { "glob": "**/*", "input": "src/assets", "output": "assets" },
+              { "glob": "**/*", "input": "public", "output": "/" }
+            ],
             "styles": ["src/styles.scss"],
             "scripts": []
           },

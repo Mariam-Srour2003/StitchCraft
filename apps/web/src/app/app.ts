@@ -2,6 +2,11 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthStore } from '@app/core/auth/auth.store';
+import { AppUpdatesService } from '@app/core/pwa/app-updates.service';
+import { PatternSyncService } from '@app/data-access/pattern-sync.service';
+import { InstallButton } from '@app/shared/pwa/install-button';
+import { OfflineBanner } from '@app/shared/pwa/offline-banner';
+import { UpdateToast } from '@app/shared/pwa/update-toast';
 import { Button } from '@app/shared/ui/button/button';
 
 export const NAV_LINKS: readonly { path: string; label: string }[] = [
@@ -21,7 +26,15 @@ export const NAV_LINKS: readonly { path: string; label: string }[] = [
 @Component({
   selector: 'sc-root',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Button],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    Button,
+    InstallButton,
+    OfflineBanner,
+    UpdateToast,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +44,13 @@ export class App {
 
   protected readonly authStore = inject(AuthStore);
   private readonly router = inject(Router);
+
+  constructor() {
+    // Production builds only, over HTTPS or localhost (see AppUpdatesService).
+    void inject(AppUpdatesService).register();
+    // Send pattern saves made offline once the connection is back.
+    inject(PatternSyncService).start();
+  }
 
   async signOut(): Promise<void> {
     this.authStore.logout();

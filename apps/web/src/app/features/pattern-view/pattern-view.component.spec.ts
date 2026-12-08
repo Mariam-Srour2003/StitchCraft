@@ -7,6 +7,7 @@ import type { Pattern } from '@hobbygrid/types';
 import { encodeGrid } from '@hobbygrid/types';
 
 import { ColorSetsApiService } from '@app/data-access/color-sets-api.service';
+import { MemoryPendingSaveStore, PENDING_SAVE_STORE } from '@app/core/offline/pending-saves';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import { GridCanvas } from '@app/shared/canvas/grid-canvas';
 
@@ -358,5 +359,22 @@ describe('PatternViewComponent', () => {
       expect(text).toContain('Strip piecing');
       expect(text).not.toContain('Sheet map');
     });
+  });
+
+  it('shows stitches marked offline that have not been sent yet', async () => {
+    const pending = new MemoryPendingSaveStore();
+    await pending.put({
+      patternId: 'p1',
+      userId: null,
+      body: { meta: { progress: encodeGrid([[1, 1, null]]) } },
+      savedAt: 1,
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: PENDING_SAVE_STORE, useValue: pending }],
+    });
+    const fixture = await setup();
+    await fixture.componentInstance.load('p1');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('100%');
   });
 });

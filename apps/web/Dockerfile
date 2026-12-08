@@ -13,6 +13,7 @@ FROM deps AS build
 COPY tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/web ./apps/web
+COPY tools/pwa ./tools/pwa
 RUN pnpm --filter @hobbygrid/web run build -- --configuration production
 
 FROM nginx:1.27-alpine AS runtime
