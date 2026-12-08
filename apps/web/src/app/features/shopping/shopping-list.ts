@@ -25,6 +25,8 @@ export interface ShoppingLine {
   toBuy: number;
   /** Which selected patterns use it. */
   patterns: string[];
+  /** Fuse beads: the bead line (BeadCatalogue id) the bead comes from; null otherwise. */
+  beadCatalogueId: string | null;
 }
 
 export interface ShoppingList {
@@ -43,6 +45,7 @@ interface Accumulator {
   count: number;
   skeins: number;
   patterns: Set<string>;
+  beadCatalogueId: string | null;
 }
 
 /**
@@ -69,7 +72,8 @@ export function buildShoppingList(
   for (const pattern of patterns) {
     const stats = patternStats(pattern);
     const group = groups[craftProfile(pattern.type).shopping.group];
-    const beadLine = usesBeads(pattern.type) ? beadCatalogueFor(pattern.meta).line : null;
+    const beadCatalogue = usesBeads(pattern.type) ? beadCatalogueFor(pattern.meta) : null;
+    const beadLine = beadCatalogue?.line ?? null;
     const fabricCount = pattern.meta.fabricCount ?? options.defaultFabricCount ?? 14;
     const lineLengths = backstitchLengthByIndex(pattern.meta.backstitches, pattern.palette.length);
     const partials = partialThreadByIndex(pattern.meta.partialStitches, pattern.palette.length);
@@ -95,6 +99,7 @@ export function buildShoppingList(
           count: 0,
           skeins: 0,
           patterns: new Set<string>(),
+          beadCatalogueId: beadCatalogue?.id ?? null,
         } satisfies Accumulator);
       acc.count += count;
       acc.skeins +=
@@ -127,6 +132,7 @@ export function buildShoppingList(
           owned: have,
           toBuy: Math.max(0, Math.ceil(needed - have)),
           patterns: [...acc.patterns],
+          beadCatalogueId: acc.beadCatalogueId,
         };
       })
       .sort((a, b) => b.count - a.count);

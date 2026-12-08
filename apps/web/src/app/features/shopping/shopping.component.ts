@@ -1,20 +1,45 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import {
+  BEAD_CATALOGUES,
+  BeadSubstitute,
+  beadSizeClass,
+  compatibleCatalogues,
+  findBeadCatalogue,
+  findSubstitutes,
+  hexToRgb,
+} from '@hobbygrid/color';
+
 import { downloadText } from '@app/core/browser/download';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { LibraryPattern, PatternLibraryService } from '@app/data-access/pattern-library.service';
 import { StashStore } from '@app/data-access/stash.store';
+import {
+  beadName,
+  DELTA_E_HINT,
+  formatDeltaE,
+  matchQualityTone,
+} from '@app/domain/pattern/bead-substitutes';
 import { PATTERN_TYPE_LABELS } from '@app/domain/pattern/pattern-rules';
 import { patternStats } from '@app/domain/pattern/pattern-stats';
+import { Badge } from '@app/shared/ui/badge/badge';
 import { Button } from '@app/shared/ui/button/button';
 
 import { buildShoppingList, ShoppingLine, shoppingListText } from './shopping-list';
 
+/** What the substitutes column shows for one bead. */
+export type SubstituteCell =
+  | { kind: 'match'; substitute: BeadSubstitute }
+  /** The bead already comes from the chosen line. */
+  | { kind: 'same' }
+  /** The chosen line's beads are a different size (mini vs standard). */
+  | { kind: 'other-size' };
+
 @Component({
   selector: 'sc-shopping',
   standalone: true,
-  imports: [RouterLink, Button],
+  imports: [RouterLink, Badge, Button],
   templateUrl: './shopping.component.html',
   styleUrl: './shopping.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,6 +57,13 @@ export class ShoppingComponent {
   protected readonly hideOwned = signal(true);
   protected readonly bought = signal<ReadonlySet<string>>(new Set());
   protected readonly copied = signal(false);
+
+  protected readonly deltaEHint = DELTA_E_HINT;
+  protected readonly formatDeltaE = formatDeltaE;
+  protected readonly beadName = beadName;
+  protected readonly qualityTone = matchQualityTone;
+  /** The bead line chosen under "Show substitutes in…", or null for none. */
+  protected readonly substituteLineId = signal<string | null>(null);
 
   protected readonly list = computed(() =>
     buildShoppingList(
@@ -53,6 +85,46 @@ export class ShoppingComponent {
     bags: this.list().drills.reduce((sum, l) => sum + l.needed, 0),
     packs: this.list().beads.reduce((sum, l) => sum + l.needed, 0),
   }));
+
+  /**
+   * Lines worth offering as substitutes: those whose beads fit the same
+   * pegboards as at least one listed bead (mini beads only swap for mini).
+   */
+  protected readonly substituteOptions = computed(() => {
+    const ids = new Set<string>();
+    for (const line of this.list().beads) {
+      const source = line.beadCatalogueId ? findBeadCatalogue(line.beadCatalogueId) : undefined;
+      if (source) for (const other of compatibleCatalogues(source)) ids.add(other.id);
+    }
+    return BEAD_CATALOGUES.filter((c) => ids.has(c.id));
+  });
+
+  /** The chosen substitute line, if it still fits the listed beads. */
+  protected readonly substituteLine = computed(() => {
+    const id = this.substituteLineId();
+    return this.substituteOptions().find((c) => c.id === id) ?? null;
+  });
+
+  /** The nearest bead in the chosen line, per shopping line key. */
+  protected readonly substitutes = computed(() => {
+    const target = this.substituteLine();
+    const cells = new Map<string, SubstituteCell>();
+    if (!target) return cells;
+    for (const line of this.list().beads) {
+      const source = line.beadCatalogueId ? findBeadCatalogue(line.beadCatalogueId) : undefined;
+      if (source?.id === target.id) {
+        cells.set(line.key, { kind: 'same' });
+      } else if (source && beadSizeClass(source) !== beadSizeClass(target)) {
+        cells.set(line.key, { kind: 'other-size' });
+      } else {
+        const [substitute] = findSubstitutes(line.dmc ?? { rgb: hexToRgb(line.hex) }, target, {
+          count: 1,
+        });
+        if (substitute) cells.set(line.key, { kind: 'match', substitute });
+      }
+    }
+    return cells;
+  });
 
   constructor() {
     this.load();
@@ -80,6 +152,10 @@ export class ShoppingComponent {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  setSubstituteLine(id: string): void {
+    this.substituteLineId.set(id === '' ? null : id);
   }
 
   toggle(id: string): void {

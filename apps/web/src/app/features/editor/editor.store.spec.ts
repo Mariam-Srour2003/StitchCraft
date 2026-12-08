@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
-import type { Pattern } from '@hobbygrid/types';
+import { findBeadCatalogue } from '@hobbygrid/color';
+import type { BeadCatalogue, DmcColor, Pattern } from '@hobbygrid/types';
 import { EMPTY_CELL, encodeGrid } from '@hobbygrid/types';
 
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
@@ -944,6 +945,88 @@ describe('EditorStore', () => {
       );
       expect(store.mergeSmallAreas(2)).toBe(1);
       expect(text()).toEqual(['0000', '0000', '0000']);
+    });
+  });
+
+  describe('switchBeadLine', () => {
+    const line = (id: string): BeadCatalogue => {
+      const found = findBeadCatalogue(id);
+      if (!found) throw new Error(`${id} missing`);
+      return found;
+    };
+    const perler = (code: string): DmcColor => {
+      const found = line('perler').colors.find((c) => c.code === code);
+      if (!found) throw new Error(`${code} missing`);
+      return found;
+    };
+
+    beforeEach(async () => {
+      api.get.mockReturnValueOnce(
+        of(
+          makePattern({
+            type: 'fuse_bead',
+            width: 4,
+            height: 1,
+            // White, Shamrock and Dark Green: both greens are closest to Hama's Green.
+            palette: [
+              { index: 0, symbol: 'A', color: perler('80-19001') },
+              { index: 1, symbol: 'B', color: perler('80-15199') },
+              { index: 2, symbol: 'C', color: perler('80-19010') },
+            ],
+            grid: encodeGrid([[0, 1, 2, null]]),
+            meta: { createdFrom: 'blank', beadCatalogueId: 'perler', boardPegs: 29 },
+          }),
+        ),
+      );
+      await store.load('pattern-1');
+    });
+
+    it('swaps each colour for the nearest bead, merging colours that meet, as one undo step', () => {
+      store.setSelectedPaletteIndex(2);
+      expect(store.switchBeadLine(line('hama-midi'))).toBe(true);
+
+      expect(store.meta().beadCatalogueId).toBe('hama-midi');
+      expect(store.palette().map((e) => [e.index, e.symbol, (e.color as DmcColor).code])).toEqual([
+        [0, 'A', 'H01'],
+        [1, 'B', 'H10'],
+      ]);
+      expect(Array.from(store.grid()[0])).toEqual([0, 1, 1, E]);
+      expect(store.selectedPaletteIndex()).toBe(1);
+      expect(store.dirty()).toBe(true);
+
+      store.undo();
+      expect(store.meta().beadCatalogueId).toBe('perler');
+      expect(store.palette().map((e) => (e.color as DmcColor).code)).toEqual([
+        '80-19001',
+        '80-15199',
+        '80-19010',
+      ]);
+      expect(Array.from(store.grid()[0])).toEqual([0, 1, 2, E]);
+
+      store.redo();
+      expect(store.meta().beadCatalogueId).toBe('hama-midi');
+      expect(store.palette()).toHaveLength(2);
+    });
+
+    it('saves the new bead line', async () => {
+      store.switchBeadLine(line('artkal-s'));
+      api.update.mockReturnValueOnce(of(makePattern()));
+      await store.save();
+      const [, dto] = api.update.mock.calls[0];
+      expect(dto.meta.beadCatalogueId).toBe('artkal-s');
+      expect(dto.palette.every((e: { color: DmcColor }) => e.color.brand === 'Artkal')).toBe(true);
+    });
+
+    it('does nothing when the pattern already uses that line', () => {
+      expect(store.switchBeadLine(line('perler'))).toBe(false);
+      expect(store.canUndo()).toBe(false);
+    });
+
+    it('does nothing for patterns that are not fuse beads', async () => {
+      api.get.mockReturnValueOnce(of(makePattern()));
+      await store.load('pattern-1');
+      expect(store.switchBeadLine(line('hama-midi'))).toBe(false);
+      expect(store.canUndo()).toBe(false);
     });
   });
 });
