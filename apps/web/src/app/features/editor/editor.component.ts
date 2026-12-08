@@ -559,7 +559,9 @@ export class EditorComponent {
   private exportRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Pegboard crafts (fuse beads) can print one real-size page per board. */
-  protected readonly showBoardPages = computed(() => printsBoardPages(this.store.type()));
+  protected readonly showBoardPages = computed(() =>
+    printsBoardPages(this.store.type(), this.store.meta()),
+  );
   protected readonly boardPagesOpen = signal(false);
   protected readonly boardPaper = signal<BoardPaper>('a4');
   protected readonly boardPaperOptions: SegmentedToggleOption<BoardPaper>[] = [

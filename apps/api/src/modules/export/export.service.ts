@@ -8,8 +8,14 @@ import {
 } from '@nestjs/common';
 import sharp from 'sharp';
 
-import { craftProfile } from '@hobbygrid/color';
-import { BoardPaper, ExportRequest, ExportResponse, Pattern } from '@hobbygrid/types';
+import { craftLattice, craftProfile } from '@hobbygrid/color';
+import {
+  BoardPaper,
+  ExportRequest,
+  ExportResponse,
+  hasLatticeOutline,
+  Pattern,
+} from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { toPatternDto } from '../patterns/patterns.mapper';
@@ -127,6 +133,10 @@ export class ExportService {
     const pattern = await this.getOwnedPattern(userId, patternId);
     if (craftProfile(pattern.type).boardGuides !== 'pegboard') {
       throw new BadRequestException('Board pages are only available for pegboard crafts');
+    }
+    // One hexagon or round board (#42): its chart PDF has the actual-size page.
+    if (hasLatticeOutline(craftLattice(pattern.type, pattern.meta))) {
+      throw new BadRequestException('Board pages are only available for square pegboards');
     }
     const pdf = await buildBoardPagesPdf(pattern, { paper });
     return { filename: `${fileSlug(pattern.name)}-boards-${paper}.pdf`, pdf };

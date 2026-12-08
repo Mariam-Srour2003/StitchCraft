@@ -191,6 +191,12 @@ describe('printsBoardPages', () => {
     expect(printsBoardPages('color_by_number')).toBe(false);
   });
 
+  it('is false for a single hexagon or round pegboard (#42)', () => {
+    expect(printsBoardPages('fuse_bead', { boardShape: 'square' })).toBe(true);
+    expect(printsBoardPages('fuse_bead', { boardShape: 'hexagon' })).toBe(false);
+    expect(printsBoardPages('fuse_bead', { boardShape: 'round' })).toBe(false);
+  });
+
   describe('bead weaving', () => {
     it('opens as seed beads, counts beads, guides every 10', () => {
       expect(defaultRenderMode('bead_weaving', 'edit')).toBe('seed-bead');

@@ -196,6 +196,24 @@ describe('ExportService', () => {
       );
     });
 
+    it('refuses a single hexagon or round pegboard (#42), which is not tiled', async () => {
+      prisma.pattern.findUnique.mockResolvedValueOnce({
+        ...beadPattern,
+        width: 5,
+        height: 5,
+        grid: Array.from({ length: 5 }, () => [[0, 5]]),
+        meta: {
+          createdFrom: 'blank',
+          beadCatalogueId: 'perler',
+          boardShape: 'hexagon',
+          boardPegs: 5,
+        },
+      });
+      await expect(service.boardPages('user-1', 'pattern-1', 'a4')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
     it('checks ownership like the other exports', async () => {
       prisma.pattern.findUnique.mockResolvedValueOnce({
         ...beadPattern,

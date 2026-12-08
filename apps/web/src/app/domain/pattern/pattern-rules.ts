@@ -494,10 +494,15 @@ export function hasMirrorView(type: PatternType): boolean {
 /**
  * Whether a pattern of this type can be printed as one real-size page per
  * pegboard (fuse beads): crafts that show board guides are built on boards.
+ * A single hexagon or round board (#42) is not tiled into square boards:
+ * its chart PDF already has an actual-size page.
  */
-export function printsBoardPages(type: PatternType): boolean {
+export function printsBoardPages(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'boardShape'> = {},
+): boolean {
   // Mosaics (#40) also draw guides, at tile-sheet edges, but have no pegboards.
-  return craftProfile(type).boardGuides === 'pegboard';
+  return craftProfile(type).boardGuides === 'pegboard' && !isShapedBoard(type, meta);
 }
 
 /**
