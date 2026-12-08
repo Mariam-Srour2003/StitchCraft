@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map, startWith } from 'rxjs';
 
-import { BEAD_CATALOGUES, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
+import { BEAD_CATALOGUES, craftProfile, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
 import { Pattern, PatternType, Project } from '@hobbygrid/types';
 
 import { SettingsStore } from '@app/core/settings/settings.store';
@@ -82,6 +83,14 @@ export class ProjectsListComponent {
   });
 
   protected readonly beadLines = BEAD_CATALOGUES;
+  /** Which sizing fields the new-pattern form shows: fabric count, drill size or bead line. */
+  protected readonly newPatternSizing = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+      map((type) => craftProfile(type).sizing),
+    ),
+    { requireSync: true },
+  );
   /** Common square pegboards, by pegs along a side (from Perler and Hama). */
   protected readonly boardPresets = BOARD_PRESETS;
 

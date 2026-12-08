@@ -24,13 +24,14 @@ import {
   timer,
 } from 'rxjs';
 
-import { BEAD_CATALOGUES, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
+import { BEAD_CATALOGUES, craftProfile, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
 import {
   AdviceFix,
   AnalyzeImageParams,
   DitherMode,
   ImageAnalysis,
   MAX_PATTERN_DIMENSION,
+  PATTERN_TYPE_VALUES,
   PatternType,
   RelativeBox,
   VisionAdvice,
@@ -52,7 +53,7 @@ import {
   RgbaImage,
   Rotation,
 } from '@app/domain/image/image-ops';
-import { cellNoun } from '@app/domain/pattern/pattern-rules';
+import { cellNoun, usesBeads } from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
 import { FileDrop } from '@app/shared/ui/file-drop/file-drop';
 import { IconButton } from '@app/shared/ui/icon-button/icon-button';
@@ -66,12 +67,9 @@ import { Slider } from '@app/shared/ui/slider/slider';
 import { AdviceState, PhotoAdvice } from './photo-advice/photo-advice';
 import { FaceMarker, PhotoCropper } from './photo-cropper/photo-cropper';
 
-const TARGET_TYPE_OPTIONS: SegmentedToggleOption<PatternType>[] = [
-  { value: 'cross_stitch', label: 'Cross-Stitch' },
-  { value: 'color_by_number', label: 'Color by Number' },
-  { value: 'diamond', label: 'Diamond' },
-  { value: 'fuse_bead', label: 'Fuse Beads' },
-];
+const TARGET_TYPE_OPTIONS: SegmentedToggleOption<PatternType>[] = PATTERN_TYPE_VALUES.map(
+  (type) => ({ value: type, label: craftProfile(type).shortLabel }),
+);
 
 const DITHER_OPTIONS: SegmentedToggleOption<DitherMode>[] = [
   { value: 'none', label: 'Off' },
@@ -81,7 +79,7 @@ const DITHER_OPTIONS: SegmentedToggleOption<DitherMode>[] = [
 
 /** Blending suits crafts placed piece by piece; stitching wants solid areas. */
 function defaultDither(type: PatternType): DitherMode {
-  return type === 'diamond' || type === 'fuse_bead' ? 'light' : 'none';
+  return craftProfile(type).converter.defaultDither;
 }
 
 /** Bead lines to convert into, e.g. "Hama Midi (5 mm)". */
@@ -183,6 +181,12 @@ export class ConverterComponent {
   protected readonly beadCatalogueId = signal(DEFAULT_BEAD_CATALOGUE_ID);
   /** What one cell is, for the size labels: stitches, drills or beads. */
   protected readonly cellWord = computed(() => cellNoun(this.targetType()).toLowerCase());
+  /** The chosen craft matches against a bead line, so the bead-line picker shows. */
+  protected readonly usesBeads = computed(() => usesBeads(this.targetType()));
+  /** The chosen craft may blend colours (paint by number may not). */
+  protected readonly allowsBlending = computed(
+    () => craftProfile(this.targetType()).converter.allowsDither,
+  );
   /** Once the user picks a blending level, changing pattern type stops resetting it. */
   private ditherChosen = false;
 
@@ -540,7 +544,7 @@ export class ConverterComponent {
       enhance: this.enhance(),
       cleanup: this.cleanup(),
       dither: this.dither(),
-      ...(this.targetType() === 'fuse_bead' ? { beadCatalogueId: this.beadCatalogueId() } : {}),
+      ...(this.usesBeads() ? { beadCatalogueId: this.beadCatalogueId() } : {}),
     };
   }
 

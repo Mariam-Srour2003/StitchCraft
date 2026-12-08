@@ -1,3 +1,4 @@
+import { craftProfile } from '@hobbygrid/color';
 import type { PatternType } from '@hobbygrid/types';
 
 export interface FinishedSize {
@@ -24,7 +25,7 @@ export function computeFinishedSize(
   if (fabricCountOrDrillSizeMm <= 0) return null;
 
   const inches =
-    type === 'diamond' || type === 'fuse_bead'
+    craftProfile(type).sizing !== 'fabric-count'
       ? {
           width: (gridWidth * fabricCountOrDrillSizeMm) / MM_PER_INCH,
           height: (gridHeight * fabricCountOrDrillSizeMm) / MM_PER_INCH,

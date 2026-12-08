@@ -1,5 +1,7 @@
 import sharp from 'sharp';
 
+import { craftProfile } from '@hobbygrid/color';
+
 import type {
   AdviceFix,
   AnalyzeImageParams,
@@ -192,10 +194,9 @@ async function simulateConversion(
     dither: effectiveDither(target.targetType, target.dither),
     catalogue: conversionCatalogue(target.targetType, target.beadCatalogueId),
     // the trial grid can be smaller than the pattern; scale the area threshold with it
-    minRegionSize:
-      target.targetType === 'color_by_number'
-        ? Math.max(2, Math.round(minPaintAreaCells(target.width * target.height) * shrink * shrink))
-        : undefined,
+    minRegionSize: craftProfile(target.targetType).converter.paintRegions
+      ? Math.max(2, Math.round(minPaintAreaCells(target.width * target.height) * shrink * shrink))
+      : undefined,
   });
   const rows = decodeGrid(result.grid, width);
   // Confetti is measured before cleanup - it's what cleanup is for.
@@ -246,7 +247,7 @@ export function adviseFromMeasurements(
 ): ImageAnalysis {
   const advice: ImageAdvice[] = [];
   const add = (item: ImageAdvice) => advice.push(item);
-  const isPhotoCraft = target.targetType !== 'color_by_number';
+  const isPhotoCraft = !craftProfile(target.targetType).converter.paintRegions;
   const sourceAspect = m.source.width / m.source.height;
   const targetAspect = target.width / target.height;
 
@@ -433,7 +434,7 @@ export function adviseFromMeasurements(
   }
 
   // 6. Busy detail -> confetti / tiny regions
-  if (target.targetType === 'color_by_number') {
+  if (craftProfile(target.targetType).converter.paintRegions) {
     if (m.averageRegionSize < 6) {
       add({
         code: 'too-many-regions',
@@ -529,7 +530,7 @@ export function adviseFromMeasurements(
     clipped: round2(m.clipped),
     confetti: round2(m.confetti),
     colorsUsed: m.colorsUsed,
-    ...(target.targetType === 'color_by_number'
+    ...(craftProfile(target.targetType).converter.paintRegions
       ? { averageRegionSize: round2(m.averageRegionSize) }
       : {}),
   };
@@ -622,11 +623,6 @@ const round4 = (n: number) => Math.round(n * 10000) / 10000;
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const pickSize = ({ width, height }: AnalyzeImageParams) => ({ width, height });
 
-/**
- * Diamond drills and fuse beads go on one at a time, so a lone colour costs
- * no more than any other piece - unlike a lone cross stitch, which costs a
- * thread change.
- */
 function placedPieceByPiece(type: PatternType): boolean {
-  return type === 'diamond' || type === 'fuse_bead';
+  return craftProfile(type).converter.placedPieceByPiece;
 }
