@@ -39,4 +39,13 @@ export class ExportController {
       length: pdf.length,
     });
   }
+
+  /** Fresh signed links for the last export (the links themselves expire). */
+  @Get(':patternId')
+  links(
+    @CurrentUser() user: RequestUser,
+    @Param('patternId') patternId: string,
+  ): Promise<ExportResponse> {
+    return this.exportService.links(user.id, patternId);
+  }
 }

@@ -131,6 +131,7 @@ export async function mockApi(page: Page): Promise<void> {
         pngUrl: 'http://localhost/mock-export/chart.png',
         svgUrl: 'http://localhost/mock-export/chart.svg',
         materialsListUrl: 'http://localhost/mock-export/materials.csv',
+        expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
       } satisfies ExportResponse,
     }),
   );

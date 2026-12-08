@@ -30,7 +30,7 @@ export class ConversionsService {
     if (project.userId !== userId)
       throw new ForbiddenException('You do not have access to this project');
 
-    const sourceImageRef = `uploads/${userId}/${randomUUID()}-${file.originalname}`;
+    const sourceImageRef = `uploads/${userId}/${randomUUID()}-${storageSafeFileName(file.originalname)}`;
     await this.storage.put(sourceImageRef, file.buffer, file.mimetype);
 
     const params: ConversionParams = {
@@ -69,4 +69,18 @@ export class ConversionsService {
     if (job.userId !== userId) throw new ForbiddenException('You do not have access to this job');
     return toConversionJobDto(job);
   }
+}
+
+/**
+ * The uploaded file's name as it appears in its storage key: the client picks
+ * `originalname`, so keep only a short run of safe characters (no slashes,
+ * dots-only names or control characters that could steer the key elsewhere).
+ */
+export function storageSafeFileName(originalName: string): string {
+  const base = originalName.split(/[/\\]/).pop() ?? '';
+  const safe = base
+    .replace(/[^A-Za-z0-9._-]/g, '_')
+    .replace(/^\.+/, '')
+    .slice(-100);
+  return safe || 'upload';
 }

@@ -17,4 +17,9 @@ export class ExportApiService {
   boardPages(patternId: string, paper: BoardPaper): Observable<Blob> {
     return this.api.getBlob(`/exports/${patternId}/boards.pdf`, { paper });
   }
+
+  /** Fresh signed links for the pattern's last export (links expire; see ExportResponse). */
+  links(patternId: string): Observable<ExportResponse> {
+    return this.api.get<ExportResponse>(`/exports/${patternId}`);
+  }
 }
