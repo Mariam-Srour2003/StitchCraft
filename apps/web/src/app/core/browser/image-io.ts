@@ -39,6 +39,21 @@ export function encodeJpeg(img: RgbaImage, quality = 0.92): Promise<Blob> {
   );
 }
 
+/**
+ * Encodes pixels as a PNG: lossless and keeps transparency, for pixel art
+ * (JPEG would smear its hard edges) and images with a transparent background.
+ */
+export function encodePng(img: RgbaImage): Promise<Blob> {
+  const ctx = context2d(img.width, img.height);
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(img.data), img.width, img.height), 0, 0);
+  return new Promise((resolve, reject) =>
+    ctx.canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('Could not encode image'))),
+      'image/png',
+    ),
+  );
+}
+
 /** Draws pixels into a canvas, resizing the canvas to fit them. */
 export function paintToCanvas(canvas: HTMLCanvasElement, img: RgbaImage): void {
   canvas.width = img.width;

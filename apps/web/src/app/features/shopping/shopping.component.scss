@@ -75,4 +75,8 @@
     gap: var(--sc-space-2);
     font-size: var(--sc-font-size-sm);
   }
+
+  &__substitute sc-badge {
+    margin-inline: var(--sc-space-1);
+  }
 }

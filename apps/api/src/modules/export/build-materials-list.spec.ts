@@ -1,5 +1,5 @@
-import type { Pattern } from '@stitchcraft/types';
-import { encodeGrid } from '@stitchcraft/types';
+import type { Pattern } from '@hobbygrid/types';
+import { encodeGrid } from '@hobbygrid/types';
 
 import { buildMaterialsListCsv } from './build-materials-list';
 
@@ -95,9 +95,52 @@ describe('buildMaterialsListCsv', () => {
     expect(csv).toContain('A,H01,White,#E5ECF1,3,1');
   });
 
+  it('estimates needlepoint yarn in yards at the pattern mesh', () => {
+    // 100 x 100 stitches of black on 10-mesh = 100 sq in -> 150 yd + 10% = 165 yd
+    const csv = buildMaterialsListCsv(
+      makePattern({
+        type: 'needlepoint',
+        width: 100,
+        height: 100,
+        palette: [makePattern().palette[0]],
+        grid: encodeGrid(Array.from({ length: 100 }, () => new Array(100).fill(0))),
+        meta: { createdFrom: 'blank', meshCount: 10 },
+      }),
+    );
+    expect(csv.split('\r\n')[0]).toBe('Symbol,DMC Code,Name,Hex,Count,Yarn (yards)');
+    expect(csv).toContain('A,310,Black,#000000,10000,165');
+  });
+
+  it('buys latch-hook yarn in packs of 320 with 5% spare', () => {
+    // 305 knots * 1.05 = 320.25 pieces -> 2 packs
+    const csv = buildMaterialsListCsv(
+      makePattern({
+        type: 'latch_hook',
+        width: 305,
+        height: 1,
+        palette: [makePattern().palette[0]],
+        grid: encodeGrid([new Array(305).fill(0)]),
+      }),
+    );
+    expect(csv.split('\r\n')[0]).toBe('Symbol,DMC Code,Name,Hex,Count,Yarn packs');
+    expect(csv).toContain('A,310,Black,#000000,305,2');
+  });
+
   it('has no buy column for color-by-number (painted, not bought by count)', () => {
     const csv = buildMaterialsListCsv(makePattern({ type: 'color_by_number' }));
     expect(csv.split('\r\n')[0]).toBe('Symbol,DMC Code,Name,Hex,Count');
+  });
+
+  it('knitting: DMC as a colour reference, stitch counts, no buy column', () => {
+    const csv = buildMaterialsListCsv(makePattern({ type: 'knit_colorwork' }));
+    expect(csv.split('\r\n')[0]).toBe('Symbol,DMC colour reference,Name,Hex,Count');
+  });
+
+  it('crochet: a colour reference and counts, no quantity estimate', () => {
+    for (const type of ['crochet_c2c', 'crochet_tapestry', 'crochet_filet'] as const) {
+      const csv = buildMaterialsListCsv(makePattern({ type }));
+      expect(csv.split('\r\n')[0]).toBe('Symbol,DMC colour reference,Name,Hex,Count');
+    }
   });
 
   it('adds a backstitch length column and counts its thread when lines exist', () => {
@@ -133,5 +176,59 @@ describe('buildMaterialsListCsv', () => {
     expect(header).toBe('Symbol,DMC Code,Name,Hex,Count,Partial stitches,Skeins');
     expect(rows).toContain('B,,"Sky, Custom",#123456,1,2,1');
     expect(rows).toContain('A,310,Black,#000000,2,0,1');
+  });
+
+  it('lists seed beads for bead weaving in grams (5% spare, 200 a gram)', () => {
+    const csv = buildMaterialsListCsv(
+      makePattern({
+        type: 'bead_weaving',
+        width: 500,
+        height: 1,
+        grid: encodeGrid([new Array(500).fill(0)]),
+        meta: { createdFrom: 'blank', beadStitch: 'peyote' },
+      }),
+    );
+    const [header, ...rows] = csv.trim().split('\r\n');
+    // DMC shades only stand in for seed beads (the profile's paletteNote, as for knitting).
+    expect(header).toBe('Symbol,DMC colour reference,Name,Hex,Count,Grams');
+    // 500 + 25 spare = 525 / 200 = 2.6 -> 3 g
+    expect(rows).toContain('A,310,Black,#000000,500,3');
+  });
+
+  it('mosaic: tiles with 10% spare, then whole sheets for the tile size', () => {
+    // 204 black tiles of 20 mm -> 225 with spare = one 15 x 15 sheet; 1 sky tile -> 2.
+    const grid = encodeGrid([[...new Array(204).fill(0), 1]]);
+    const csv = buildMaterialsListCsv(makePattern({ type: 'mosaic', width: 205, grid }));
+    const lines = csv.trim().split('\r\n');
+    // DMC only stands in for tile colours (paletteNote), so the column says so (#33's rule).
+    expect(lines[0]).toBe(
+      'Symbol,DMC colour reference,Name,Hex,Count,Tiles with 10% spare,Tile sheets',
+    );
+    expect(lines[1]).toBe('A,310,Black,#000000,204,225,1');
+    expect(lines[2]).toBe('B,,"Sky, Custom",#123456,1,2,1');
+    // 25 mm tiles come 144 to a sheet: 225 tiles need 2.
+    const big = buildMaterialsListCsv(
+      makePattern({
+        type: 'mosaic',
+        width: 205,
+        grid,
+        meta: { createdFrom: 'blank', tileSizeMm: 25 },
+      }),
+    );
+    expect(big.split('\r\n')[1]).toBe('A,310,Black,#000000,204,225,2');
+  });
+
+  it('pixel quilt: yards and a cutting line per colour', () => {
+    // 46 black squares at 2" finished: 3 strips of 2½" -> ¼ yd.
+    const grid = encodeGrid([[...new Array(46).fill(0), 1]]);
+    const csv = buildMaterialsListCsv(makePattern({ type: 'pixel_quilt', width: 47, grid }));
+    const lines = csv.trim().split('\r\n');
+    expect(lines[0]).toBe(
+      'Symbol,DMC colour reference,Name,Hex,Count,Yards,"Cutting (2"" finished squares)"',
+    );
+    expect(lines[1]).toBe(
+      'A,310,Black,#000000,46,0.25,"A: cut 3 strips 2½"" × WOF, subcut 46 squares"',
+    );
+    expect(lines[2]).toContain('B: cut 1 strip 2½"" × WOF, subcut 1 square');
   });
 });

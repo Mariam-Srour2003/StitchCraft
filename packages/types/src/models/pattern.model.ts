@@ -3,7 +3,20 @@ import type { EncodedRow } from './grid';
 import type { PartialStitch } from './partial-stitch';
 import type { PaletteEntry } from './palette.model';
 
-export type PatternType = 'cross_stitch' | 'color_by_number' | 'diamond' | 'fuse_bead';
+export type PatternType =
+  | 'cross_stitch'
+  | 'color_by_number'
+  | 'diamond'
+  | 'fuse_bead'
+  | 'knit_colorwork'
+  | 'needlepoint'
+  | 'latch_hook'
+  | 'bead_weaving'
+  | 'crochet_c2c'
+  | 'crochet_tapestry'
+  | 'crochet_filet'
+  | 'mosaic'
+  | 'pixel_quilt';
 
 /** Every pattern type, in the order screens list them. */
 export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
@@ -11,7 +24,43 @@ export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
   'color_by_number',
   'diamond',
   'fuse_bead',
+  'knit_colorwork',
+  'needlepoint',
+  'latch_hook',
+  'bead_weaving',
+  'crochet_c2c',
+  'crochet_tapestry',
+  'crochet_filet',
+  'mosaic',
+  'pixel_quilt',
 ];
+
+/**
+ * How a knitted or tapestry-crocheted piece is worked: back and forth in
+ * rows (turning at each end), or in rounds.
+ */
+export type KnitMethod = 'flat' | 'round';
+
+/**
+ * Seed-bead weaving stitches. Peyote: beads in columns, every other column
+ * half a bead lower. Brick: beads in rows, every other row half a bead to
+ * the right.
+ */
+export type BeadStitch = 'peyote' | 'brick';
+export const BEAD_STITCH_VALUES: readonly BeadStitch[] = ['peyote', 'brick'];
+
+/** Grout colours a tile mosaic can be shown with. */
+export type GroutColor = 'white' | 'grey' | 'black';
+export const GROUT_COLOR_VALUES: readonly GroutColor[] = ['white', 'grey', 'black'];
+
+/**
+ * Fuse-bead pegboard shapes. Square boards have pegs on a square grid and
+ * tile into bigger designs; hexagon and round boards have their pegs on a
+ * hexagonal (triangular) lattice - every other row half a peg along, rows
+ * sqrt(3)/2 of a peg apart - and a design fills one board.
+ */
+export type BoardShape = 'square' | 'hexagon' | 'round';
+export const BOARD_SHAPE_VALUES: readonly BoardShape[] = ['square', 'hexagon', 'round'];
 
 /** Pegs along one side of a standard square pegboard for 5 mm beads (29 x 29). */
 export const DEFAULT_BOARD_PEGS = 29;
@@ -23,9 +72,42 @@ export interface PatternMeta {
   drillSizeMm?: number;
   /** Fuse beads only: which bead line the palette comes from (a BeadCatalogue id, e.g. 'hama-midi'). */
   beadCatalogueId?: string;
-  /** Fuse beads only: pegs along one side of the square pegboard the design is split across. */
+  /**
+   * Fuse beads only: pegs along one side of the square pegboard the design
+   * is split across; on a hexagon or round board, pegs across its widest row.
+   */
   boardPegs?: number;
-  createdFrom: 'blank' | 'conversion';
+  /** Crafts sized by gauge (knitting, crochet): stitches (or tiles, blocks) per 10 cm in the swatch. */
+  stitchGauge?: number;
+  /** Crafts sized by gauge: rows per 10 cm in the swatch. */
+  rowGauge?: number;
+  /**
+   * Knitting and tapestry crochet: flat (rows turned at each end) or in the
+   * round. Absent means flat.
+   */
+  knitMethod?: KnitMethod;
+  /** Knitting only: the longest float (stitches carried behind the work) before warning. */
+  maxFloat?: number;
+  /** Canvas crafts (needlepoint, latch hook) only: canvas mesh in holes per inch. */
+  meshCount?: number;
+  /** Fuse beads only: the pegboard's shape. Square when absent. */
+  boardShape?: BoardShape;
+  /** Bead weaving only: the stitch, which sets how beads are offset. Peyote when absent. */
+  beadStitch?: BeadStitch;
+  /** Tile mosaics only: side of one square tile in mm (10, 12, 20 or 25). */
+  tileSizeMm?: number;
+  /** Tile mosaics only: grout gap between tiles in mm. */
+  groutMm?: number;
+  /** Tile mosaics only: grout colour the tile view draws the gaps in. */
+  groutColor?: GroutColor;
+  /** Pixel quilts only: finished side of one fabric square in inches (1, 1.5, 2 or 2.5). */
+  quiltSquareIn?: number;
+  createdFrom: 'blank' | 'conversion' | 'copy';
+  /**
+   * Set on patterns copied from someone else's shared or published pattern:
+   * where it came from and under which licence, so the credit travels with it.
+   */
+  copiedFrom?: PatternCredit;
   sourceConversionJobId?: string;
   /** What the converter's cleanup step changed, for patterns made from a photo. */
   conversionCleanup?: {
@@ -43,6 +125,16 @@ export interface PatternMeta {
   backstitches?: Backstitch[];
   /** Half and quarter stitches. Optional; absent means none. */
   partialStitches?: PartialStitch[];
+}
+
+export interface PatternCredit {
+  title: string;
+  /** How the original author asked to be credited; null when they gave no name. */
+  creditName: string | null;
+  /** Gallery licence id (see GALLERY_LICENCES), or null for a link-only share. */
+  licence: string | null;
+  /** Public page of the original at the time of copying, e.g. `/p/<token>`. */
+  sourcePath: string;
 }
 
 export interface Pattern {

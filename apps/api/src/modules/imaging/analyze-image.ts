@@ -1,42 +1,47 @@
 import sharp from 'sharp';
 
+import {
+  buildGridFromPixels,
+  cleanupMinRegionSize,
+  conversionCatalogue,
+  craftLattice,
+  craftProfile,
+  detectSpriteSize,
+  effectiveCleanup,
+  effectiveDither,
+  minPaintAreaCells,
+  twoLevelOptions,
+  usesSubjectWeighting,
+} from '@hobbygrid/color';
+
 import type {
   AdviceFix,
   AnalyzeImageParams,
   DetectedFace,
+  DmcColor,
   ImageAdvice,
   ImageAnalysis,
   ImageMetrics,
   PaletteEntry,
   PatternType,
   RelativeBox,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 import {
   computeRegions,
   decodeGrid,
+  EMPTY_CELL,
+  hasLatticeOutline,
+  latticeCellCount,
+  latticeExtent,
+  latticeHeightFor,
   MAX_PATTERN_DIMENSION,
   removeStrayStitches,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
-import {
-  buildGridFromPixels,
-  conversionCatalogue,
-  effectiveDither,
-  minPaintAreaCells,
-} from './build-grid-from-pixels';
-import cascadeJson from './faces/frontalface-alt2.json';
-import type { Box, GrayImage, HaarCascade } from './faces/haar-cascade';
-import { detectMultiScale, toGray } from './faces/haar-cascade';
-import { stitchPixels } from './stitch-pixels';
-
-const FACE_CASCADE = cascadeJson as unknown as HaarCascade;
-
-/**
- * Faces are searched for on a copy this big (long side). The detector's
- * smallest window is 20 px, so faces under ~3% of the photo's long side are
- * missed - by then they'd be a stitch or two in any pattern anyway.
- */
-const FACE_SEARCH_SIZE = 640;
+import { findFacesInOriented } from './faces/find-faces';
+import type { GrayImage } from './faces/haar-cascade';
+import { toGray } from './faces/haar-cascade';
+import { latticePixels } from './stitch-pixels';
 /** The test conversion is capped at this many cells; metrics are proportions so they carry over. */
 const SIMULATION_CELLS = 120 * 120;
 
@@ -61,6 +66,8 @@ export interface ImageMeasurements {
   averageRegionSize: number;
   faces: RelativeBox[];
   preview: ImageAnalysis['preview'];
+  /** Pixel art only: the sprite behind an exact upscale, if there is one. */
+  spriteSize?: { width: number; height: number };
 }
 
 // --- measuring ---------------------------------------------------------------
@@ -68,16 +75,30 @@ export interface ImageMeasurements {
 export async function measureImage(
   buffer: Buffer,
   target: AnalyzeImageParams,
+  colorSet?: readonly DmcColor[],
 ): Promise<ImageMeasurements> {
   // .rotate() applies EXIF orientation, matching the conversion pipeline.
   const oriented = await sharp(buffer).rotate().flatten({ background: '#ffffff' }).toBuffer();
   const { width: sourceWidth = 1, height: sourceHeight = 1 } = await sharp(oriented).metadata();
 
-  const [faces, tone, sharpness, simulation] = await Promise.all([
-    findFaces(oriented, sourceWidth, sourceHeight),
+  const finding = findFacesInOriented(oriented, sourceWidth, sourceHeight);
+  const [faces, tone, sharpness, simulation, spriteSize] = await Promise.all([
+    finding,
     measureTone(oriented),
     measureSharpness(oriented, target),
-    simulateConversion(oriented, target),
+    // The conversion itself reads the original (stitchPixels orients it), so
+    // transparency survives into the preview as empty cells. The trial
+    // conversion focuses on the faces just as the real one will, and uses
+    // the user's colour set when one is chosen.
+    finding.then((found) =>
+      simulateConversion(
+        buffer,
+        target,
+        usesSubjectWeighting(target.targetType, target.subjectWeighting) ? found : [],
+        colorSet,
+      ),
+    ),
+    target.pixelArt ? findSpriteSize(buffer) : Promise.resolve(null),
   ]);
 
   return {
@@ -86,7 +107,25 @@ export async function measureImage(
     ...tone,
     ...simulation,
     faces,
+    ...(spriteSize ? { spriteSize } : {}),
   };
+}
+
+/** Sprites bigger than this (pixels) aren't searched: real pixel art is far smaller. */
+const MAX_SPRITE_SEARCH_PIXELS = 4096 * 4096;
+
+/** Whether this image is pixel art scaled up by a whole number, and if so from what size. */
+export async function findSpriteSize(
+  buffer: Buffer,
+): Promise<{ width: number; height: number } | null> {
+  const meta = await sharp(buffer).metadata();
+  if ((meta.width ?? 0) * (meta.height ?? 0) > MAX_SPRITE_SEARCH_PIXELS) return null;
+  const { data, info } = await sharp(buffer)
+    .rotate()
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return detectSpriteSize(data, info.width, info.height, info.channels);
 }
 
 async function rawRgb(
@@ -94,29 +133,6 @@ async function rawRgb(
 ): Promise<{ data: Buffer; width: number; height: number; channels: number }> {
   const { data, info } = await image.removeAlpha().raw().toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height, channels: info.channels };
-}
-
-async function findFaces(
-  oriented: Buffer,
-  sourceWidth: number,
-  sourceHeight: number,
-): Promise<RelativeBox[]> {
-  const scale = Math.min(1, FACE_SEARCH_SIZE / Math.max(sourceWidth, sourceHeight));
-  const { data, width, height, channels } = await rawRgb(
-    sharp(oriented).resize(
-      Math.max(1, Math.round(sourceWidth * scale)),
-      Math.max(1, Math.round(sourceHeight * scale)),
-      { fit: 'fill' },
-    ),
-  );
-  if (width < 24 || height < 24) return [];
-  const gray = toGray(data, width, height, channels);
-  return detectMultiScale(FACE_CASCADE, gray, { minNeighbors: 3 }).map((box: Box) => ({
-    x: box.x / width,
-    y: box.y / height,
-    width: box.width / width,
-    height: box.height / height,
-  }));
 }
 
 async function measureTone(
@@ -180,50 +196,86 @@ export function laplacianVariance(img: GrayImage): number {
 }
 
 async function simulateConversion(
-  oriented: Buffer,
+  source: Buffer,
   target: AnalyzeImageParams,
+  subjects: readonly RelativeBox[],
+  colorSet: readonly DmcColor[] | undefined,
 ): Promise<Pick<ImageMeasurements, 'confetti' | 'colorsUsed' | 'averageRegionSize' | 'preview'>> {
   const shrink = Math.min(1, Math.sqrt(SIMULATION_CELLS / (target.width * target.height)));
   const width = Math.max(1, Math.round(target.width * shrink));
   const height = Math.max(1, Math.round(target.height * shrink));
-  const pixels = await stitchPixels(oriented, width, height, target.enhance);
+  const lattice = craftLattice(target.targetType, target);
+  const { pixels, transparent } = await latticePixels(source, width, height, lattice, {
+    enhance: target.enhance,
+    pixelArt: target.pixelArt,
+  });
+  // Pegs that exist: on a hexagon or round board, fewer than width x height.
+  const cells = latticeCellCount(lattice, width, height);
   const result = buildGridFromPixels(pixels, width, height, target.colorCount, {
-    cleanup: target.cleanup,
-    dither: effectiveDither(target.targetType, target.dither),
-    catalogue: conversionCatalogue(target.targetType, target.beadCatalogueId),
+    transparent,
+    subjects,
+    lattice,
+    cleanup: effectiveCleanup(target.cleanup, target.pixelArt),
+    dither: effectiveDither(target.targetType, target.dither, target.pixelArt),
+    catalogue: conversionCatalogue(target.targetType, target.beadCatalogueId, colorSet),
+    twoLevel: twoLevelOptions(target.targetType, target.filetThreshold),
     // the trial grid can be smaller than the pattern; scale the area threshold with it
-    minRegionSize:
-      target.targetType === 'color_by_number'
-        ? Math.max(2, Math.round(minPaintAreaCells(target.width * target.height) * shrink * shrink))
-        : undefined,
+    minRegionSize: craftProfile(target.targetType).converter.paintRegions
+      ? Math.max(2, Math.round(minPaintAreaCells(target.width * target.height) * shrink * shrink))
+      : cleanupMinRegionSize(target.targetType, target.width * target.height),
   });
   const rows = decodeGrid(result.grid, width);
   // Confetti is measured before cleanup - it's what cleanup is for.
-  const stray = result.cleanup?.strayStitchesRemoved ?? removeStrayStitches(rows).changed;
+  const stray = result.cleanup?.strayStitchesRemoved ?? removeStrayStitches(rows, lattice).changed;
   const { regions } = computeRegions(rows, width, height);
   return {
-    confetti: stray / (width * height),
+    confetti: stray / cells,
     colorsUsed: result.palette.length,
-    averageRegionSize: (width * height) / Math.max(1, regions.length),
-    preview: await previewPng(rows, result.palette, width, height),
+    averageRegionSize: cells / Math.max(1, regions.length),
+    preview: await previewPng(
+      rows,
+      previewPalette(target.targetType, result.palette),
+      width,
+      height,
+    ),
   };
 }
 
-/** The trial conversion as a PNG, one pixel per stitch, for the converter's preview. */
+/**
+ * Colours the preview draws with: the palette, except for two-level crafts
+ * (filet), whose filled blocks are drawn dark like on a filet chart - the
+ * thread is usually white, which would not show against the open mesh.
+ */
+function previewPalette(
+  type: PatternType,
+  palette: readonly PaletteEntry[],
+): readonly PaletteEntry[] {
+  if (!craftProfile(type).converter.twoLevel) return palette;
+  return palette.map((entry) => ({
+    ...entry,
+    color: { ...entry.color, hex: '#2B2622', rgb: { r: 43, g: 38, b: 34 } },
+  }));
+}
+
+/**
+ * The trial conversion as a PNG, one pixel per stitch, for the converter's
+ * preview. Empty cells (a transparent background) are transparent.
+ */
 async function previewPng(
   rows: readonly Int16Array[],
   palette: readonly PaletteEntry[],
   width: number,
   height: number,
 ): Promise<ImageAnalysis['preview']> {
-  const data = Buffer.alloc(width * height * 3, 255);
+  const data = Buffer.alloc(width * height * 4, 0);
   rows.forEach((row, y) =>
     row.forEach((index, x) => {
+      if (index === EMPTY_CELL) return;
       const rgb = palette[index]?.color.rgb;
-      if (rgb) data.set([rgb.r, rgb.g, rgb.b], (y * width + x) * 3);
+      if (rgb) data.set([rgb.r, rgb.g, rgb.b, 255], (y * width + x) * 4);
     }),
   );
-  const png = await sharp(data, { raw: { width, height, channels: 3 } })
+  const png = await sharp(data, { raw: { width, height, channels: 4 } })
     .png()
     .toBuffer();
   return { width, height, dataUrl: `data:image/png;base64,${png.toString('base64')}` };
@@ -243,18 +295,31 @@ const clampDimension = (n: number) => Math.max(1, Math.min(MAX_PATTERN_DIMENSION
 export function adviseFromMeasurements(
   m: ImageMeasurements,
   target: AnalyzeImageParams,
+  /** Colours available to choose from - a user's colour set can be small. */
+  maxColors = Infinity,
 ): ImageAnalysis {
   const advice: ImageAdvice[] = [];
-  const add = (item: ImageAdvice) => advice.push(item);
-  const isPhotoCraft = target.targetType !== 'color_by_number';
+  const add = (item: ImageAdvice) => {
+    // "Use 24 colours" is no help when the chosen colour set has only 10.
+    if (item.fix?.kind === 'colors' && item.fix.colorCount > maxColors) return;
+    advice.push(item);
+  };
+  const isPhotoCraft = !craftProfile(target.targetType).converter.paintRegions;
   const sourceAspect = m.source.width / m.source.height;
-  const targetAspect = target.width / target.height;
+  // Shapes compare as charted: seed beads are taller than wide and staggered.
+  const lattice = craftLattice(target.targetType, target);
+  const extent = latticeExtent(lattice, target.width, target.height);
+  const targetAspect = extent.width / extent.height;
+  /** Rows that keep the photo's proportions at a given width. */
+  const heightFor = (width: number) =>
+    clampDimension(latticeHeightFor(lattice, width, sourceAspect));
 
   // Size that keeps the photo's proportions at the requested width.
-  const proportionalHeight = clampDimension(target.width / sourceAspect);
+  const proportionalHeight = heightFor(target.width);
 
   // 1. Proportions
-  const stretch = targetAspect / sourceAspect - 1;
+  // A hexagon or round board is filled by cropping the photo, never stretching it.
+  const stretch = hasLatticeOutline(lattice) ? 0 : targetAspect / sourceAspect - 1;
   if (Math.abs(stretch) > 0.04) {
     add({
       code: 'aspect-mismatch',
@@ -279,7 +344,7 @@ export function adviseFromMeasurements(
       detail:
         `There is less than one photo pixel per stitch, so the pattern will be made of blurry, blocky guesses. ` +
         `Use a bigger photo, or make the pattern at most ${m.source.width} stitches wide.`,
-      fix: { kind: 'size', width, height: clampDimension(width / sourceAspect) },
+      fix: { kind: 'size', width, height: heightFor(width) },
       fixLabel: `Shrink to ${width} wide`,
     });
   } else if (pixelsPerStitch < 2) {
@@ -308,7 +373,7 @@ export function adviseFromMeasurements(
     );
     const growFactor = FACE_STITCHES.good / Math.max(1, largest);
     const grownWidth = clampDimension(target.width * growFactor);
-    const grownHeight = clampDimension(grownWidth / sourceAspect);
+    const grownHeight = heightFor(grownWidth);
     const sizeFix: AdviceFix | undefined =
       growFactor > 1 && target.width * growFactor <= MAX_PATTERN_DIMENSION
         ? { kind: 'size', width: grownWidth, height: grownHeight }
@@ -365,7 +430,12 @@ export function adviseFromMeasurements(
         detail: `The smallest face will be about ${smallest} stitches tall and will lose its features. Group photos work best when everyone is about the same distance away.`,
       });
     }
-    if (isPhotoCraft && target.colorCount < 20) {
+    // Two-level crafts (filet) have no colours to add.
+    if (
+      isPhotoCraft &&
+      !craftProfile(target.targetType).converter.twoLevel &&
+      target.colorCount < 20
+    ) {
       add({
         code: 'skin-needs-colors',
         severity: 'info',
@@ -432,8 +502,11 @@ export function adviseFromMeasurements(
     });
   }
 
-  // 6. Busy detail -> confetti / tiny regions
-  if (target.targetType === 'color_by_number') {
+  // 6. Busy detail -> confetti / tiny regions. Pixel art places every pixel
+  // on purpose and never blends or cleans up, so single pixels are fine.
+  if (target.pixelArt) {
+    // nothing to say
+  } else if (craftProfile(target.targetType).converter.paintRegions) {
     if (m.averageRegionSize < 6) {
       add({
         code: 'too-many-regions',
@@ -491,7 +564,7 @@ export function adviseFromMeasurements(
   }
 
   // 7. Small patterns
-  if (target.width * target.height < 40 * 40 && isPhotoCraft) {
+  if (target.width * target.height < 40 * 40 && isPhotoCraft && !target.pixelArt) {
     add({
       code: 'small-pattern',
       severity: 'info',
@@ -529,7 +602,7 @@ export function adviseFromMeasurements(
     clipped: round2(m.clipped),
     confetti: round2(m.confetti),
     colorsUsed: m.colorsUsed,
-    ...(target.targetType === 'color_by_number'
+    ...(craftProfile(target.targetType).converter.paintRegions
       ? { averageRegionSize: round2(m.averageRegionSize) }
       : {}),
   };
@@ -545,6 +618,7 @@ export function adviseFromMeasurements(
     advice,
     suggested: suggestSettings(advice, target, proportionalHeight),
     preview: m.preview,
+    ...(target.pixelArt && m.spriteSize ? { spriteSize: m.spriteSize } : {}),
   };
 }
 
@@ -610,11 +684,20 @@ export function headAndShoulders(
   return { x: round4(x0), y: round4(y0), width: round4(width), height: round4(y1 - y0) };
 }
 
+/**
+ * `colorSet` is the user's own colour set (resolved by the caller, who
+ * checks it belongs to them) when `target.colorSetId` names one.
+ */
 export async function analyzeImage(
   buffer: Buffer,
   target: AnalyzeImageParams,
+  colorSet?: readonly DmcColor[],
 ): Promise<ImageAnalysis> {
-  return adviseFromMeasurements(await measureImage(buffer, target), target);
+  return adviseFromMeasurements(
+    await measureImage(buffer, target, colorSet),
+    target,
+    colorSet?.length || Infinity,
+  );
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -622,11 +705,6 @@ const round4 = (n: number) => Math.round(n * 10000) / 10000;
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const pickSize = ({ width, height }: AnalyzeImageParams) => ({ width, height });
 
-/**
- * Diamond drills and fuse beads go on one at a time, so a lone colour costs
- * no more than any other piece - unlike a lone cross stitch, which costs a
- * thread change.
- */
 function placedPieceByPiece(type: PatternType): boolean {
-  return type === 'diamond' || type === 'fuse_bead';
+  return craftProfile(type).converter.placedPieceByPiece;
 }

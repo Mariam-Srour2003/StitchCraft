@@ -10,24 +10,53 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { estimateMaterial, materialColumnLabel } from '@stitchcraft/color';
-import type { Pattern } from '@stitchcraft/types';
-import { backstitchLengthByIndex, decodeGrid, partialThreadByIndex } from '@stitchcraft/types';
+import {
+  c2cRowStarts,
+  colorLetter,
+  estimateMaterial,
+  GROUT_COLOR_HEX,
+  materialColumnLabel,
+  mosaicSettings,
+  quiltSquareFor,
+  writtenInstructions,
+} from '@hobbygrid/color';
+import type { GroutColor, KnitMethod, Pattern } from '@hobbygrid/types';
+import {
+  catalogueLabel,
+  backstitchLengthByIndex,
+  decodeGrid,
+  partialThreadByIndex,
+} from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
+import { ColorSetsApiService } from '@app/data-access/color-sets-api.service';
+import { PatternSyncService } from '@app/data-access/pattern-sync.service';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
+import { quiltGuide, sheetGuide } from '@app/domain/pattern/craft-guides';
 import type { RenderMode } from '@app/domain/pattern/pattern-rules';
 import {
-  boardPegsFor,
+  boardSideFor,
   boldLineInterval,
+  cellAspectFor,
   cellNoun,
   defaultRenderMode,
+  gaugeFor,
+  hasMirrorView,
+  instructionsSpec,
+  groutMmFor,
+  paletteNote,
   PATTERN_TYPE_LABELS,
+  patternLattice,
+  patternStitch,
   physicalUnit,
+  renderModesFor,
+  stitchOptions,
+  tileStyleFor,
 } from '@app/domain/pattern/pattern-rules';
 import { hoursRemaining, patternStats } from '@app/domain/pattern/pattern-stats';
 import { decodeProgress } from '@app/domain/pattern/progress';
+import { ShareDialogComponent } from './share-dialog/share-dialog.component';
 import { GridCanvas } from '@app/shared/canvas/grid-canvas';
 import { Button } from '@app/shared/ui/button/button';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
@@ -38,6 +67,7 @@ import {
 } from '@app/shared/ui/segmented-toggle/segmented-toggle';
 import { SizeReadout } from '@app/shared/ui/size-readout/size-readout';
 import { Slider } from '@app/shared/ui/slider/slider';
+import { WordChart } from '@app/shared/ui/word-chart/word-chart';
 
 const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
   { value: 'symbol', label: 'Chart' },
@@ -45,7 +75,23 @@ const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
   { value: 'block', label: 'Block' },
   { value: 'diamond', label: 'Diamond' },
   { value: 'bead', label: 'Bead' },
+  { value: 'pile', label: 'Pile' },
+  { value: 'seed-bead', label: 'Beads' },
+  { value: 'number', label: 'Numbers' },
+  { value: 'tile', label: 'Tile' },
   { value: 'paint-by-number', label: 'Paint #' },
+  { value: 'filet', label: 'Filet' },
+];
+
+const KNIT_METHOD_OPTIONS: SegmentedToggleOption<KnitMethod>[] = [
+  { value: 'flat', label: 'Flat' },
+  { value: 'round', label: 'In the round' },
+];
+
+const GROUT_OPTIONS: SegmentedToggleOption<GroutColor>[] = [
+  { value: 'white', label: 'White' },
+  { value: 'grey', label: 'Grey' },
+  { value: 'black', label: 'Black' },
 ];
 
 /**
@@ -65,6 +111,8 @@ const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
     SegmentedToggle,
     SizeReadout,
     Slider,
+    WordChart,
+    ShareDialogComponent,
   ],
   templateUrl: './pattern-view.component.html',
   styleUrl: './pattern-view.component.scss',
@@ -75,11 +123,23 @@ export class PatternViewComponent {
   readonly id = input.required<string>();
 
   private readonly patternsApi = inject(PatternsApiService);
+  private readonly patternSync = inject(PatternSyncService);
   private readonly confirmer = inject(ConfirmService);
   private readonly settings = inject(SettingsStore);
   private readonly router = inject(Router);
+  private readonly colorSetsApi = inject(ColorSetsApiService);
 
-  protected readonly viewModes = VIEW_MODES;
+  protected readonly knitMethodOptions = KNIT_METHOD_OPTIONS;
+  /** Chart views for this pattern: beads (and their symbols/numbers) on a staggered lattice. */
+  protected readonly viewModes = computed(() => {
+    const p = this.pattern();
+    const allowed = p ? renderModesFor(p.type, p.meta) : null;
+    return allowed
+      ? VIEW_MODES.filter((o) => allowed.includes(o.value))
+      : VIEW_MODES.filter((o) => o.value !== 'seed-bead' && o.value !== 'number');
+  });
+  protected readonly groutOptions = GROUT_OPTIONS;
+  protected readonly groutHex = GROUT_COLOR_HEX;
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
   protected readonly cellNoun = cellNoun;
 
@@ -90,6 +150,35 @@ export class PatternViewComponent {
   protected readonly mode = signal<RenderMode>('symbol');
   protected readonly zoom = signal(100);
   protected readonly showProgress = signal(true);
+  /** The Mirror (as ironed) toggle; display only, never saved. */
+  protected readonly mirrored = signal(false);
+  /** Knitting and tapestry crochet: flat or in the round; starts at the pattern's own setting. */
+  protected readonly knitMethod = signal<KnitMethod>('flat');
+  /** C2C: number each diagonal on the chart, where its row starts. */
+  protected readonly showRowNumbers = signal(true);
+  /** Result of "Save colours as a set", announced politely. */
+  protected readonly colorSetMessage = signal('');
+
+  /** Square grid, or bead weaving's peyote/brick lattice. */
+  protected readonly lattice = computed(() => {
+    const p = this.pattern();
+    return p ? patternLattice(p.type, p.meta) : patternLattice('cross_stitch');
+  });
+
+  /** "Peyote" / "Brick" for bead weaving; null otherwise. */
+  protected readonly stitchLabel = computed(() => {
+    const p = this.pattern();
+    const id = p ? patternStitch(p.type, p.meta) : null;
+    return p && id ? (stitchOptions(p.type).find((o) => o.value === id)?.label ?? null) : null;
+  });
+
+  protected readonly paletteNote = computed(() => {
+    const p = this.pattern();
+    return p ? paletteNote(p.type) : null;
+  });
+  /** Mosaics: grout colour the tile view shows (starts from the pattern's own). */
+  protected readonly groutColor = signal<GroutColor>('grey');
+  protected readonly sharing = signal(false);
 
   protected readonly grid = computed(() => {
     const p = this.pattern();
@@ -122,16 +211,101 @@ export class PatternViewComponent {
       : this.settings.fabricCount();
   });
 
+  /** One cell's width / height: from the gauge for knitting, square otherwise. */
+  protected readonly cellAspect = computed(() => {
+    const p = this.pattern();
+    return p ? cellAspectFor(p.type, p.meta) : 1;
+  });
+
+  /** Knitting: rows per 10 cm, for the finished size. */
+  protected readonly rowGauge = computed(() => {
+    const p = this.pattern();
+    return p ? (gaugeFor(p.type, p.meta)?.rows ?? null) : null;
+  });
+
+  /** Whether the craft can be worked in the round, so the flat / in the round choice shows. */
+  protected readonly roundsPossible = computed(() => {
+    const p = this.pattern();
+    return p ? (instructionsSpec(p.type)?.rounds ?? false) : false;
+  });
+
+  /** C2C: instructions go diagonal by diagonal, and the chart can number them. */
+  protected readonly hasDiagonals = computed(() => {
+    const p = this.pattern();
+    return p ? instructionsSpec(p.type)?.layout === 'diagonals' : false;
+  });
+
+  /** C2C row numbers at the start of each diagonal, when shown. */
+  protected readonly rowNumberLabels = computed(() => {
+    const p = this.pattern();
+    if (!p || !this.hasDiagonals() || !this.showRowNumbers()) return [];
+    return c2cRowStarts(p.width, p.height).map((s) => ({ x: s.x, y: s.y, text: String(s.row) }));
+  });
+
+  /**
+   * Knitting and crochet: the chart written out in working order (rows, C2C
+   * diagonals or filet mesh, as the craft's profile says), with a key from
+   * letters to colours (filet: the one thread). Null for crafts without
+   * written instructions.
+   */
+  protected readonly instructions = computed(() => {
+    const p = this.pattern();
+    if (!p) return null;
+    const written = writtenInstructions(p.type, this.grid(), this.knitMethod());
+    if (!written) return null;
+    const used = new Set(written.lines.flatMap((line) => line.colors));
+    const entries = written.colorKey
+      ? p.palette.filter((entry) => used.has(entry.index))
+      : p.palette.slice(0, 1);
+    const key = entries.map((entry) => ({
+      letter: written.colorKey ? colorLetter(entry.index) : 'Thread',
+      hex: entry.color.hex,
+      label: catalogueLabel(entry.color),
+    }));
+    return { heading: written.heading, notes: written.notes, rows: written.lines, key };
+  });
+
   /** Bold guides at each pegboard edge for fuse beads, every 10 cells otherwise. */
   protected readonly boldEvery = computed(() => {
     const p = this.pattern();
     return p ? boldLineInterval(p.type, p.meta) : 10;
   });
 
-  /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
+  /** Fuse beads can be shown flipped left-right, as the piece lies when ironed from the back. */
+  protected readonly canMirror = computed(() => {
+    const p = this.pattern();
+    return p ? hasMirrorView(p.type) : false;
+  });
+
+  /** Pegs along a pegboard (fuse beads) or tiles along a sheet (mosaics); null otherwise. */
   protected readonly boardPegs = computed(() => {
     const p = this.pattern();
-    return p?.type === 'fuse_bead' ? boardPegsFor(p.meta) : null;
+    return p ? boardSideFor(p.type, p.meta) : null;
+  });
+
+  /** Mosaics: grout gap for the size readout. */
+  protected readonly groutMm = computed(() => {
+    const p = this.pattern();
+    return p ? groutMmFor(p.type, p.meta) : 0;
+  });
+
+  /** Mosaics: how the tile view draws the grout, in the chosen colour; null otherwise. */
+  protected readonly tileStyle = computed(() => {
+    const p = this.pattern();
+    return p ? tileStyleFor(p.type, p.meta, this.groutColor()) : null;
+  });
+
+  /** Mosaics: the sheet map. */
+  protected readonly sheetGuide = computed(() => {
+    const p = this.pattern();
+    return p ? sheetGuide(p, this.grid()) : null;
+  });
+
+  /** Pixel quilts: cutting list and piecing order. */
+  protected readonly quiltGuide = computed(() => {
+    const p = this.pattern();
+    const stats = this.stats();
+    return p && stats ? quiltGuide(p, this.grid(), stats.perColor) : null;
   });
 
   protected readonly buyLabel = computed(() => {
@@ -153,9 +327,12 @@ export class PatternViewComponent {
           extra: lineLengths[i] + partials[i],
           buy: estimateMaterial(p.type, stats.perColor[i] ?? 0, {
             fabricCount: p.meta.fabricCount,
+            meshCount: p.meta.meshCount,
             strands: this.settings.strands(),
             backstitchLength: lineLengths[i],
             partialStitches: partials[i],
+            tileSizeMm: mosaicSettings(p.meta).tileSizeMm,
+            quiltSquareIn: quiltSquareFor(p.meta),
           })?.quantity,
         }))
         // Colors used only for backstitch or partial stitches still belong in the legend.
@@ -177,15 +354,22 @@ export class PatternViewComponent {
   async load(id: string): Promise<void> {
     this.loading.set(true);
     this.notFound.set(false);
+    let loaded: Pattern;
     try {
-      const pattern = await firstValueFrom(this.patternsApi.get(id));
-      this.pattern.set(pattern);
-      this.mode.set(defaultRenderMode(pattern.type, 'read'));
+      loaded = await firstValueFrom(this.patternsApi.get(id));
+      this.pattern.set(loaded);
+      this.mode.set(defaultRenderMode(loaded.type, 'read'));
+      this.knitMethod.set(loaded.meta.knitMethod ?? 'flat');
+      this.groutColor.set(mosaicSettings(loaded.meta).groutColor);
     } catch {
       this.notFound.set(true);
+      return;
     } finally {
       this.loading.set(false);
     }
+    // Stitches marked offline and not sent yet are this pattern's latest progress.
+    const pending = await this.patternSync.withPendingChanges(loaded);
+    if (pending !== loaded && this.pattern()?.id === loaded.id) this.pattern.set(pending);
   }
 
   async duplicate(): Promise<void> {
@@ -207,6 +391,23 @@ export class PatternViewComponent {
     try {
       await firstValueFrom(this.patternsApi.remove(p.id));
       await this.router.navigate(['/projects']);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Keeps this pattern's colours as one of "My colours", to convert other photos with. */
+  async saveColorsAsSet(): Promise<void> {
+    const p = this.pattern();
+    if (!p) return;
+    this.busy.set(true);
+    try {
+      const set = await firstValueFrom(this.colorSetsApi.fromPattern({ patternId: p.id }));
+      this.colorSetMessage.set(
+        `Saved ${set.colors.length} colours as "${set.name}" in My colours.`,
+      );
+    } catch {
+      this.colorSetMessage.set('The colours could not be saved as a set. Please try again.');
     } finally {
       this.busy.set(false);
     }

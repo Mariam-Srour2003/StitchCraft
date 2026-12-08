@@ -19,6 +19,8 @@ model User {
   projects      Project[]
   palettes      Palette[]
   conversionJobs ConversionJob[]
+  colorSets     ColorSet[]
+  patternReports PatternReport[]
 
   @@map("users")
 }
@@ -43,6 +45,15 @@ enum PatternType {
   color_by_number
   diamond
   fuse_bead
+  knit_colorwork
+  needlepoint
+  latch_hook
+  bead_weaving
+  crochet_c2c
+  crochet_tapestry
+  crochet_filet
+  mosaic
+  pixel_quilt
 }
 
 model Pattern {
@@ -52,19 +63,96 @@ model Pattern {
   type      PatternType
   width     Int
   height    Int
-  /// PaletteEntry[] (see @stitchcraft/types) - stored as JSON, validated at the DTO layer
+  /// PaletteEntry[] (see @hobbygrid/types) - stored as JSON, validated at the DTO layer
   palette   Json
-  /// EncodedRow[] run-length-encoded grid rows (see @stitchcraft/types)
+  /// EncodedRow[] run-length-encoded grid rows (see @hobbygrid/types)
   grid      Json
-  /// PatternMeta (fabricCount, drillSizeMm, createdFrom, ...)
+  /// PatternMeta (fabricCount, drillSizeMm, beadStitch, createdFrom, ...)
   meta      Json
+  /// Unguessable link token (192-bit, base64url) while the pattern is shared
+  /// by link; null when not shared. Revoking clears it, regenerating replaces it.
+  shareToken String?  @unique
+  sharedAt   DateTime?
+  /// Times this pattern was copied by someone else through its link or the gallery.
+  copyCount  Int      @default(0)
+  /// The shared pattern this one was copied from (credit), if any.
+  copiedFromPatternId String?
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  copiedFrom     Pattern?        @relation("PatternCopies", fields: [copiedFromPatternId], references: [id], onDelete: SetNull)
+  copies         Pattern[]       @relation("PatternCopies")
+  galleryListing GalleryListing?
+  reports        PatternReport[]
 
   @@index([projectId])
   @@map("patterns")
+}
+
+enum GalleryLicence {
+  cc_by_4
+  cc_by_nc_4
+  cc0
+  all_rights_reserved
+}
+
+/// A pattern published to the public gallery. Deleting the row unpublishes.
+model GalleryListing {
+  id          String         @id @default(uuid())
+  patternId   String         @unique
+  title       String
+  description String?
+  craftType   PatternType
+  licence     GalleryLicence
+  /// How the author wants to be credited (optional; the account name is never shown).
+  creditName  String?
+  /// When the owner ticked "I own the rights to this image" - required to publish.
+  rightsConfirmedAt DateTime
+  /// Set automatically once the pattern has REPORT_HIDE_THRESHOLD open reports;
+  /// hidden listings are left out of the gallery pending moderator review.
+  hiddenAt    DateTime?
+  publishedAt DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  pattern Pattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+
+  @@index([craftType, publishedAt])
+  @@index([publishedAt])
+  @@map("gallery_listings")
+}
+
+enum ReportReason {
+  copyright
+  inappropriate
+  spam
+  other
+}
+
+enum ReportStatus {
+  open
+  dismissed
+  actioned
+}
+
+/// A user's report about a shared or published pattern, for moderation.
+/// One report per user per pattern, so one account cannot hide a listing alone.
+model PatternReport {
+  id         String       @id @default(uuid())
+  patternId  String
+  reporterId String
+  reason     ReportReason
+  details    String?
+  status     ReportStatus @default(open)
+  createdAt  DateTime     @default(now())
+  resolvedAt DateTime?
+
+  pattern  Pattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  reporter User    @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([patternId, reporterId])
+  @@index([patternId, status])
+  @@map("pattern_reports")
 }
 
 enum PaletteKind {
@@ -76,7 +164,7 @@ model Palette {
   ownerId   String
   kind      PaletteKind @default(custom)
   name      String
-  /// PaletteEntry[] with CustomColor entries (see @stitchcraft/types)
+  /// PaletteEntry[] with CustomColor entries (see @hobbygrid/types)
   entries   Json
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
@@ -85,6 +173,25 @@ model Palette {
 
   @@index([ownerId])
   @@map("palettes")
+}
+
+/// A user's own colours (the beads, yarn, tiles or paints they own), which
+/// photos can be converted with instead of a bundled catalogue.
+model ColorSet {
+  id        String       @id @default(uuid())
+  userId    String
+  name      String
+  /// The craft the set is meant for; only a hint, any craft may use it.
+  craftHint PatternType?
+  /// ColorSetColor[] ({ code?, name, hex }, see @hobbygrid/types) - validated at the DTO layer
+  colors    Json
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("color_sets")
 }
 
 enum ConversionJobStatus {
@@ -99,7 +206,7 @@ model ConversionJob {
   userId         String
   status         ConversionJobStatus @default(queued)
   progress       Int                 @default(0)
-  /// ConversionParams (see @stitchcraft/types)
+  /// ConversionParams (see @hobbygrid/types)
   params         Json
   resultPatternId String?
   error          String?

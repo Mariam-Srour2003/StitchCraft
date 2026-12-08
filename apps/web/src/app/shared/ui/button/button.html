@@ -2,6 +2,8 @@
   class="sc-button"
   [class]="'sc-button--' + variant()"
   [type]="type()"
+  [class.sc-button--toggled]="toggled() === true"
+  [attr.aria-pressed]="toggled()"
   [disabled]="disabled()"
   (click)="onClick()"
 >

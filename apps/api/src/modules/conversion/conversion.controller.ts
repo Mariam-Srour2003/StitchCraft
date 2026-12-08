@@ -13,11 +13,12 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 
-import { ConversionJob, ImageAnalysis, VisionAdvice, VisionAdviceStatus } from '@stitchcraft/types';
+import { ConversionJob, ImageAnalysis, VisionAdvice, VisionAdviceStatus } from '@hobbygrid/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestUser } from '../../common/types/authenticated-request';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { ColorSetsService } from '../color-sets/color-sets.service';
 import { VisionAdviceError } from '../imaging/ai-provider';
 import { ImagingService } from '../imaging/imaging.service';
 import { ConversionsService } from './conversion.service';
@@ -33,6 +34,7 @@ export class ConversionController {
   constructor(
     private readonly conversions: ConversionsService,
     private readonly imaging: ImagingService,
+    private readonly colorSets: ColorSetsService,
   ) {}
 
   /**
@@ -44,12 +46,17 @@ export class ConversionController {
     FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES } }),
   )
   async analyze(
+    @CurrentUser() user: RequestUser,
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: AnalyzeImageDto,
   ): Promise<ImageAnalysis> {
     checkImage(file);
+    // Ownership errors (403/404) must reach the client, so resolve outside the try.
+    const colorSet = dto.colorSetId
+      ? await this.colorSets.resolveForConversion(user.id, dto.colorSetId, dto.targetType)
+      : undefined;
     try {
-      return await this.imaging.analyze(file.buffer, dto);
+      return await this.imaging.analyze(file.buffer, dto, colorSet);
     } catch {
       throw new BadRequestException('Could not read that image');
     }

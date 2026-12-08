@@ -1,15 +1,47 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map, startWith } from 'rxjs';
 
-import { BEAD_CATALOGUES, DEFAULT_BEAD_CATALOGUE_ID } from '@stitchcraft/color';
-import { Pattern, PatternType, Project } from '@stitchcraft/types';
+import {
+  BEAD_CATALOGUES,
+  craftProfile,
+  DEFAULT_BEAD_CATALOGUE_ID,
+  DEFAULT_GROUT_COLOR,
+  DEFAULT_GROUT_MM,
+  DEFAULT_QUILT_SQUARE_IN,
+  DEFAULT_TILE_SIZE_MM,
+  formatInches,
+  MOSAIC_TILE_SIZES_MM,
+  QUILT_SQUARE_SIZES_IN,
+} from '@hobbygrid/color';
+import {
+  BeadStitch,
+  BoardShape,
+  GroutColor,
+  GROUT_COLOR_VALUES,
+  KnitMethod,
+  Pattern,
+  PatternType,
+  Project,
+} from '@hobbygrid/types';
 
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import { ProjectsApiService } from '@app/data-access/projects-api.service';
-import { PATTERN_TYPE_LABELS, PATTERN_TYPES, sizingMeta } from '@app/domain/pattern/pattern-rules';
+import {
+  canvasMeshOptions,
+  CRAFT_CHOICES,
+  gaugeLabels,
+  PATTERN_TYPE_LABELS,
+  boardShapeOptions,
+  shapedBoardSize,
+  sizingMeta,
+  stitchOptions,
+  styleLabel,
+  worksInRounds,
+} from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
 import { Modal } from '@app/shared/ui/modal/modal';
@@ -40,8 +72,11 @@ export class ProjectsListComponent {
   private readonly router = inject(Router);
   private readonly settings = inject(SettingsStore);
 
-  protected readonly patternTypes = PATTERN_TYPES;
+  /** Crafts for the type menu: crochet's styles grouped under it. */
+  protected readonly craftChoices = CRAFT_CHOICES;
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
+  protected readonly styleName = (type: PatternType) =>
+    styleLabel(type) ?? PATTERN_TYPE_LABELS[type];
 
   protected readonly projects = signal<Project[]>([]);
   protected readonly loading = signal(true);
@@ -79,13 +114,111 @@ export class ProjectsListComponent {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1), Validators.max(200)],
     }),
+    // Knitting and crochet: the gauge swatch (per 10 cm; reset to each craft's
+    // default when the type changes) and flat or in the round.
+    stitchGauge: new FormControl(craftProfile('knit_colorwork').defaultGauge?.stitches ?? 20, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(1), Validators.max(100)],
+    }),
+    rowGauge: new FormControl(craftProfile('knit_colorwork').defaultGauge?.rows ?? 28, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(1), Validators.max(100)],
+    }),
+    knitMethod: new FormControl<KnitMethod>('flat', { nonNullable: true }),
+    // Canvas crafts: holes per inch; reset to the craft's usual mesh when the type changes.
+    meshCount: new FormControl<number | null>(null),
+    // Fuse beads: square boards (tiled) or one hexagon/round board, sized by pegs across.
+    boardShape: new FormControl<BoardShape>('square', { nonNullable: true }),
+    pegsAcross: new FormControl(31, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(3), Validators.max(199)],
+    }),
+    // Bead weaving: peyote or brick.
+    beadStitch: new FormControl<BeadStitch>('peyote', { nonNullable: true }),
+    // Mosaics: tile size, grout gap and grout colour.
+    tileSizeMm: new FormControl(DEFAULT_TILE_SIZE_MM, { nonNullable: true }),
+    groutMm: new FormControl(DEFAULT_GROUT_MM, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0), Validators.max(10)],
+    }),
+    groutColor: new FormControl<GroutColor>(DEFAULT_GROUT_COLOR, { nonNullable: true }),
+    // Pixel quilts: finished square size.
+    quiltSquareIn: new FormControl(DEFAULT_QUILT_SQUARE_IN, { nonNullable: true }),
   });
 
+  protected readonly tileSizes = MOSAIC_TILE_SIZES_MM;
+  protected readonly groutColors = GROUT_COLOR_VALUES;
+  protected readonly quiltSquares = QUILT_SQUARE_SIZES_IN.map((inches) => ({
+    value: inches,
+    label: `${formatInches(inches)}" finished (cut ${formatInches(inches + 0.5)}")`,
+  }));
+  /** Pegboard shapes for fuse beads (square, hexagon, round). */
+  protected readonly boardShapes = boardShapeOptions('fuse_bead');
+  /** The chosen board shape: hexagon and round boards are sized by pegs across instead of W x H. */
+  protected readonly newPatternBoardShape = toSignal(
+    this.newPatternForm.controls.boardShape.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.boardShape.value),
+    ),
+    { requireSync: true },
+  );
+
   protected readonly beadLines = BEAD_CATALOGUES;
+  /** Which sizing fields the new-pattern form shows: fabric count, drill size or bead line. */
+  protected readonly newPatternSizing = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+      map((type) => craftProfile(type).sizing),
+    ),
+    { requireSync: true },
+  );
+  /** Stitches for the chosen craft (peyote, brick); empty for square-grid crafts. */
+  protected readonly newPatternStitches = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+      map((type) => stitchOptions(type)),
+    ),
+    { requireSync: true },
+  );
+
+  /** Gauge field labels for the chosen type: stitches, C2C tiles or filet blocks. */
+  protected readonly newPatternGauge = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+      map((type) => gaugeLabels(type)),
+    ),
+    { requireSync: true },
+  );
+  /** Whether the chosen type can be worked in the round (knitting, tapestry crochet). */
+  protected readonly newPatternRounds = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+      map((type) => worksInRounds(type)),
+    ),
+    { requireSync: true },
+  );
   /** Common square pegboards, by pegs along a side (from Perler and Hama). */
   protected readonly boardPresets = BOARD_PRESETS;
+  /** Canvas meshes the chosen craft is sold in (needlepoint, latch hook). */
+  protected readonly meshOptions = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+      map((type) => canvasMeshOptions(type)),
+    ),
+    { requireSync: true },
+  );
 
   constructor() {
+    this.newPatternForm.controls.type.valueChanges.subscribe((type) =>
+      this.newPatternForm.controls.meshCount.setValue(
+        craftProfile(type).canvas?.defaultMesh ?? null,
+      ),
+    );
+    // Each gauge-sized craft starts from its own default gauge.
+    this.newPatternForm.controls.type.valueChanges.pipe(takeUntilDestroyed()).subscribe((type) => {
+      const gauge = craftProfile(type).defaultGauge;
+      if (gauge)
+        this.newPatternForm.patchValue({ stitchGauge: gauge.stitches, rowGauge: gauge.rows });
+    });
     this.refresh();
   }
 
@@ -136,11 +269,33 @@ export class ProjectsListComponent {
     const projectId = this.newPatternProjectId();
     if (!projectId || this.newPatternForm.invalid) return;
 
-    const { name, type, width, height, fabricCount, drillSizeMm, beadCatalogueId, boardPegs } =
-      this.newPatternForm.getRawValue();
-    const meta = sizingMeta(type, { fabricCount, drillSizeMm }, { beadCatalogueId, boardPegs });
+    const {
+      name,
+      type,
+      width,
+      height,
+      fabricCount,
+      drillSizeMm,
+      stitchGauge,
+      rowGauge,
+      knitMethod,
+      meshCount,
+      pegsAcross,
+      ...craft
+    } = this.newPatternForm.getRawValue();
+    // One hexagon or round board: its grid follows from the pegs across.
+    const board = shapedBoardSize(type, craft.boardShape, pegsAcross);
+    const size = board ?? { width, height };
+    const meta = sizingMeta(
+      type,
+      { fabricCount, drillSizeMm },
+      board
+        ? { ...craft, meshCount: meshCount ?? undefined, boardPegs: board.width }
+        : { ...craft, meshCount: meshCount ?? undefined },
+      { stitchGauge, rowGauge, knitMethod },
+    );
     const pattern = await firstValueFrom(
-      this.patternsApi.create({ projectId, name, type, width, height, meta }),
+      this.patternsApi.create({ projectId, name, type, ...size, meta }),
     );
     this.closeNewPattern();
     await this.router.navigate(['/editor', pattern.id]);

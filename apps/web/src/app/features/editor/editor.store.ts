@@ -3,21 +3,29 @@ import { firstValueFrom } from 'rxjs';
 
 import {
   assignSymbols,
+  convertPattern,
   estimateMaterial,
   materialColumnLabel,
   planRareColorMerge,
   srgbToLab,
-} from '@stitchcraft/color';
+} from '@hobbygrid/color';
 import {
   Backstitch,
   backstitchLengthByIndex,
+  BeadCatalogue,
   CustomColor,
   decodeGrid,
   DmcColor,
   EMPTY_CELL,
   encodeGrid,
   countDecodedCells,
+  hasLatticeOutline,
+  latticeHasCell,
+  latticeMask,
+  latticeMirrorColumn,
+  latticeNeighbours,
   isDmcColor,
+  sameCatalogueColor,
   mergeSmallRegions,
   PaletteEntry,
   PartialStitch,
@@ -25,9 +33,10 @@ import {
   Pattern,
   remapCells,
   removeStrayStitches,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { SettingsStore } from '@app/core/settings/settings.store';
+import { PatternSyncService } from '@app/data-access/pattern-sync.service';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import { EditorTool, isLineTool, isPartialTool, isShapeTool } from '@app/domain/editor/tools';
 import { UndoHistory } from '@app/domain/editor/undo-history';
@@ -48,6 +57,7 @@ import {
   CellChange,
   compactPalette,
   flipHorizontal,
+  flipHorizontalBy,
   flipVertical,
   floodFill,
   replaceValue,
@@ -76,7 +86,15 @@ import {
   rectPoints,
   Symmetry,
 } from '@app/domain/grid/shapes';
-import { defaultRenderMode, RenderMode } from '@app/domain/pattern/pattern-rules';
+import {
+  beadCatalogueFor,
+  defaultRenderMode,
+  hasMirrorView,
+  hasPartialStitches,
+  patternLattice,
+  RenderMode,
+  usesBeads,
+} from '@app/domain/pattern/pattern-rules';
 import {
   blankProgress,
   decodeProgress,
@@ -97,6 +115,8 @@ interface PatternSnapshot {
   progress: Int16Array[];
   backstitches: Backstitch[];
   partialStitches: readonly PartialStitch[];
+  /** Fuse beads: the bead line the palette comes from (undefined for other crafts). */
+  beadCatalogueId: string | undefined;
 }
 
 /** A change to the partial stitches, carried by the step that made it. */
@@ -125,6 +145,7 @@ type HistoryStep =
 @Injectable()
 export class EditorStore {
   private readonly patternsApi = inject(PatternsApiService);
+  private readonly patternSync = inject(PatternSyncService);
   private readonly settings = inject(SettingsStore);
 
   private readonly patternIdSignal = signal<string | null>(null);
@@ -148,10 +169,14 @@ export class EditorStore {
   private readonly stitchModeSignal = signal(false);
   private readonly highlightIndexSignal = signal<number | null>(null);
   private readonly showCenterSignal = signal(true);
+  /** The user's Mirror toggle; display only, never saved. */
+  private readonly mirrorViewSignal = signal(false);
 
   private readonly loadingSignal = signal(false);
   private readonly savingSignal = signal(false);
   private readonly dirtySignal = signal(false);
+  /** The last save was kept on this device (no connection) and will be sent when back online. */
+  private readonly savedOfflineSignal = signal(false);
 
   private readonly history = new UndoHistory<HistoryStep>();
   /** Bumped on every history change so canUndo/canRedo stay reactive. */
@@ -186,13 +211,29 @@ export class EditorStore {
   readonly stitchMode = this.stitchModeSignal.asReadonly();
   readonly highlightIndex = this.highlightIndexSignal.asReadonly();
   readonly showCenter = this.showCenterSignal.asReadonly();
+  /** Whether this pattern's craft offers the mirrored (as ironed) view - fuse beads. */
+  readonly canMirror = computed(() => hasMirrorView(this.typeSignal()));
+  /**
+   * Whether the grid is drawn flipped left-right right now. Only changes how
+   * the canvas draws; the grid, saving and every tool still use the
+   * pattern's own columns.
+   */
+  readonly mirrorView = computed(() => this.canMirror() && this.mirrorViewSignal());
 
   readonly loading = this.loadingSignal.asReadonly();
   readonly saving = this.savingSignal.asReadonly();
   readonly dirty = this.dirtySignal.asReadonly();
+  readonly savedOffline = this.savedOfflineSignal.asReadonly();
 
   readonly canUndo = computed(() => this.historyVersion() >= 0 && this.history.canUndo);
   readonly canRedo = computed(() => this.historyVersion() >= 0 && this.history.canRedo);
+
+  /**
+   * How the cells are laid out: square, peyote/brick, or the hexagonal pegs
+   * of a hexagon or round pegboard - where only pegs inside the board exist
+   * and can be painted.
+   */
+  readonly lattice = computed(() => patternLattice(this.typeSignal(), this.metaSignal()));
 
   /** "Skeins" / "Drill bags" for the legend's buy column, or null when the type isn't bought by count. */
   readonly buyLabel = computed(() => materialColumnLabel(this.typeSignal()));
@@ -205,7 +246,7 @@ export class EditorStore {
       palette.length,
     );
     const type = this.typeSignal();
-    const fabricCount = this.metaSignal().fabricCount;
+    const { fabricCount, meshCount } = this.metaSignal();
     const strands = this.settings.strands();
     const lineLengths = backstitchLengthByIndex(this.backstitchesSignal(), palette.length);
     const partials = partialThreadByIndex(this.partialsSignal(), palette.length);
@@ -215,6 +256,7 @@ export class EditorStore {
       done: done[i],
       buy: estimateMaterial(type, counts[i], {
         fabricCount,
+        meshCount,
         strands,
         backstitchLength: lineLengths[i],
         partialStitches: partials[i],
@@ -235,16 +277,25 @@ export class EditorStore {
 
   async load(patternId: string): Promise<void> {
     this.loadingSignal.set(true);
+    let loaded: Pattern;
     try {
-      const pattern = await firstValueFrom(this.patternsApi.get(patternId));
-      this.applyPattern(pattern);
+      loaded = await firstValueFrom(this.patternsApi.get(patternId));
+      this.applyPattern(loaded);
+      this.savedOfflineSignal.set(false);
       // Default the view to the mode that best represents this pattern type
       // on first open; save() re-applies the (possibly updated) pattern too,
       // but must never do this or it would reset the user's chosen view on
       // every save.
-      this.renderModeSignal.set(defaultRenderMode(pattern.type, 'edit'));
+      this.renderModeSignal.set(defaultRenderMode(loaded.type, 'edit'));
     } finally {
       this.loadingSignal.set(false);
+    }
+    // A save kept on this device (made offline, not sent yet) is newer than
+    // what the server or the offline cache returned: show that instead.
+    const pending = await this.patternSync.withPendingChanges(loaded);
+    if (pending !== loaded && this.patternIdSignal() === loaded.id && !this.dirtySignal()) {
+      this.applyPattern(pending);
+      this.savedOfflineSignal.set(true);
     }
   }
 
@@ -256,7 +307,13 @@ export class EditorStore {
     this.heightSignal.set(pattern.height);
     this.metaSignal.set(pattern.meta);
     this.paletteSignal.set(pattern.palette);
-    this.gridSignal.set(decodeGrid(pattern.grid, pattern.width));
+    this.gridSignal.set(
+      offBoardCleared(
+        decodeGrid(pattern.grid, pattern.width),
+        latticeMask(patternLattice(pattern.type, pattern.meta), pattern.width, pattern.height),
+        pattern.width,
+      ),
+    );
     this.progressSignal.set(decodeProgress(pattern.meta.progress, pattern.width, pattern.height));
     this.backstitchesSignal.set(pattern.meta.backstitches ?? []);
     this.partialsSignal.set(pattern.meta.partialStitches ?? []);
@@ -316,6 +373,10 @@ export class EditorStore {
     this.showCenterSignal.set(show);
   }
 
+  setMirrorView(mirrored: boolean): void {
+    this.mirrorViewSignal.set(mirrored);
+  }
+
   // ---- pointer input -----------------------------------------------------------
 
   /**
@@ -362,6 +423,7 @@ export class EditorStore {
       this.widthSignal(),
       this.heightSignal(),
       this.symmetrySignal(),
+      this.mirrorColumn(),
     );
     this.paintPoints(points, target);
   }
@@ -412,11 +474,20 @@ export class EditorStore {
       this.widthSignal(),
       this.heightSignal(),
       this.symmetrySignal(),
-    );
+      this.mirrorColumn(),
+    ).filter((p) => this.hasCell(p.x, p.y));
+    const lattice = this.lattice();
+    const width = this.widthSignal();
+    const height = this.heightSignal();
+    // Beads touch their 6 neighbours on a staggered lattice; squares their 4 edges.
+    const neighbours =
+      lattice.offset === 'none'
+        ? undefined
+        : (cx: number, cy: number) => latticeNeighbours(lattice, cx, cy, width, height);
     let working = this.gridSignal();
     const changes: CellChange[] = [];
     for (const start of starts) {
-      const fill = floodFill(working, start.x, start.y, target);
+      const fill = floodFill(working, start.x, start.y, target, neighbours);
       if (fill.length === 0) continue;
       working = applyChanges(working, fill, 'after');
       changes.push(...fill);
@@ -458,7 +529,13 @@ export class EditorStore {
 
     const raw = this.shapeCells(this.toolSignal(), this.shapeStart, { x, y });
     const points = clipToGrid(
-      mirrorPoints(raw, this.widthSignal(), this.heightSignal(), this.symmetrySignal()),
+      mirrorPoints(
+        raw,
+        this.widthSignal(),
+        this.heightSignal(),
+        this.symmetrySignal(),
+        this.mirrorColumn(),
+      ),
       this.widthSignal(),
       this.heightSignal(),
     );
@@ -595,7 +672,7 @@ export class EditorStore {
     const tool = this.toolSignal();
     const paletteIndex = this.selectedPaletteIndexSignal();
     // Partial stitches are a cross-stitch technique; drills and paint have no halves.
-    if (!isPartialTool(tool) || paletteIndex === null || this.typeSignal() !== 'cross_stitch') {
+    if (!isPartialTool(tool) || paletteIndex === null || !hasPartialStitches(this.typeSignal())) {
       return;
     }
     const at = partAt(
@@ -627,7 +704,7 @@ export class EditorStore {
    */
   removeStrayStitches(): number {
     const before = this.gridSignal();
-    return this.commitRows(before, removeStrayStitches(before).rows);
+    return this.commitRows(before, removeStrayStitches(before, this.lattice()).rows);
   }
 
   /**
@@ -730,10 +807,15 @@ export class EditorStore {
 
   flipHorizontal(): void {
     const before = this.snapshot();
+    const mirror = this.mirrorColumn();
     this.commitSnapshot(before, {
       ...before,
-      grid: flipHorizontal(before.grid),
-      progress: flipHorizontal(before.progress),
+      grid: mirror
+        ? flipHorizontalBy(before.grid, mirror, EMPTY_CELL)
+        : flipHorizontal(before.grid),
+      progress: mirror
+        ? flipHorizontalBy(before.progress, mirror, NOT_DONE)
+        : flipHorizontal(before.progress),
       backstitches: flipLinesHorizontal(before.backstitches, before.width),
       partialStitches: flipPartialsHorizontal(before.partialStitches, before.width),
     });
@@ -830,6 +912,37 @@ export class EditorStore {
     });
   }
 
+  /**
+   * Fuse beads: swaps every palette colour for the closest bead in another
+   * line (see `convertPattern`) and makes that the pattern's bead line - one
+   * undo step. Colours that become the same bead merge into one palette
+   * entry, which keeps the first one's symbol. Returns false (and changes
+   * nothing) for other crafts or when `target` is already the line.
+   */
+  switchBeadLine(target: BeadCatalogue): boolean {
+    const before = this.snapshot();
+    if (before.beadCatalogueId === undefined || before.beadCatalogueId === target.id) return false;
+    const conversion = convertPattern(
+      before.palette.map((entry) => entry.color),
+      target,
+    );
+    const palette: PaletteEntry[] = conversion.palette.map((color, index) => {
+      const first = conversion.steps.find((step) => step.to === index);
+      return { index, color, symbol: before.palette[first?.from ?? index]?.symbol ?? '?' };
+    });
+    const remap = Int16Array.from(conversion.steps, (step) => step.to);
+    this.remapSelection(remap); // before restore(), which clears out-of-range selections
+    this.commitSnapshot(before, {
+      ...before,
+      palette,
+      grid: before.grid.map((row) => row.map((v) => (v >= 0 ? remap[v] : v))),
+      backstitches: remapLines(before.backstitches, remap),
+      partialStitches: remapPartials(before.partialStitches, remap),
+      beadCatalogueId: target.id,
+    });
+    return true;
+  }
+
   private remapSelection(remap: Int16Array): void {
     const map = (i: number | null) =>
       i === null || remap[i] === undefined || remap[i] < 0 ? null : remap[i];
@@ -845,7 +958,9 @@ export class EditorStore {
   addColorToPalette(color: DmcColor | CustomColor): PaletteEntry {
     const palette = this.paletteSignal();
     if (isDmcColor(color)) {
-      const existing = palette.find((e) => isDmcColor(e.color) && e.color.code === color.code);
+      const existing = palette.find(
+        (e) => isDmcColor(e.color) && sameCatalogueColor(e.color, color),
+      );
       if (existing) {
         this.selectedPaletteIndexSignal.set(existing.index);
         return existing;
@@ -859,6 +974,16 @@ export class EditorStore {
     return entry;
   }
 
+  /**
+   * Knitting settings kept on the pattern: gauge, flat or in the round, and
+   * the float limit for the colourwork check. Saved with the pattern; not
+   * part of the drawing undo history.
+   */
+  updateKnitSettings(patch: KnitSettings): void {
+    this.metaSignal.update((meta) => ({ ...meta, ...patch }));
+    this.dirtySignal.set(true);
+  }
+
   async save(): Promise<void> {
     const id = this.patternIdSignal();
     if (!id) return;
@@ -869,20 +994,30 @@ export class EditorStore {
         this.gridSignal().map((row) => Array.from(row, (v) => (v === EMPTY_CELL ? null : v))),
       );
       const progress = encodeProgress(this.progressSignal());
-      const updated = await firstValueFrom(
-        this.patternsApi.update(id, {
-          width: this.widthSignal(),
-          height: this.heightSignal(),
-          palette: this.paletteSignal(),
-          grid,
-          meta: {
-            progress,
-            backstitches: this.backstitchesSignal(),
-            partialStitches: [...this.partialsSignal()],
-          },
-        }),
-      );
-      this.applyPattern(updated);
+      const result = await this.patternSync.save(id, {
+        width: this.widthSignal(),
+        height: this.heightSignal(),
+        palette: this.paletteSignal(),
+        grid,
+        meta: {
+          progress,
+          backstitches: this.backstitchesSignal(),
+          partialStitches: [...this.partialsSignal()],
+          ...(usesBeads(this.typeSignal()) && {
+            beadCatalogueId: beadCatalogueFor(this.metaSignal()).id,
+          }),
+          ...knitSettingsOf(this.metaSignal()),
+        },
+      });
+      if (result.queued) {
+        // Offline: the save is kept on this device and sent when the
+        // connection is back, so there's nothing unsaved to warn about.
+        this.dirtySignal.set(false);
+        this.savedOfflineSignal.set(true);
+      } else {
+        this.applyPattern(result.pattern);
+        this.savedOfflineSignal.set(false);
+      }
     } finally {
       this.savingSignal.set(false);
     }
@@ -903,10 +1038,29 @@ export class EditorStore {
       const key = y * width + x;
       if (seen.has(key)) continue;
       seen.add(key);
+      // no peg there on a hexagon or round pegboard
+      if (!this.hasCell(x, y)) continue;
       const before = grid[y][x];
       if (before !== target) changes.push({ x, y, before, after: target });
     }
     return changes;
+  }
+
+  /** Whether (x, y) is a cell that exists (not off a shaped pegboard). */
+  private hasCell(x: number, y: number): boolean {
+    return latticeHasCell(this.lattice(), x, y, this.widthSignal(), this.heightSignal());
+  }
+
+  /**
+   * A shaped pegboard's mirror column (its rows are staggered), or
+   * undefined for the plain `width - 1 - x`.
+   */
+  private mirrorColumn(): ((x: number, y: number) => number) | undefined {
+    const lattice = this.lattice();
+    if (!hasLatticeOutline(lattice)) return undefined;
+    const width = this.widthSignal();
+    const height = this.heightSignal();
+    return (x, y) => latticeMirrorColumn(lattice, x, y, width, height);
   }
 
   private commitPoints(points: readonly CellPosition[], target: number): void {
@@ -952,6 +1106,9 @@ export class EditorStore {
       progress: this.progressSignal(),
       backstitches: this.backstitchesSignal(),
       partialStitches: this.partialsSignal(),
+      beadCatalogueId: usesBeads(this.typeSignal())
+        ? beadCatalogueFor(this.metaSignal()).id
+        : undefined,
     };
   }
 
@@ -963,9 +1120,38 @@ export class EditorStore {
     this.progressSignal.set(snapshot.progress);
     this.backstitchesSignal.set(snapshot.backstitches);
     this.partialsSignal.set(snapshot.partialStitches);
+    if (
+      snapshot.beadCatalogueId !== undefined &&
+      snapshot.beadCatalogueId !== this.metaSignal().beadCatalogueId
+    ) {
+      this.metaSignal.update((meta) => ({ ...meta, beadCatalogueId: snapshot.beadCatalogueId }));
+    }
     const selected = this.selectedPaletteIndexSignal();
     if (selected !== null && selected >= snapshot.palette.length) {
       this.selectedPaletteIndexSignal.set(null);
     }
   }
+}
+
+/** The knitting settings the editor can change (see `EditorStore.updateKnitSettings`). */
+export type KnitSettings = Partial<
+  Pick<Pattern['meta'], 'stitchGauge' | 'rowGauge' | 'knitMethod' | 'maxFloat'>
+>;
+
+function knitSettingsOf(meta: Pattern['meta']): KnitSettings {
+  const out: KnitSettings = {};
+  if (meta.stitchGauge !== undefined) out.stitchGauge = meta.stitchGauge;
+  if (meta.rowGauge !== undefined) out.rowGauge = meta.rowGauge;
+  if (meta.knitMethod !== undefined) out.knitMethod = meta.knitMethod;
+  if (meta.maxFloat !== undefined) out.maxFloat = meta.maxFloat;
+  return out;
+}
+
+/** Cells outside a shaped pegboard (no peg) emptied; the grid itself when every cell exists. */
+function offBoardCleared(grid: Int16Array[], mask: Uint8Array | null, width: number): Int16Array[] {
+  if (!mask) return grid;
+  return grid.map((row, y) => {
+    if (row.every((v, x) => v === EMPTY_CELL || mask[y * width + x])) return row;
+    return row.map((v, x) => (mask[y * width + x] ? v : EMPTY_CELL));
+  });
 }

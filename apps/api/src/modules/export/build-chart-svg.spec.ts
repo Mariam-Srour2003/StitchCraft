@@ -1,5 +1,5 @@
-import type { Pattern } from '@stitchcraft/types';
-import { encodeGrid } from '@stitchcraft/types';
+import type { Pattern } from '@hobbygrid/types';
+import { encodeGrid } from '@hobbygrid/types';
 
 import { buildChartSvg } from './build-chart-svg';
 
@@ -111,5 +111,73 @@ describe('buildChartSvg', () => {
     );
     // quarter from the bottom-right corner of cell (0,1) to its centre
     expect(svg).toContain('<line x1="10" y1="20" x2="5" y2="15"');
+  });
+
+  describe('bead weaving', () => {
+    const weave = (beadStitch: 'peyote' | 'brick') =>
+      makePattern({
+        type: 'bead_weaving',
+        grid: encodeGrid([
+          [0, 0],
+          [0, null],
+        ]),
+        meta: { createdFrom: 'blank', beadStitch },
+      });
+    const rects = (svg: string) =>
+      [
+        ...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx/g),
+      ].map((m) => m.slice(1).map(Number));
+
+    it('peyote: rounded beads 1.6/1.3 tall, the second column half a bead lower', () => {
+      const svg = buildChartSvg(weave('peyote'), { cellSize: 13 });
+      // 2 beads wide (26 px); 2.5 beads of 16 px tall (40 px)
+      expect(svg).toContain('width="26" height="40"');
+      const [a, b, c] = rects(svg);
+      expect(b[1] - a[1]).toBeCloseTo(8);
+      expect(c[1] - a[1]).toBeCloseTo(16);
+      expect(b[0] - a[0]).toBeCloseTo(13);
+      expect(svg).toContain('<polyline');
+    });
+
+    it('brick: wide beads, the second row half a bead to the right', () => {
+      const svg = buildChartSvg(weave('brick'), { cellSize: 16 });
+      expect(svg).toContain('width="40" height="26"');
+      const [a, , c] = rects(svg);
+      expect(c[0] - a[0]).toBeCloseTo(8);
+      expect(c[1] - a[1]).toBeCloseTo(13);
+    });
+  });
+
+  describe('hexagon and round pegboards', () => {
+    /** A fuse-bead board `across` pegs wide, every cell painted (off-board cells too). */
+    const board = (boardShape: 'hexagon' | 'round', across: number, height = across) =>
+      makePattern({
+        type: 'fuse_bead',
+        width: across,
+        height,
+        grid: encodeGrid(
+          Array.from({ length: height }, () => Array.from({ length: across }, () => 0)),
+        ),
+        meta: { createdFrom: 'blank', boardShape, boardPegs: across },
+      });
+
+    it('draws a round bead on every real peg only, and the hexagon outline', () => {
+      const svg = buildChartSvg(board('hexagon', 5), { cellSize: 10 });
+      expect(svg.match(/<circle /g)).toHaveLength(19);
+      expect(svg.match(/<polygon /g)).toHaveLength(1);
+      expect(svg).not.toContain('<rect x="0" y="0" width="10"');
+      // 5.5 pegs wide, 5 rows 0.866 apart
+      expect(svg).toContain('width="55" height="43.3"');
+    });
+
+    it('round board: 37 pegs on a 7-across board', () => {
+      const svg = buildChartSvg(board('round', 7, 9), { cellSize: 10 });
+      expect(svg.match(/<circle /g)).toHaveLength(37);
+    });
+
+    it('a square fuse-bead board is unchanged', () => {
+      const square = makePattern({ type: 'fuse_bead', meta: { createdFrom: 'blank' } });
+      expect(buildChartSvg(square, { cellSize: 10 })).not.toContain('<circle');
+    });
   });
 });

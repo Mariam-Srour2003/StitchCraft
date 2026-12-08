@@ -4,11 +4,13 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import IORedis from 'ioredis';
 
 import { AuthModule } from './modules/auth/auth.module';
+import { ColorSetsModule } from './modules/color-sets/color-sets.module';
 import { ConversionModule } from './modules/conversion/conversion.module';
 import { ExportModule } from './modules/export/export.module';
 import { PalettesModule } from './modules/palettes/palettes.module';
 import { PatternsModule } from './modules/patterns/patterns.module';
 import { ProjectsModule } from './modules/projects/projects.module';
+import { SharingModule } from './modules/sharing/sharing.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -36,8 +38,10 @@ import { PrismaModule } from './prisma/prisma.module';
     ProjectsModule,
     PatternsModule,
     PalettesModule,
+    ColorSetsModule,
     ConversionModule,
     ExportModule,
+    SharingModule,
   ],
 })
 export class AppModule {}

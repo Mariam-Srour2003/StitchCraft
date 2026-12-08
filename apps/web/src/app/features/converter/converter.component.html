@@ -38,7 +38,7 @@
           <sc-segmented-toggle
             [options]="previewOptions"
             [value]="previewMode()"
-            (valueChange)="previewMode.set($event)"
+            (valueChange)="setPreviewMode($event)"
             ariaLabel="Show"
           />
 
@@ -57,23 +57,57 @@
             </p>
           } @else {
             <div class="converter-page__pattern-preview">
-              @if (analysis(); as result) {
-                <img
-                  [src]="result.preview.dataUrl"
-                  [class.converter-page__stale]="analysisState() === 'loading'"
-                  alt="Preview of the pattern in thread colours"
-                />
-                <p class="converter-page__hint">
-                  Thread colours, {{ result.metrics.colorsUsed }} used.
-                  @if (result.preview.width < width()) {
-                    Shown at {{ result.preview.width }}×{{ result.preview.height }}; the pattern is
-                    {{ width() }}×{{ height() }}.
-                  }
-                </p>
+              @if (livePreviewAvailable()) {
+                @if (livePreview(); as live) {
+                  <div
+                    class="converter-page__live"
+                    [class.converter-page__stale]="livePreviewState() === 'loading'"
+                  >
+                    <sc-pattern-thumbnail
+                      [width]="live.width"
+                      [height]="live.height"
+                      [grid]="live.rows"
+                      [palette]="live.palette"
+                      [fill]="true"
+                      label="Preview of the pattern in thread colours"
+                    />
+                    <span class="converter-page__preview-badge">Preview</span>
+                  </div>
+                  <p class="converter-page__hint converter-page__live-stats">
+                    {{ live.palette.length }} colours · {{ live.totalMs }} ms
+                    @if (live.width < width()) {
+                      · shown at {{ live.width }}×{{ live.height }} (the pattern is {{ width() }}×{{
+                        height()
+                      }})
+                    }
+                  </p>
+                  <p class="converter-page__hint">
+                    Drawn in your browser. The pattern itself is converted on our server and can
+                    differ very slightly.
+                  </p>
+                } @else {
+                  <p class="converter-page__hint">Drawing the preview…</p>
+                }
               } @else {
-                <p class="converter-page__hint">
-                  The preview appears once the photo check has run.
-                </p>
+                @if (analysis(); as result) {
+                  <img
+                    [src]="result.preview.dataUrl"
+                    [style.aspect-ratio]="previewAspect()"
+                    [class.converter-page__stale]="analysisState() === 'loading'"
+                    alt="Preview of the pattern in thread colours"
+                  />
+                  <p class="converter-page__hint">
+                    Thread colours, {{ result.metrics.colorsUsed }} used.
+                    @if (result.preview.width < width()) {
+                      Shown at {{ result.preview.width }}×{{ result.preview.height }}; the pattern
+                      is {{ width() }}×{{ height() }}.
+                    }
+                  </p>
+                } @else {
+                  <p class="converter-page__hint">
+                    The preview appears once the photo check has run.
+                  </p>
+                }
               }
             </div>
           }
@@ -136,14 +170,42 @@
           <div class="converter-page__field">
             <span>Pattern type</span>
             <sc-segmented-toggle
-              [options]="targetTypeOptions"
-              [value]="targetType()"
-              (valueChange)="setTargetType($event)"
+              [options]="craftOptions"
+              [value]="craft().id"
+              (valueChange)="setCraft($event)"
               ariaLabel="Pattern type"
             />
           </div>
 
-          @if (targetType() === 'fuse_bead') {
+          @if (styleOptions().length > 0) {
+            <div class="converter-page__field">
+              <span>{{ craft().label }} style</span>
+              <sc-segmented-toggle
+                [options]="styleOptions()"
+                [value]="targetType()"
+                (valueChange)="setTargetType($event)"
+                [ariaLabel]="craft().label + ' style'"
+              />
+            </div>
+          }
+
+          @if (stitchChoices().length > 0) {
+            <div class="converter-page__field">
+              <span>Stitch</span>
+              <sc-segmented-toggle
+                [options]="stitchChoices()"
+                [value]="beadStitch()"
+                (valueChange)="setBeadStitch($event)"
+                ariaLabel="Stitch"
+              />
+              <small class="converter-page__hint"
+                >Peyote staggers columns by half a bead; brick staggers rows. The photo is sampled
+                on that lattice with Delica-shaped beads, so it isn't stretched.</small
+              >
+            </div>
+          }
+
+          @if (usesBeads()) {
             <label class="converter-page__field">
               <span>Bead line</span>
               <select
@@ -164,45 +226,227 @@
             </label>
           }
 
-          <div class="converter-page__dimensions">
+          @if (paletteNote(); as note) {
+            <p class="converter-page__hint">{{ note }}</p>
+          }
+
+          @if (gauge(); as g) {
+            <div class="converter-page__dimensions">
+              <label class="converter-page__field">
+                <span>{{ gaugeText()?.stitches }}</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  step="0.5"
+                  [value]="g.stitches"
+                  (change)="setGauge('stitches', +$any($event.target).value)"
+                />
+              </label>
+              <label class="converter-page__field">
+                <span>{{ gaugeText()?.rows }}</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  step="0.5"
+                  [value]="g.rows"
+                  (change)="setGauge('rows', +$any($event.target).value)"
+                />
+              </label>
+            </div>
+            <small class="converter-page__hint">{{ gaugeText()?.hint }}</small>
+          }
+
+          @if (allowsCustomColors()) {
             <label class="converter-page__field">
-              <span>Width ({{ cellWord() }})</span>
+              <span>Colours</span>
+              <select
+                class="converter-page__select"
+                name="colorSet"
+                aria-describedby="converter-colours-hint"
+                [value]="colorSetId()"
+                (change)="setColorSet($any($event.target).value)"
+              >
+                <option value="" [selected]="colorSetId() === ''">
+                  {{ defaultColoursLabel() }}
+                </option>
+                @if (colorSets().length > 0) {
+                  <optgroup label="My colour sets">
+                    @for (set of colorSets(); track set.id) {
+                      <option [value]="set.id" [selected]="set.id === colorSetId()">
+                        {{ set.name }} ({{ set.colors.length }} colours)
+                      </option>
+                    }
+                  </optgroup>
+                }
+              </select>
+              <small class="converter-page__hint" id="converter-colours-hint">
+                @if (chosenColorSet(); as set) {
+                  Only the {{ set.colors.length }} colours in "{{ set.name }}" are used.
+                  @if (set.colors.length < colorCount()) {
+                    Asking for more colours than that gives you all {{ set.colors.length }}.
+                  }
+                } @else {
+                  Or match to colours you own: make a set under
+                  <a href="/my-colours">My colours</a>.
+                }
+              </small>
+            </label>
+          }
+
+          @if (sizing() === 'tile-size') {
+            <div class="converter-page__dimensions">
+              <label class="converter-page__field">
+                <span>Tile size</span>
+                <select
+                  class="converter-page__select"
+                  (change)="setTileSize(+$any($event.target).value)"
+                >
+                  @for (size of tileSizeOptions; track size.value) {
+                    <option [value]="size.value" [selected]="size.value === tileSizeMm()">
+                      {{ size.label }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <label class="converter-page__field">
+                <span>Grout gap (mm)</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="10"
+                  step="0.5"
+                  [value]="groutMm()"
+                  (change)="setGrout(+$any($event.target).value)"
+                />
+              </label>
+            </div>
+          } @else if (sizing() === 'quilt-square') {
+            <label class="converter-page__field">
+              <span>Square size</span>
+              <select
+                class="converter-page__select"
+                (change)="setQuiltSquare(+$any($event.target).value)"
+              >
+                @for (size of quiltSquareOptions; track size.value) {
+                  <option [value]="size.value" [selected]="size.value === quiltSquareIn()">
+                    {{ size.label }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+
+          @if (boardChoices().length > 0) {
+            <div class="converter-page__field">
+              <span>Pegboard</span>
+              <sc-segmented-toggle
+                [options]="boardChoices()"
+                [value]="boardShape()"
+                (valueChange)="setBoardShape($event)"
+                ariaLabel="Pegboard shape"
+              />
+            </div>
+          }
+
+          @if (shapedBoard()) {
+            <label class="converter-page__field">
+              <span>Board size (pegs across)</span>
               <input
                 type="number"
-                min="1"
+                min="3"
                 [max]="maxDimension"
                 [value]="width()"
                 (change)="setWidth(+$any($event.target).value)"
+                aria-label="Pegs across"
               />
+              <small class="converter-page__hint" data-testid="board-pegs"
+                >One {{ boardShape() === 'hexagon' ? 'hexagonal' : 'round' }} board:
+                {{ boardPegCount() }} pegs in {{ height() }} rows. Pegs sit on a hexagonal grid,
+                every other row half a peg along; the photo is cropped to the board, not
+                stretched.</small
+              >
             </label>
-            <label class="converter-page__field">
-              <span>Height ({{ cellWord() }})</span>
+          } @else {
+            <div class="converter-page__dimensions">
+              <label class="converter-page__field">
+                <span>Width ({{ cellWord() }})</span>
+                <input
+                  type="number"
+                  min="1"
+                  [max]="maxDimension"
+                  [value]="width()"
+                  (change)="setWidth(+$any($event.target).value)"
+                />
+              </label>
+              <label class="converter-page__field">
+                <span>Height ({{ cellWord() }})</span>
+                <input
+                  type="number"
+                  min="1"
+                  [max]="maxDimension"
+                  [value]="height()"
+                  (change)="setHeight(+$any($event.target).value)"
+                />
+              </label>
+            </div>
+            <label class="converter-page__check">
               <input
-                type="number"
-                min="1"
-                [max]="maxDimension"
-                [value]="height()"
-                (change)="setHeight(+$any($event.target).value)"
+                type="checkbox"
+                [checked]="keepProportions()"
+                (change)="setKeepProportions($any($event.target).checked)"
               />
+              Keep the photo's proportions
             </label>
-          </div>
-          <label class="converter-page__check">
-            <input
-              type="checkbox"
-              [checked]="keepProportions()"
-              (change)="setKeepProportions($any($event.target).checked)"
+          }
+          @if (gauge(); as g) {
+            <sc-size-readout
+              [type]="targetType()"
+              [width]="width()"
+              [height]="height()"
+              [unitSize]="g.stitches"
+              [rowGauge]="g.rows"
             />
-            Keep the photo's proportions
-          </label>
+          }
 
-          <sc-slider
-            label="Colors"
-            [min]="2"
-            [max]="60"
-            [step]="1"
-            [value]="colorCount()"
-            (valueChange)="setColorCount($event)"
-          />
+          @if (twoLevel()) {
+            <div class="converter-page__field">
+              <label class="converter-page__check">
+                <input
+                  type="checkbox"
+                  [checked]="filetThreshold() === undefined"
+                  (change)="setFiletThreshold($any($event.target).checked ? undefined : 128)"
+                />
+                <span
+                  ><strong>Automatic cut-off</strong> - split the photo into filled blocks and open
+                  mesh where its light and dark parts separate best (Otsu's method)</span
+                >
+              </label>
+              @if (filetThreshold(); as cutoff) {
+                <sc-slider
+                  label="Cut-off (darker = filled)"
+                  [min]="1"
+                  [max]="254"
+                  [step]="1"
+                  [value]="cutoff"
+                  (valueChange)="setFiletThreshold($event)"
+                />
+              }
+            </div>
+          } @else {
+            <sc-slider
+              label="Colors"
+              [min]="2"
+              [max]="60"
+              [step]="1"
+              [value]="colorCount()"
+              (valueChange)="setColorCount($event)"
+            />
+          }
+          @if (colourNote(); as note) {
+            <small class="converter-page__hint">{{ note }}</small>
+          }
 
           <label class="converter-page__check">
             <input
@@ -217,7 +461,8 @@
           <label class="converter-page__check">
             <input
               type="checkbox"
-              [checked]="cleanup()"
+              [checked]="cleanup() && !pixelArt()"
+              [disabled]="pixelArt()"
               (change)="setCleanup($any($event.target).checked)"
             />
             <span
@@ -225,8 +470,48 @@
               colours</span
             >
           </label>
+          @if (hasFaces()) {
+            <label class="converter-page__check">
+              <input
+                type="checkbox"
+                [checked]="focusFacesChecked()"
+                (change)="setFocusFaces($any($event.target).checked)"
+              />
+              <span
+                ><strong>Focus colours on faces</strong> - more shades for skin, fewer for the
+                background</span
+              >
+            </label>
+          }
 
-          @if (targetType() !== 'color_by_number') {
+          <label class="converter-page__check">
+            <input
+              type="checkbox"
+              data-testid="pixel-art"
+              [checked]="pixelArt()"
+              (change)="setPixelArt($any($event.target).checked)"
+            />
+            <span
+              ><strong>Pixel art</strong> - keep hard edges and exact colours: no blending, no clean
+              up</span
+            >
+          </label>
+          @if (spriteSize(); as sprite) {
+            <div class="converter-page__sprite" data-testid="sprite-size">
+              <span class="converter-page__hint"
+                >This looks like a {{ sprite.width }}×{{ sprite.height }} sprite scaled up.</span
+              >
+              @if (usingSpriteSize()) {
+                <span class="converter-page__hint">One cell per sprite pixel.</span>
+              } @else {
+                <sc-button variant="secondary" (pressed)="useSpriteSize()"
+                  >Use {{ sprite.width }} × {{ sprite.height }} (one per pixel)</sc-button
+                >
+              }
+            </div>
+          }
+
+          @if (allowsBlending() && !pixelArt()) {
             <div class="converter-page__field">
               <span>Colour blending</span>
               <sc-segmented-toggle

@@ -1,0 +1,58 @@
+name: Propose a new craft
+description: Suggest another hobby made on a grid (for example a new bead type, latch hook, or knitting charts).
+title: 'craft: '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Each craft in Hobbygrid is one profile in `packages/color/src/crafts/craft-profiles.ts`, plus a colour catalogue if it has its own colours. The answers below are what we need to write one. See "Adding a new craft" in CONTRIBUTING.md.
+  - type: input
+    id: name
+    attributes:
+      label: Craft name
+      placeholder: e.g. Latch hook
+    validations:
+      required: true
+  - type: textarea
+    id: placement
+    attributes:
+      label: How are pieces placed?
+      description: One stitch, bead or drill per cell? Placed one at a time, or worked in rows/areas? Is there a pegboard or canvas with a fixed size?
+    validations:
+      required: true
+  - type: textarea
+    id: catalogues
+    attributes:
+      label: Colour brands and catalogues
+      description: Which brands do people buy, and where can we find each brand's colour list (codes, names, hex or RGB values)? Please mention the licence if you know it.
+    validations:
+      required: true
+  - type: dropdown
+    id: cell-shape
+    attributes:
+      label: Cell shape
+      options:
+        - Square
+        - Round (like beads or drills)
+        - Rectangular (taller or wider than square)
+        - Something else (explain below)
+    validations:
+      required: true
+  - type: textarea
+    id: materials
+    attributes:
+      label: Materials and pack sizes
+      description: What do people buy, and in what amounts? e.g. "packs of 1,000 beads", "skeins of 8 m", "bags of 200 drills". Include sizes (mm, count) if they matter.
+  - type: textarea
+    id: links
+    attributes:
+      label: Links
+      description: Example patterns, shops, colour charts or tutorials.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to help?
+      options:
+        - label: I can help collect colour data.
+        - label: I'd like to open the pull request myself.

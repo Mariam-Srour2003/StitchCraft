@@ -32,13 +32,15 @@
             (valueChange)="selectTool($event)"
             ariaLabel="Shape tool"
           />
-          <sc-segmented-toggle
-            [options]="lineTools"
-            [value]="store.tool()"
-            (valueChange)="selectTool($event)"
-            ariaLabel="Backstitch tool"
-          />
-          @if (store.type() === 'cross_stitch') {
+          @if (!staggered()) {
+            <sc-segmented-toggle
+              [options]="lineTools"
+              [value]="store.tool()"
+              (valueChange)="selectTool($event)"
+              ariaLabel="Backstitch tool"
+            />
+          }
+          @if (hasPartialStitches()) {
             <sc-segmented-toggle
               [options]="partialTools"
               [value]="store.tool()"
@@ -48,11 +50,22 @@
           }
         }
         <sc-segmented-toggle
-          [options]="modeOptions"
+          [options]="modeOptions()"
           [value]="store.renderMode()"
           (valueChange)="store.setRenderMode($event)"
           ariaLabel="View mode"
         />
+        @if (store.canMirror()) {
+          <button
+            type="button"
+            class="sc-toggle-button"
+            [attr.aria-pressed]="store.mirrorView()"
+            title="Show the design flipped left-right, as it lies when ironed from the back"
+            (click)="store.setMirrorView(!store.mirrorView())"
+          >
+            Mirror (as ironed)
+          </button>
+        }
         <sc-slider
           label="Zoom"
           [min]="25"
@@ -62,11 +75,35 @@
           (valueChange)="store.setZoomPercent($event)"
         />
         <sc-button variant="secondary" [disabled]="store.saving()" (pressed)="save()">
-          {{ store.saving() ? 'Saving…' : store.dirty() ? 'Save' : 'Saved' }}
+          {{
+            store.saving()
+              ? 'Saving…'
+              : store.dirty()
+                ? 'Save'
+                : store.savedOffline()
+                  ? 'Saved on this device'
+                  : 'Saved'
+          }}
         </sc-button>
+        @if (store.savedOffline() && !store.dirty()) {
+          <span class="sc-visually-hidden" role="status"
+            >Saved on this device. It will sync when you're back online.</span
+          >
+        }
+        <sc-segmented-toggle
+          [options]="paperOptions"
+          [value]="exportPaper()"
+          (valueChange)="exportPaper.set($event)"
+          ariaLabel="Paper size for the printable PDF chart"
+        />
         <sc-button variant="secondary" [disabled]="exporting()" (pressed)="exportPattern()">
           {{ exporting() ? 'Exporting…' : 'Export' }}
         </sc-button>
+        @if (showBoardPages()) {
+          <sc-button variant="secondary" (pressed)="openBoardPages()">
+            Export board pages (PDF)
+          </sc-button>
+        }
       </sc-toolbar>
       <sc-size-readout
         [type]="store.type()"
@@ -74,6 +111,9 @@
         [height]="store.height()"
         [unitSize]="unitSize()"
         [boardPegs]="boardPegs()"
+        [rowGauge]="gauge()?.rows ?? null"
+        [lattice]="lattice()"
+        [groutMm]="groutMm()"
       />
     </header>
 
@@ -127,10 +167,16 @@
         [highlightIndex]="store.highlightIndex()"
         [showCenter]="store.showCenter()"
         [boldEvery]="boldEvery()"
+        [mirror]="store.mirrorView()"
+        [tileStyle]="tileStyle()"
         [theme]="canvasTheme()"
         [backstitches]="store.backstitches()"
         [partialStitches]="store.partialStitches()"
         [previewColor]="selectedEntry()?.color?.hex ?? null"
+        [confettiOverlay]="confettiOverlay()"
+        [focusArea]="showConfetti() ? confettiFocus() : null"
+        [cellAspect]="cellAspect()"
+        [lattice]="lattice()"
         (cellEdit)="onCellEdit($event)"
         (strokeEnd)="store.endStroke()"
         (lineDraw)="store.addBackstitch($event.from, $event.to)"
@@ -166,6 +212,9 @@
 
         <section class="editor-page__panel">
           <h2>Palette</h2>
+          @if (paletteNote(); as note) {
+            <p class="editor-page__muted">{{ note }}</p>
+          }
           <sc-palette-grid
             [entries]="store.palette()"
             [selectedIndex]="store.selectedPaletteIndex()"
@@ -226,7 +275,137 @@
           <sc-button variant="secondary" (pressed)="store.removeUnusedColors()"
             >Remove unused colors</sc-button
           >
+          @if (switchOptions().length > 0 && !store.stitchMode()) {
+            <sc-button variant="secondary" (pressed)="openSwitch()">Switch bead brand…</sc-button>
+          }
+          @if (switchMessage(); as message) {
+            <p class="editor-page__muted" role="status">{{ message }}</p>
+          }
         </section>
+
+        @if (beadCheck(); as check) {
+          <section class="editor-page__panel" aria-labelledby="hold-heading">
+            <h2 id="hold-heading">Will it hold together?</h2>
+            @if (check.loose === 0 && check.pieces <= 1) {
+              <p class="editor-page__muted" role="status">
+                Yes: every bead touches another along a side, so it irons into one piece.
+              </p>
+            } @else {
+              @if (check.loose > 0) {
+                <p role="status">
+                  <strong
+                    >{{ check.loose }} {{ check.loose === 1 ? 'bead touches' : 'beads touch' }} no
+                    other bead along a side</strong
+                  >
+                  and will fall off after ironing: {{ check.where }}.
+                </p>
+              }
+              @if (check.pieces > 1) {
+                <p class="editor-page__muted">
+                  It irons into {{ check.pieces }} separate pieces. Fine for letters or a set of
+                  charms; join them with a row of beads if it should be one piece.
+                </p>
+              }
+            }
+          </section>
+        }
+
+        @if (knitCheck(); as check) {
+          <section class="editor-page__panel" aria-labelledby="knit-check-heading">
+            <h2 id="knit-check-heading">Will it {{ check.verb }}?</h2>
+            @if (check.maxFloat !== null) {
+              <label class="editor-page__tidy-field">
+                Longest float
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  [value]="check.maxFloat"
+                  (change)="setMaxFloat($any($event.target).value)"
+                />
+                stitches
+              </label>
+            }
+            @if (check.floats === 0 && check.busyRows === 0) {
+              <p class="editor-page__muted" role="status">
+                Yes:
+                @if (check.maxFloat !== null) {
+                  no colour is carried more than {{ check.maxFloat }} stitches behind the work, and
+                }
+                every row uses at most {{ check.maxColors }} colours.
+              </p>
+            } @else {
+              @if (check.floats > 0) {
+                <p role="status">
+                  <strong
+                    >{{ check.floats }} {{ check.floats === 1 ? 'float is' : 'floats are' }} longer
+                    than {{ check.maxFloat }} stitches</strong
+                  >
+                  - catch them behind the work or they will snag: {{ check.floatsWhere }}.
+                </p>
+              }
+              @if (check.busyRows > 0) {
+                <p role="status">
+                  <strong
+                    >{{ check.busyRows }} {{ check.busyRows === 1 ? 'row uses' : 'rows use' }} more
+                    than {{ check.maxColors }} colours</strong
+                  >
+                  - colourwork usually carries {{ check.maxColors }} per row; {{ check.advice }}:
+                  {{ check.busyWhere }}.
+                </p>
+              }
+            }
+            <p class="editor-page__muted">Rows count from the bottom, as {{ check.worked }}.</p>
+          </section>
+        }
+
+        @if (colorLimitWarning(); as warning) {
+          <section class="editor-page__panel" aria-labelledby="color-limit-heading">
+            <h2 id="color-limit-heading">One thread</h2>
+            <p role="status">{{ warning }}</p>
+          </section>
+        }
+
+        @if (gauge(); as g) {
+          <section class="editor-page__panel" aria-labelledby="gauge-heading">
+            <h2 id="gauge-heading">Gauge</h2>
+            <div class="editor-page__resize">
+              <label>
+                {{ gaugeText()?.stitches }}
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  step="0.5"
+                  [value]="g.stitches"
+                  (change)="setGauge('stitchGauge', $any($event.target).value)"
+                />
+              </label>
+              <label>
+                {{ gaugeText()?.rows }}
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  step="0.5"
+                  [value]="g.rows"
+                  (change)="setGauge('rowGauge', $any($event.target).value)"
+                />
+              </label>
+            </div>
+            @if (knitMethod(); as method) {
+              <sc-segmented-toggle
+                [options]="knitMethodOptions"
+                [value]="method"
+                (valueChange)="setKnitMethod($event)"
+                ariaLabel="Knitted"
+              />
+            }
+            <p class="editor-page__muted">
+              Measure your swatch: the chart's cells and finished size follow it.
+            </p>
+          </section>
+        }
 
         @if (!store.stitchMode()) {
           <section class="editor-page__panel" aria-labelledby="tidy-heading">
@@ -248,7 +427,7 @@
               </label>
               <sc-button variant="secondary" type="submit">Merge</sc-button>
             </form>
-            @if (store.type() === 'color_by_number') {
+            @if (paintsRegions()) {
               <form
                 class="editor-page__row"
                 (submit)="$event.preventDefault(); tidySmallAreas(areaInput.value)"
@@ -300,24 +479,33 @@
             <div class="editor-page__row">
               <sc-button variant="secondary" (pressed)="store.flipHorizontal()">Flip ↔</sc-button>
               <sc-button variant="secondary" (pressed)="store.flipVertical()">Flip ↕</sc-button>
-              <sc-button variant="secondary" (pressed)="store.rotateClockwise()"
-                >Rotate ↻</sc-button
-              >
+              @if (!staggered()) {
+                <sc-button variant="secondary" (pressed)="store.rotateClockwise()"
+                  >Rotate ↻</sc-button
+                >
+              }
             </div>
-            <form
-              class="editor-page__resize"
-              (submit)="$event.preventDefault(); applyResize(widthInput.value, heightInput.value)"
-            >
-              <label>
-                W
-                <input #widthInput type="number" min="1" max="500" [value]="store.width()" />
-              </label>
-              <label>
-                H
-                <input #heightInput type="number" min="1" max="500" [value]="store.height()" />
-              </label>
-              <sc-button type="submit" variant="secondary">Resize</sc-button>
-            </form>
+            @if (shapedBoard()) {
+              <p class="editor-page__muted">
+                A {{ boardShapeLabel() }} pegboard keeps its size: start a new pattern for a
+                different board.
+              </p>
+            } @else {
+              <form
+                class="editor-page__resize"
+                (submit)="$event.preventDefault(); applyResize(widthInput.value, heightInput.value)"
+              >
+                <label>
+                  W
+                  <input #widthInput type="number" min="1" max="500" [value]="store.width()" />
+                </label>
+                <label>
+                  H
+                  <input #heightInput type="number" min="1" max="500" [value]="store.height()" />
+                </label>
+                <sc-button type="submit" variant="secondary">Resize</sc-button>
+              </form>
+            }
           </section>
         }
 
@@ -330,6 +518,45 @@
             />
             Show centre lines
           </label>
+          @if (confettiSummary(); as summary) {
+            <div class="editor-page__confetti">
+              <div class="editor-page__row">
+                <sc-button
+                  variant="secondary"
+                  [toggled]="showConfetti()"
+                  (pressed)="toggleConfetti()"
+                  >Show confetti</sc-button
+                >
+                <span>{{ summary }}</span>
+              </div>
+              <p class="editor-page__muted">
+                Lone stitches with no neighbour of their colour; each one is a thread change. Darker
+                areas have more. <em>Tidy</em> can recolor them.
+              </p>
+              @if (confettiAreas().length > 0) {
+                <h3 id="confetti-areas-heading">Worst areas</h3>
+                <ol aria-labelledby="confetti-areas-heading">
+                  @for (area of confettiAreas(); track area.block.x + ':' + area.block.y) {
+                    <li>
+                      <button
+                        type="button"
+                        [attr.aria-current]="
+                          showConfetti() &&
+                          confettiFocus()?.x === area.block.x &&
+                          confettiFocus()?.y === area.block.y
+                            ? 'true'
+                            : null
+                        "
+                        (click)="focusConfettiArea(area.block)"
+                      >
+                        {{ area.label }}
+                      </button>
+                    </li>
+                  }
+                </ol>
+              }
+            </div>
+          }
         </section>
 
         @if (backstitchSummary().lines > 0) {
@@ -356,6 +583,19 @@
           />
         </section>
 
+        @if (lattice().offset !== 'none' && !shapedBoard()) {
+          <details class="editor-page__panel" open>
+            <summary>Word chart</summary>
+            <sc-word-chart
+              [grid]="store.grid()"
+              [width]="store.width()"
+              [height]="store.height()"
+              [palette]="store.palette()"
+              [offset]="lattice().offset === 'rows' ? 'rows' : 'columns'"
+            />
+          </details>
+        }
+
         <details class="editor-page__panel editor-page__shortcuts">
           <summary>Keyboard shortcuts</summary>
           <dl>
@@ -369,10 +609,149 @@
     </div>
   </div>
 
+  @if (boardPagesOpen()) {
+    <sc-modal heading="Board pages (PDF)" (closed)="closeBoardPages()">
+      <p>
+        A board map, then one page per pegboard at real size. Lay a printed page under a clear
+        pegboard and place each bead on its circle.
+      </p>
+      <p>
+        <strong>Print at 100% / Actual size — not "Fit to page".</strong> Check the 5 cm line on the
+        first page with a ruler.
+      </p>
+      <sc-segmented-toggle
+        [options]="boardPaperOptions"
+        [value]="boardPaper()"
+        (valueChange)="boardPaper.set($event)"
+        ariaLabel="Paper size"
+      />
+      @if (boardPagesError()) {
+        <p role="alert">{{ boardPagesError() }}</p>
+      }
+      <div class="editor-page__modal-actions">
+        <sc-button [disabled]="downloadingBoards()" (pressed)="downloadBoardPages()">
+          {{ downloadingBoards() ? 'Preparing…' : 'Download PDF' }}
+        </sc-button>
+      </div>
+    </sc-modal>
+  }
+
+  @if (switchOpen() && beadCatalogue(); as current) {
+    <sc-modal heading="Switch bead brand" (closed)="closeSwitch()">
+      <div class="editor-page__switch">
+        <p>
+          Swap every color for the closest bead in another line. Only lines with the same bead size
+          as {{ current.line }} ({{ current.beadSizeMm }} mm) are listed, so your pegboards still
+          fit. Nothing changes until you confirm, and Undo takes it back.
+        </p>
+        <label class="editor-page__inline-label">
+          Switch from {{ current.line }} to
+          <select
+            [value]="switchTargetId() ?? ''"
+            (change)="switchTargetId.set($any($event.target).value)"
+          >
+            @for (option of switchOptions(); track option.id) {
+              <option [value]="option.id">{{ option.line }}</option>
+            }
+          </select>
+        </label>
+
+        @if (switchPreview(); as preview) {
+          @if (preview.rows.length === 0) {
+            <p class="editor-page__muted">This pattern has no colors yet.</p>
+          } @else {
+            <p role="status">
+              Average difference ΔE {{ formatDeltaE(preview.conversion.averageDeltaE) }}, largest ΔE
+              {{ formatDeltaE(preview.conversion.maxDeltaE) }}. {{ preview.rows.length }}
+              {{ preview.rows.length === 1 ? 'color becomes' : 'colors become' }}
+              {{ preview.conversion.palette.length }}.
+            </p>
+            <div
+              class="editor-page__switch-table"
+              tabindex="0"
+              role="region"
+              aria-label="Color changes"
+            >
+              <table class="sc-table">
+                <caption class="sc-visually-hidden">
+                  Each
+                  {{
+                    current.line
+                  }}
+                  color and the
+                  {{
+                    preview.target.line
+                  }}
+                  bead it becomes
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Now ({{ current.line }})</th>
+                    <th scope="col">Becomes ({{ preview.target.line }})</th>
+                    <th scope="col" class="sc-num">ΔE</th>
+                    <th scope="col">Match</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of preview.rows; track row.step.from) {
+                    <tr>
+                      <th scope="row">
+                        <span class="sc-chip" [style.background]="row.entry.color.hex"></span>
+                        {{ row.entry.symbol }} · {{ colorLabel(row.entry.color) }}
+                      </th>
+                      <td>
+                        <span
+                          class="sc-chip"
+                          [style.background]="row.step.substitute.color.hex"
+                        ></span>
+                        {{ beadName(row.step.substitute.color) }}
+                      </td>
+                      <td class="sc-num">{{ formatDeltaE(row.step.substitute.deltaE) }}</td>
+                      <td>
+                        <sc-badge [tone]="qualityTone(row.step.substitute.quality)">{{
+                          row.step.substitute.quality
+                        }}</sc-badge>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (preview.merges.length > 0) {
+              <div class="editor-page__switch-merges">
+                <p>
+                  <strong
+                    >{{ preview.merges.length }}
+                    {{ preview.merges.length === 1 ? 'bead is' : 'beads are' }} shared by several
+                    colors</strong
+                  >, so those colors merge into one:
+                </p>
+                <ul>
+                  @for (merge of preview.merges; track merge.color.code) {
+                    <li>{{ merge.symbols.join(' + ') }} → {{ beadName(merge.color) }}</li>
+                  }
+                </ul>
+              </div>
+            }
+          }
+          <p class="editor-page__muted">{{ deltaEHint }}</p>
+          <div class="editor-page__row">
+            <sc-button (pressed)="confirmSwitch()">Switch to {{ preview.target.line }}</sc-button>
+            <sc-button variant="secondary" (pressed)="closeSwitch()">Cancel</sc-button>
+          </div>
+        }
+      </div>
+    </sc-modal>
+  }
+
   @if (exportResult(); as result) {
     <sc-modal heading="Export ready" (closed)="closeExport()">
       <ul class="editor-page__export-links">
-        <li><a [href]="result.pdfUrl" target="_blank" rel="noopener">Printable PDF chart</a></li>
+        <li>
+          <a [href]="result.pdfUrl" target="_blank" rel="noopener"
+            >Printable PDF chart ({{ exportedPaperLabel() }})</a
+          >
+        </li>
         <li>
           <a [href]="result.paintByNumberPdfUrl" target="_blank" rel="noopener"
             >Paint-by-number sheet (PDF)</a

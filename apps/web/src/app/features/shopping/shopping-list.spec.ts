@@ -1,6 +1,6 @@
-import { findBeadCatalogue, findDmcByCode } from '@stitchcraft/color';
-import type { Pattern } from '@stitchcraft/types';
-import { encodeGrid } from '@stitchcraft/types';
+import { findBeadCatalogue, findDmcByCode } from '@hobbygrid/color';
+import type { Pattern } from '@hobbygrid/types';
+import { encodeGrid } from '@hobbygrid/types';
 
 import { buildShoppingList, shoppingListText } from './shopping-list';
 
@@ -37,6 +37,20 @@ function pattern(
 }
 
 describe('buildShoppingList', () => {
+  it('keeps a colour-set colour apart from the DMC thread with the same code, and off the stash', () => {
+    const own = {
+      ...black,
+      brand: 'Shelf yarn',
+      colorSet: { id: 'set-1', name: 'Shelf yarn' },
+    };
+    const p = pattern('A', 'cross_stitch', [0, 3]);
+    p.palette = [...p.palette, { index: 3, symbol: 'D', color: own }];
+    const list = buildShoppingList([p], () => 9);
+    const keys = list.threads.map((l) => l.key);
+    expect(keys).toEqual(expect.arrayContaining(['310', 'set:set-1 310']));
+    expect(list.threads.find((l) => l.key === 'set:set-1 310')?.owned).toBe(0);
+  });
+
   it('merges the same thread across patterns and rounds up once', () => {
     // 1000 stitches each is ~0.53 of a skein: two patterns need 2 skeins total only if summed > 1.
     const a = pattern('A', 'cross_stitch', new Array(1000).fill(0));
@@ -92,6 +106,122 @@ describe('buildShoppingList', () => {
     expect(shoppingListText(list)).toContain('- Hama Midi H01 White × 2');
   });
 
+  it('lists knitting yarn by colour with stitch counts and no quantity estimate', () => {
+    const list = buildShoppingList(
+      [
+        pattern('Yoke', 'knit_colorwork', [0, 0, 1, 2]),
+        pattern('Hat', 'knit_colorwork', [0, 1]),
+        pattern('Sampler', 'cross_stitch', [0]),
+      ],
+      () => 5,
+    );
+    expect(list.yarns.map((l) => [l.key, l.count, l.needed, l.toBuy])).toEqual([
+      ['310', 3, 0, 0],
+      ['321', 2, 0, 0],
+      ['#abcdef', 1, 0, 0],
+    ]);
+    expect(list.yarns[0].patterns).toEqual(['Yoke', 'Hat']);
+    // Knitting doesn't use up floss from the thread stash.
+    expect(list.threads.map((l) => [l.key, l.count])).toEqual([['310', 1]]);
+    const text = shoppingListText(list);
+    expect(text).toContain('Yarn colours (DMC as a colour reference, choose any yarn):');
+    expect(text).toContain('- DMC 310 Black, 3 stitches');
+  });
+
+  it('lists needlepoint yarn in yards, summed across meshes before rounding', () => {
+    const canvas = (name: string, cells: number, meshCount: number): Pattern => ({
+      ...pattern(name, 'needlepoint', Array(cells).fill(0)),
+      meta: { createdFrom: 'blank', meshCount },
+    });
+    // 169 on 13-mesh = 1 sq in -> 1.65 yd; 100 on 10-mesh = 1 sq in -> 1.65 yd; 3.3 -> 4
+    const list = buildShoppingList([canvas('a', 169, 13), canvas('b', 100, 10)], () => 5);
+    expect(list.threads).toEqual([]);
+    expect(list.canvasYarn.map((l) => [l.key, l.count, l.needed, l.owned])).toEqual([
+      ['310', 269, 4, 0],
+    ]);
+    expect(shoppingListText(list)).toContain('DMC 310 Black × 4 yd');
+  });
+
+  it('lists latch-hook yarn in packs of 320 with 5% spare, apart from floss', () => {
+    const list = buildShoppingList(
+      [pattern('rug', 'latch_hook', Array(305).fill(0)), pattern('rug 2', 'latch_hook', [1])],
+      () => 0,
+    );
+    expect(list.threads).toEqual([]);
+    expect(list.beads).toEqual([]);
+    expect(list.rugYarn.map((l) => [l.key, l.count, l.needed])).toEqual([
+      ['310', 305, 2],
+      ['321', 1, 1],
+    ]);
+    expect(shoppingListText(list)).toContain('Latch-hook yarn (packs of 320');
+  });
+
+  it('lists crochet yarn and filet thread with what each count is, no yardage', () => {
+    const list = buildShoppingList(
+      [
+        pattern('Blanket', 'crochet_c2c', [0, 0, 1]),
+        pattern('Basket', 'crochet_tapestry', [0, 1, 1, 1]),
+        pattern('Doily', 'crochet_filet', [0, null, 0]),
+        pattern('Hat', 'knit_colorwork', [0]),
+      ],
+      () => 5,
+    );
+    expect(list.threads).toEqual([]);
+    const black = list.yarns.find((l) => l.key === '310');
+    expect(black).toMatchObject({ count: 6, needed: 0, toBuy: 0 });
+    expect(black?.amounts).toEqual([
+      { label: 'tiles', count: 2 },
+      { label: 'stitches', count: 2 },
+      { label: 'filled blocks', count: 2 },
+    ]);
+    expect(black?.patterns).toEqual(['Blanket', 'Basket', 'Doily', 'Hat']);
+    const text = shoppingListText(list);
+    expect(text).toContain('- DMC 310 Black, 2 tiles, 2 stitches, 2 filled blocks');
+    expect(text).toContain('- DMC 321 Red, 3 stitches, 1 tile');
+    expect(text).not.toMatch(/yard|metre|meter|skein/i);
+  });
+
+  it('puts mosaic tiles under tiles, per tile size, in sheets with 10% spare', () => {
+    const tiles = (name: string, cells: number, tileSizeMm?: number): Pattern => ({
+      ...pattern(name, 'mosaic', Array(cells).fill(0)),
+      meta: { createdFrom: 'blank', tileSizeMm },
+    });
+    const list = buildShoppingList(
+      [tiles('a', 100, 20), tiles('b', 104), tiles('c', 10, 10)],
+      () => 99,
+    );
+    expect(list.threads).toEqual([]);
+    expect(list.tiles.map((l) => [l.key, l.count, l.needed, l.toBuy, l.sizeLabel])).toEqual([
+      // 204 tiles of 20 mm + 10% = 225 -> exactly one 15 x 15 sheet
+      ['20 mm 310', 204, 1, 1, '20 mm'],
+      ['10 mm 310', 10, 1, 1, '10 mm'],
+    ]);
+    expect(list.tiles[0].detail).toBe('225 tiles with 10% spare; sheets of 225');
+    expect(shoppingListText(list)).toContain('- 20 mm DMC 310 Black × 1 sheet');
+  });
+
+  it('puts quilt fabric under fabric, with yardage and a cutting line', () => {
+    const quilt = (name: string, cells: number, quiltSquareIn?: number): Pattern => ({
+      ...pattern(name, 'pixel_quilt', Array(cells).fill(0)),
+      meta: { createdFrom: 'blank', quiltSquareIn },
+    });
+    // Same fabric and size across two quilts is cut together: 30 + 16 = 46 squares.
+    const list = buildShoppingList([quilt('a', 30), quilt('b', 16, 2)], () => 0);
+    expect(list.fabric).toHaveLength(1);
+    expect(list.fabric[0]).toMatchObject({
+      key: '2" 310',
+      count: 46,
+      needed: 0.25,
+      toBuy: 0.25,
+      sizeLabel: '2"',
+      detail: 'cut 3 strips 2½" × WOF, subcut 46 squares',
+      patterns: ['a', 'b'],
+    });
+    expect(shoppingListText(list)).toContain(
+      '- DMC 310 Black, 2" squares: 1/4 yd - cut 3 strips 2½" × WOF, subcut 46 squares',
+    );
+  });
+
   it('formats a plain-text list', () => {
     const list = buildShoppingList([pattern('A', 'cross_stitch', [1])], () => 0);
     expect(shoppingListText(list)).toContain('DMC 321 Red × 1');
@@ -104,5 +234,18 @@ describe('buildShoppingList', () => {
     const list = buildShoppingList([p], () => 0);
     const red = list.threads.find((l) => l.key === '321');
     expect(red).toMatchObject({ count: 0, needed: 1, toBuy: 1 });
+  });
+
+  it('weighs seed beads for bead weaving: summed across patterns, 5% spare, rounded up grams', () => {
+    const weave = (name: string, cells: number): Pattern => ({
+      ...pattern(name, 'bead_weaving', Array(cells).fill(0)),
+      meta: { createdFrom: 'blank', beadStitch: 'peyote' },
+    });
+    const list = buildShoppingList([weave('a', 600), weave('b', 400)], () => 0);
+    expect(list.threads).toEqual([]);
+    expect(list.beads).toEqual([]);
+    // 1,000 beads + 5% = 1,050 at 200 a gram = 5.25 -> 6 g
+    expect(list.seedBeads.map((l) => [l.key, l.count, l.needed])).toEqual([['310', 1000, 6]]);
+    expect(shoppingListText(list)).toContain('- DMC 310 Black: 1000 beads, 6 g');
   });
 });

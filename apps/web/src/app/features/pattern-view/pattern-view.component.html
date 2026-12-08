@@ -13,7 +13,12 @@
     <div class="sc-page view">
       <header class="sc-page__header">
         <div>
-          <p class="sc-muted view__type">{{ typeLabels[p.type] }}</p>
+          <p class="sc-muted view__type">
+            {{ typeLabels[p.type] }}
+            @if (stitchLabel(); as stitch) {
+              · {{ stitch }} stitch
+            }
+          </p>
           <h1>{{ p.name }}</h1>
           <sc-size-readout
             [type]="p.type"
@@ -21,6 +26,9 @@
             [height]="p.height"
             [unitSize]="unitSize()"
             [boardPegs]="boardPegs()"
+            [rowGauge]="rowGauge()"
+            [lattice]="lattice()"
+            [groutMm]="groutMm()"
           />
         </div>
         <div class="sc-actions sc-no-print">
@@ -36,9 +44,19 @@
           <sc-button variant="secondary" [disabled]="busy()" (pressed)="duplicate()"
             >Duplicate</sc-button
           >
+          <sc-button variant="secondary" [disabled]="busy()" (pressed)="saveColorsAsSet()"
+            >Save colours as a set</sc-button
+          >
+          <sc-button variant="secondary" (pressed)="sharing.set(true)">Share</sc-button>
           <sc-button variant="secondary" (pressed)="print()">Print chart</sc-button>
           <sc-button variant="ghost" [disabled]="busy()" (pressed)="remove()">Delete</sc-button>
         </div>
+        <p class="sc-no-print" role="status" aria-live="polite">
+          {{ colorSetMessage() }}
+          @if (colorSetMessage().startsWith('Saved')) {
+            <a routerLink="/my-colours">Open My colours</a>
+          }
+        </p>
       </header>
 
       @if (stats(); as s) {
@@ -64,7 +82,7 @@
 
       <div class="view__controls sc-no-print">
         <sc-segmented-toggle
-          [options]="viewModes"
+          [options]="viewModes()"
           [value]="mode()"
           (valueChange)="mode.set($event)"
           ariaLabel="Chart view"
@@ -85,6 +103,28 @@
           />
           Show progress
         </label>
+        @if (canMirror()) {
+          <button
+            type="button"
+            class="sc-toggle-button"
+            [attr.aria-pressed]="mirrored()"
+            title="Show the design flipped left-right, as it lies when ironed from the back"
+            (click)="mirrored.set(!mirrored())"
+          >
+            Mirror (as ironed)
+          </button>
+        }
+        @if (tileStyle() && mode() === 'tile') {
+          <div class="view__grout">
+            <span>Grout</span>
+            <sc-segmented-toggle
+              [options]="groutOptions"
+              [value]="groutColor()"
+              (valueChange)="groutColor.set($event)"
+              ariaLabel="Grout colour"
+            />
+          </div>
+        }
       </div>
 
       <div class="view__body">
@@ -99,9 +139,14 @@
             [progress]="progress()"
             [showCenter]="true"
             [boldEvery]="boldEvery()"
+            [mirror]="canMirror() && mirrored()"
+            [tileStyle]="tileStyle()"
             [interactive]="false"
             [backstitches]="p.meta.backstitches ?? []"
             [partialStitches]="p.meta.partialStitches ?? []"
+            [cellAspect]="cellAspect()"
+            [lattice]="lattice()"
+            [cellLabels]="rowNumberLabels()"
           />
         </div>
         <aside class="view__legend">
@@ -110,8 +155,135 @@
             [countLabel]="cellNoun(p.type)"
             [buyLabel]="buyLabel()"
           />
+          @if (paletteNote(); as note) {
+            <p class="sc-muted view__note">{{ note }}</p>
+          }
+          @if (lattice().offset !== 'none' && !lattice().outline) {
+            <h2>Word chart</h2>
+            <sc-word-chart
+              [grid]="grid()"
+              [width]="p.width"
+              [height]="p.height"
+              [palette]="p.palette"
+              [offset]="lattice().offset === 'rows' ? 'rows' : 'columns'"
+            />
+          }
         </aside>
       </div>
+
+      @if (instructions(); as written) {
+        <section class="sc-card view__instructions" aria-labelledby="rows-heading">
+          <div class="view__instructions-head">
+            <h2 id="rows-heading">{{ written.heading }}</h2>
+            @if (roundsPossible()) {
+              <sc-segmented-toggle
+                class="sc-no-print"
+                [options]="knitMethodOptions"
+                [value]="knitMethod()"
+                (valueChange)="knitMethod.set($event)"
+                ariaLabel="Worked"
+              />
+            }
+            @if (hasDiagonals()) {
+              <label class="view__check sc-no-print">
+                <input
+                  type="checkbox"
+                  [checked]="showRowNumbers()"
+                  (change)="showRowNumbers.set($any($event.target).checked)"
+                />
+                Show row numbers on the chart
+              </label>
+            }
+          </div>
+          @for (note of written.notes; track $index) {
+            <p class="sc-muted">{{ note }}</p>
+          }
+          <ul class="view__key">
+            @for (k of written.key; track k.letter) {
+              <li>
+                <span class="sc-chip" [style.background]="k.hex"></span>
+                <strong>{{ k.letter }}</strong> {{ k.label }}
+              </li>
+            }
+          </ul>
+          <ol class="view__rows">
+            @for (line of written.rows; track line.row) {
+              <li>{{ line.text }}</li>
+            }
+          </ol>
+        </section>
+      }
+
+      @if (sheetGuide(); as sheets) {
+        <section class="sc-card view__guide" aria-label="Sheet map">
+          <h2>Sheet map</h2>
+          <p class="sc-muted">
+            Sections of {{ sheets.sheetSide }} × {{ sheets.sheetSide }} tiles, one sheet each,
+            lettered by row and numbered by column. Lay or mount one section at a time; the bold
+            lines on the chart are the sheet edges.
+          </p>
+          <div
+            class="view__sheet-grid"
+            [style.grid-template-columns]="'repeat(' + sheets.across + ', minmax(4.5rem, 1fr))'"
+          >
+            @for (section of sheets.sections; track section.label) {
+              <div class="view__sheet">
+                <strong>{{ section.label }}</strong>
+                <span class="sc-muted"
+                  >columns {{ section.columns.from }}–{{ section.columns.to }}, rows
+                  {{ section.rows.from }}–{{ section.rows.to }}</span
+                >
+                <span>{{ section.tiles }} tiles</span>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      @if (quiltGuide(); as quilt) {
+        <section class="sc-card view__guide" aria-label="Cutting list">
+          <h2>Cutting list</h2>
+          <p class="sc-muted">
+            {{ quilt.finished }}" finished squares, cut {{ quilt.cut }}" (¼" seam allowance each
+            side), from strips across a 42" usable width of fabric (WOF). Fabric is rounded up to
+            the next 1/8 yard.
+          </p>
+          <ul class="view__list">
+            @for (line of quilt.cutting; track line.symbol) {
+              <li>
+                <span class="sc-chip" [style.background]="line.hex"></span>
+                {{ line.text }} - <strong>{{ line.yards }}</strong>
+              </li>
+            }
+          </ul>
+          <p>
+            Fabric in all: <strong>{{ quilt.totalYards }}</strong>
+          </p>
+        </section>
+        <section class="sc-card view__guide" aria-label="Piecing order">
+          <h2>Piecing order</h2>
+          <p class="sc-muted">
+            Sew each row's squares left to right in this order ("A ×3" is three A squares side by
+            side), press, then sew the rows together from the top.
+          </p>
+          <ul class="view__piecing">
+            @for (row of quilt.piecing; track $index) {
+              <li>{{ row }}</li>
+            }
+          </ul>
+          @if (quilt.stripHint; as hint) {
+            <p class="sc-muted">{{ hint }}</p>
+          }
+        </section>
+      }
     </div>
+    @if (sharing()) {
+      <sc-share-dialog
+        [patternId]="p.id"
+        [patternName]="p.name"
+        [patternType]="p.type"
+        (closed)="sharing.set(false)"
+      />
+    }
   }
 }

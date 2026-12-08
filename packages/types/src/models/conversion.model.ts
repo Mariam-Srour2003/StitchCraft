@@ -1,4 +1,4 @@
-import type { PatternType } from './pattern.model';
+import type { BeadStitch, BoardShape, PatternType } from './pattern.model';
 
 export type ConversionJobStatus = 'queued' | 'processing' | 'completed' | 'failed';
 
@@ -27,6 +27,44 @@ export interface ConversionParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against (a BeadCatalogue id). */
   beadCatalogueId?: string;
+  /**
+   * Pixel art: resize nearest-neighbour so edges stay crisp; blending and
+   * cleanup are forced off.
+   */
+  pixelArt?: boolean;
+  /**
+   * Subject weighting: when the photo has a face, give it more of the
+   * palette's colours (fewer go to the background). Absent: on for every
+   * craft whose profile focuses on faces by default (all but paint by number).
+   */
+  subjectWeighting?: boolean;
+  /** Knitting only: stitches per 10 cm, remembered on the pattern so its finished size is right. */
+  stitchGauge?: number;
+  /** Knitting only: rows per 10 cm. */
+  rowGauge?: number;
+  /**
+   * One of the user's own colour sets (a ColorSet id): colours are matched
+   * against it instead of DMC or the bead line, for crafts that allow it.
+   */
+  colorSetId?: string;
+  /** Bead weaving only: peyote or brick, which sets the offset lattice beads are sampled on. */
+  beadStitch?: BeadStitch;
+  /**
+   * Two-level crafts (filet crochet) only: the brightness cut-off, 0-255;
+   * pixels darker than it become filled blocks. Unset means automatic (Otsu).
+   */
+  filetThreshold?: number;
+  /** Tile mosaics only: tile side in mm. */
+  tileSizeMm?: number;
+  /** Tile mosaics only: grout gap in mm. */
+  groutMm?: number;
+  /** Pixel quilts only: finished square side in inches. */
+  quiltSquareIn?: number;
+  /**
+   * Fuse beads only: the pegboard's shape. On a hexagon or round board the
+   * photo is sampled on its hex lattice and `width` is pegs across.
+   */
+  boardShape?: BoardShape;
 }
 
 export interface ConversionJob {

@@ -1,8 +1,65 @@
-# StitchCraft
+# Hobbygrid
 
-Cross-stitch, color-by-number & diamond-painting studio: draw patterns by
-hand, or convert a photo into one, then export a printable chart with a
-materials list.
+[![CI](https://github.com/Mariam-Srour2003/Hobbygrid/actions/workflows/ci.yml/badge.svg)](https://github.com/Mariam-Srour2003/Hobbygrid/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/Mariam-Srour2003/Hobbygrid?include_prereleases&sort=semver)](https://github.com/Mariam-Srour2003/Hobbygrid/releases)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+[![Angular](https://img.shields.io/badge/Angular-18-DD0031?logo=angular&logoColor=white)](https://angular.dev)
+[![NestJS](https://img.shields.io/badge/NestJS-E0234E?logo=nestjs&logoColor=white)](https://nestjs.com)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Nx](https://img.shields.io/badge/Nx-monorepo-143055?logo=nx&logoColor=white)](https://nx.dev)
+
+**Hobbygrid turns a photo (or a blank grid) into a pattern you can actually
+make**: a cross-stitch chart, a fuse-bead design, a diamond painting or a
+paint-by-number kit. Draw by hand in the editor or convert a photo, then
+print the chart and take the shopping list to the craft shop.
+
+<!-- screenshot: converter -->
+
+Formerly StitchCraft; renamed once it grew beyond stitching.
+
+## Features
+
+- **Photo to pattern**: upload a photo, pick the craft, size and number of
+  colours; Hobbygrid matches every cell to a real thread, drill or bead
+  colour. A photo check warns about blur, tiny faces and busy backgrounds
+  first.
+- **Pattern editor**: paint, fill, shapes, mirror drawing, lettering,
+  backstitch, half stitches, undo/redo and a live colour legend.
+- **Printable charts**: tiled PDF with rulers and a materials page, plus SVG,
+  PNG and a paint-by-number kit PDF.
+- **Shopping lists**: skeins, drill bags or bead packs per colour, minus what
+  is already in your stash.
+- **Quality benchmark**: `pnpm nx run api:bench` scores the conversion
+  engine on a fixed image set, so changes come with before/after numbers.
+
+## Supported crafts
+
+| Craft            | Colour catalogues                                                    | Exports                                             |
+| ---------------- | -------------------------------------------------------------------- | --------------------------------------------------- |
+| Cross-stitch     | DMC threads                                                          | PDF chart, SVG, PNG, CSV shopping list (skeins)     |
+| Fuse beads       | Perler, Perler Mini, Hama Midi, Hama Mini, Artkal S, Artkal C, Nabbi | PDF chart, SVG, PNG, CSV shopping list (bead packs) |
+| Diamond painting | DMC-numbered drills                                                  | PDF chart, SVG, PNG, CSV shopping list (drill bags) |
+| Paint by number  | DMC colours as paint references                                      | Paint-by-number kit PDF, PDF chart, SVG, PNG        |
+
+Each craft is one profile in
+[`packages/color/src/crafts/craft-profiles.ts`](./packages/color/src/crafts/craft-profiles.ts);
+see [CONTRIBUTING.md](./CONTRIBUTING.md#adding-a-new-craft) to add another.
+
+## Quick start
+
+```sh
+pnpm install
+docker compose up db redis   # Postgres + Redis
+cp .env.example .env && pnpm prisma:migrate
+pnpm dev:api                 # http://localhost:3000/api
+pnpm dev:web                 # http://localhost:4200
+```
+
+Full instructions (Docker-only setup, the optional AI service) are under
+[Getting started](#getting-started) below.
+
+## Project status
 
 All six milestones from [PLAN.md](./PLAN.md) are built: foundation, the
 pattern editor, the classic image converter, diamond-painting mode,
@@ -20,7 +77,7 @@ monorepo · pnpm. Full rationale in PLAN.md §1.
 
 ## Prerequisites
 
-- Node 22 (via Corepack, which ships with it — no separate pnpm install needed)
+- Node 20 or newer, the version CI and Docker use (`.nvmrc` pins 20; Corepack ships with it, so no separate pnpm install is needed)
 - PostgreSQL and Redis — either via Docker Compose (below) or installed locally.
   Redis is required from the converter onward: it enqueues conversion jobs
   on a BullMQ queue, which needs a reachable Redis to add or process jobs.
@@ -86,7 +143,7 @@ pnpm dev:api    # http://localhost:3000/api
 pnpm dev:web    # http://localhost:4200 (proxies /api to :3000 in dev)
 ```
 
-Demo login after seeding: `demo@stitchcraft.dev` / `demo-password-123`.
+Demo login after seeding: `demo@hobbygrid.dev` / `demo-password-123`.
 
 To also run the AI service on the host (see `services/ai/README.md` for
 details):
@@ -112,6 +169,39 @@ npx nx graph             # visualize the project dependency graph
 npx playwright test
 ```
 
+## Install & offline
+
+Hobbygrid is an installable web app, so a chart can be read and stitched away
+from Wi-Fi.
+
+- **Install**: Chrome, Edge and Android show an **Install app** button in the
+  header; on iPhone/iPad Safari a hint says _Share → Add to Home Screen_. The
+  manifest is `apps/web/public/manifest.webmanifest`; the icons are generated
+  by `node tools/pwa/generate-icons.mjs` (commit the PNGs it writes).
+- **Service worker**: hand-written (`apps/web/src/app/core/pwa/sw/`), bundled
+  by `tools/pwa/build-service-worker.mjs`, which `nx run web:build` runs after
+  `ng build` to write `sw.js` with the list of built files to precache. It is
+  only registered in production builds, over HTTPS or on localhost.
+- **What is cached**: the app shell (every built file, cache-first, one cache
+  per release, old ones deleted on activate) and `GET` responses for patterns
+  and projects (network-first, last copy used offline or after 4 s).
+  **Never cached**: `/api/auth/*`, `/api/users/*`, any `POST/PUT/PATCH/DELETE`,
+  exports and downloads (`/api/exports/*`, `/api/storage/*`), signed or
+  tokenised URLs, and other origins. Signing out deletes the pattern cache.
+- **Saving offline**: a save made without a connection (e.g. stitches marked
+  in Stitch mode) is kept in IndexedDB, shown when the pattern is reopened,
+  and sent automatically when the browser is back online.
+- **Updates**: a new release installs in the background; an _Update available
+  — Reload_ toast switches to it when you choose.
+
+Try it locally (the worker doesn't run under `ng serve`):
+
+```sh
+npx nx run web:serve-static          # production build on http://localhost:4521, /api -> :3000
+npx nx run web:build && E2E_BASE_URL=http://localhost:4521 \
+  npx playwright test e2e/installable-app.spec.ts   # install + offline checks in Chrome
+```
+
 ## Repository layout
 
 ```
@@ -133,6 +223,33 @@ See [.env.example](./.env.example) for the full list (database, Redis, JWT
 secrets, CORS origin, local storage path, optional AI service URL).
 `docker-compose.yml` sets these directly for containerized services;
 `.env` is only read when running `apps/api` on the host.
+
+Uploaded photos and exports are private. The API serves them at
+`/api/storage/<key>` only through signed links that expire
+(`?expires=<unix seconds>&sig=<HMAC-SHA256>`), handed out fresh in each API
+response that needs one. Set `STORAGE_URL_SECRET` to a long random value
+(`openssl rand -hex 32`) in production - the API refuses to start with
+`NODE_ENV=production` and no secret - and keep it the same across every API
+instance. `STORAGE_URL_TTL_SECONDS` sets how long a link lasts (default 900,
+15 minutes).
+
+Deleting a pattern deletes its exports (`exports/<patternId>/`) and the photo
+it was converted from (`uploads/<userId>/...`), unless another pattern - e.g.
+a duplicate - or a running conversion still uses that photo; deleting a
+project does the same for all its patterns. Rows are deleted first, files
+after: if storage fails, the request still succeeds and the error is logged.
+Regenerating an export overwrites the previous files. A conversion keeps its
+uploaded photo for as long as a pattern made from it exists; the photo of a
+failed conversion is left for the orphan sweep. To delete files that no
+record needs any more (e.g. from before deletes cleaned up), run from the
+repo root:
+
+```bash
+pnpm nx run api:clean-orphaned-files                     # dry run: lists them
+pnpm nx run api:clean-orphaned-files --args="--delete"   # deletes them
+```
+
+It skips files changed in the last hour (`--min-age-hours=N` to change that).
 
 ## What's implemented
 
@@ -223,8 +340,7 @@ organised (and the rules lint enforces) is in [ARCHITECTURE.md](./ARCHITECTURE.m
 
 **Known, documented scope cuts** (not bugs — deliberate boundaries, each
 with a one-line reason): see PLAN.md assumptions #10-13. Briefly: pan is
-native scroll; PDF chart cells show the palette number
-rather than the actual symbol glyph (font coverage); AI upscale is
+native scroll; AI upscale is
 classical resampling, not a trained model.
 
 **Verification status**: the whole stack has actually been run, not just

@@ -2,31 +2,78 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   HostListener,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { backstitchLength, ExportResponse, isDmcColor } from '@stitchcraft/types';
+import {
+  colorsPerRow,
+  compatibleCatalogues,
+  convertPattern,
+  CraftProfile,
+  craftProfile,
+  floatCheck,
+} from '@hobbygrid/color';
+import {
+  backstitchLength,
+  BoardPaper,
+  catalogueLabel,
+  ConfettiBlock,
+  confettiMap,
+  ExportResponse,
+  isDmcColor,
+  KnitMethod,
+  PrintPaper,
+} from '@hobbygrid/types';
 
+import { downloadBlob } from '@app/core/browser/download';
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { ExportApiService } from '@app/data-access/export-api.service';
 import { EditorAction, resolveShortcut, SHORTCUTS } from '@app/domain/editor/shortcuts';
+import { defaultPaperForLocale, PRINT_PAPER_OPTIONS } from '@app/domain/export/print-paper';
 import type { EditorTool } from '@app/domain/editor/tools';
-import { isPartialTool } from '@app/domain/editor/tools';
+import { isLineTool, isPartialTool } from '@app/domain/editor/tools';
 import { measureText, SUPPORTED_CHARACTERS } from '@app/domain/grid/pixel-font';
 import { Symmetry } from '@app/domain/grid/shapes';
 import {
   beadCatalogueFor,
-  boardPegsFor,
+  boardSideFor,
   boldLineInterval,
+  cellAspectFor,
   cellNoun,
+  colorworkChecks,
+  countsConfetti,
+  gaugeFor,
+  groutMmFor,
+  hasPartialStitches,
+  colorLimit,
+  gaugeLabels,
+  worksInRounds,
+  paintsRegions,
+  isShapedBoard,
+  paletteNote,
+  patternBoardShape,
+  patternLattice,
   physicalUnit,
+  printsBoardPages,
+  renderModesFor,
+  tileStyleFor,
+  usesBeads,
 } from '@app/domain/pattern/pattern-rules';
+import {
+  beadName,
+  DELTA_E_HINT,
+  formatDeltaE,
+  matchQualityTone,
+} from '@app/domain/pattern/bead-substitutes';
+import { beadStructure } from '@app/domain/pattern/bead-structure';
 import { BeadColorSearchComponent } from '@app/shared/bead-color-search/bead-color-search.component';
 import { GridCanvas, GridCanvasTool } from '@app/shared/canvas/grid-canvas';
 import {
@@ -37,6 +84,7 @@ import {
   RenderMode,
 } from '@app/shared/canvas/grid-render-math';
 import { DmcThreadSearchComponent } from '@app/shared/dmc-thread-search/dmc-thread-search.component';
+import { Badge } from '@app/shared/ui/badge/badge';
 import { Button } from '@app/shared/ui/button/button';
 import { ColorPicker } from '@app/shared/ui/color-picker/color-picker';
 import { IconButton } from '@app/shared/ui/icon-button/icon-button';
@@ -51,6 +99,7 @@ import {
 import { SizeReadout } from '@app/shared/ui/size-readout/size-readout';
 import { Slider } from '@app/shared/ui/slider/slider';
 import { Toolbar } from '@app/shared/ui/toolbar/toolbar';
+import { WordChart } from '@app/shared/ui/word-chart/word-chart';
 
 import { EditorStore } from './editor.store';
 
@@ -85,9 +134,13 @@ const MODE_OPTIONS: SegmentedToggleOption<RenderMode>[] = [
   { value: 'block', label: 'Block' },
   { value: 'diamond', label: 'Diamond' },
   { value: 'bead', label: 'Bead' },
+  { value: 'pile', label: 'Pile' },
+  { value: 'seed-bead', label: 'Seed bead' },
+  { value: 'tile', label: 'Tile' },
   { value: 'symbol', label: 'Symbol' },
   { value: 'number', label: 'Number' },
   { value: 'paint-by-number', label: 'Paint #' },
+  { value: 'filet', label: 'Filet' },
 ];
 
 const SYMMETRY_OPTIONS: SegmentedToggleOption<Symmetry>[] = [
@@ -104,12 +157,34 @@ const WORK_MODE_OPTIONS: SegmentedToggleOption<WorkMode>[] = [
   { value: 'stitch', label: 'Stitch' },
 ];
 
+const KNIT_METHOD_OPTIONS: SegmentedToggleOption<KnitMethod>[] = [
+  { value: 'flat', label: 'Flat' },
+  { value: 'round', label: 'In the round' },
+];
+
 const ZOOM_STEP = 25;
+
+/** Fetch fresh export download links this long before the current ones expire. */
+const EXPORT_LINK_REFRESH_MARGIN_MS = 60_000;
+/** Never poll faster than this, even if the links are already (nearly) expired. */
+const EXPORT_LINK_MIN_REFRESH_MS = 5_000;
+/** Stay well inside setTimeout's 32-bit limit for very long configured lifetimes. */
+const EXPORT_LINK_MAX_REFRESH_MS = 24 * 60 * 60_000;
+
+/** "Rows count from the bottom, as knitted / crocheted." */
+const PAST_PARTICIPLE: Record<CraftProfile['verb'], string> = {
+  stitch: 'stitched',
+  paint: 'painted',
+  place: 'placed',
+  knit: 'knitted',
+  crochet: 'crocheted',
+};
 
 @Component({
   selector: 'sc-editor',
   standalone: true,
   imports: [
+    Badge,
     BeadColorSearchComponent,
     Button,
     ColorPicker,
@@ -124,6 +199,7 @@ const ZOOM_STEP = 25;
     SizeReadout,
     Slider,
     Toolbar,
+    WordChart,
   ],
   providers: [EditorStore],
   templateUrl: './editor.component.html',
@@ -139,6 +215,7 @@ export class EditorComponent {
   readonly converted = input<string | undefined>(undefined);
 
   protected readonly store = inject(EditorStore);
+  private readonly canvas = viewChild(GridCanvas);
   private readonly confirmer = inject(ConfirmService);
   private readonly exportApi = inject(ExportApiService);
   private readonly settings = inject(SettingsStore);
@@ -157,9 +234,17 @@ export class EditorComponent {
   protected readonly shapeTools = SHAPE_TOOLS;
   protected readonly lineTools = LINE_TOOLS;
   protected readonly partialTools = PARTIAL_TOOLS;
-  protected readonly modeOptions = MODE_OPTIONS;
+  /** View modes that make sense for this pattern (beads on a staggered lattice get fewer). */
+  protected readonly modeOptions = computed(() => {
+    const allowed = renderModesFor(this.store.type(), this.store.meta());
+    return allowed
+      ? MODE_OPTIONS.filter((o) => allowed.includes(o.value))
+      : MODE_OPTIONS.filter((o) => o.value !== 'seed-bead');
+  });
   protected readonly symmetryOptions = SYMMETRY_OPTIONS;
   protected readonly workModeOptions = WORK_MODE_OPTIONS;
+  protected readonly paperOptions = PRINT_PAPER_OPTIONS;
+  protected readonly knitMethodOptions = KNIT_METHOD_OPTIONS;
   protected readonly shortcuts = SHORTCUTS;
   /** The font's non-alphanumeric characters, listed as a hint under the lettering box. */
   protected readonly cellNoun = cellNoun;
@@ -177,15 +262,232 @@ export class EditorComponent {
     boldLineInterval(this.store.type(), this.store.meta()),
   );
 
-  /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
-  protected readonly boardPegs = computed(() =>
-    this.store.type() === 'fuse_bead' ? boardPegsFor(this.store.meta()) : null,
+  /** Square grid, or bead weaving's staggered peyote/brick lattice. */
+  protected readonly lattice = computed(() => patternLattice(this.store.type(), this.store.meta()));
+  /**
+   * Beads on a staggered lattice: no grid corners for backstitch lines, and
+   * a quarter turn would swap peyote for brick, so those tools are hidden.
+   */
+  protected readonly staggered = computed(() => this.lattice().offset !== 'none');
+  /** Fuse beads on one hexagon or round pegboard: no resizing, no word chart. */
+  protected readonly shapedBoard = computed(() =>
+    isShapedBoard(this.store.type(), this.store.meta()),
   );
+  protected readonly boardShapeLabel = computed(() =>
+    (patternBoardShape(this.store.type(), this.store.meta()) ?? '').replace('hexagon', 'hexagonal'),
+  );
+  /** Said beside the palette when its colours only approximate the material. */
+  protected readonly paletteNote = computed(() => paletteNote(this.store.type()));
+
+  /** Half and quarter stitches exist only for crafts that have them (cross-stitch). */
+  protected readonly hasPartialStitches = computed(() => hasPartialStitches(this.store.type()));
+  /** Paint-by-number patterns get the region tidy controls. */
+  protected readonly paintsRegions = computed(() => paintsRegions(this.store.type()));
+
+  /**
+   * Confetti (lone stitches, each a thread change) for crafts where they
+   * cost extra; null for crafts placed piece by piece. Recomputed on every
+   * edit - one pass over the grid, a few ms on 300x300.
+   */
+  protected readonly confetti = computed(() =>
+    countsConfetti(this.store.type())
+      ? confettiMap(this.store.grid(), this.store.width(), this.store.height())
+      : null,
+  );
+  /** Whether the heat map is drawn on the canvas. */
+  protected readonly showConfetti = signal(false);
+  /** The area picked from the worst-areas list, outlined on the canvas. */
+  protected readonly confettiFocus = signal<ConfettiBlock | null>(null);
+  /** What the canvas draws: the map while the toggle is on, otherwise nothing. */
+  protected readonly confettiOverlay = computed(() =>
+    this.showConfetti() ? this.confetti() : null,
+  );
+  /** "Confetti: 214 stitches, 3.1%" - the count as text, next to the toggle. */
+  protected readonly confettiSummary = computed(() => {
+    const map = this.confetti();
+    if (!map) return null;
+    const percent = (map.share * 100).toFixed(1);
+    return `Confetti: ${map.count} ${map.count === 1 ? 'stitch' : 'stitches'}, ${percent}%`;
+  });
+  /** The worst areas, in words, for the list under the toggle. */
+  protected readonly confettiAreas = computed(() =>
+    (this.confetti()?.worst ?? []).map((block) => ({
+      block,
+      label: `${span('Columns', 'Column', block.x, block.width)}, ${span('rows', 'row', block.y, block.height)}: ${block.count} lone ${block.count === 1 ? 'stitch' : 'stitches'}`,
+    })),
+  );
+
+  /** Pegs along a pegboard (fuse beads) or tiles along a sheet (mosaics); null otherwise. */
+  protected readonly boardPegs = computed(() => boardSideFor(this.store.type(), this.store.meta()));
+
+  /** Mosaics: grout gap for the size readout. */
+  protected readonly groutMm = computed(() => groutMmFor(this.store.type(), this.store.meta()));
+
+  /** Mosaics: how the tile view draws the grout. */
+  protected readonly tileStyle = computed(() => tileStyleFor(this.store.type(), this.store.meta()));
+
+  /**
+   * Fuse beads: will it hold together once ironed? Beads fuse only where
+   * their sides touch, so lone and corner-only beads fall off.
+   */
+  protected readonly beadCheck = computed(() => {
+    if (!usesBeads(this.store.type())) return null;
+    const { loose, pieces } = beadStructure(
+      this.store.grid(),
+      this.store.width(),
+      this.store.height(),
+    );
+    const shown = loose.slice(0, 6).map((c) => `column ${c.x + 1}, row ${c.y + 1}`);
+    return {
+      loose: loose.length,
+      pieces,
+      where: shown.join('; ') + (loose.length > shown.length ? '; …' : ''),
+    };
+  });
+
+  /** One cell's width / height: from the gauge for knitting, square otherwise. */
+  protected readonly cellAspect = computed(() =>
+    cellAspectFor(this.store.type(), this.store.meta()),
+  );
+
+  /** Knitting: stitches and rows per 10 cm; null for crafts not sized by gauge. */
+  protected readonly gauge = computed(() => gaugeFor(this.store.type(), this.store.meta()));
+
+  /** Knitting: flat or in the round, for the row-by-row instructions. */
+  protected readonly knitMethod = computed<KnitMethod | null>(() =>
+    worksInRounds(this.store.type()) ? (this.store.meta().knitMethod ?? 'flat') : null,
+  );
+
+  /** Labels for the gauge fields: stitches, C2C tiles or filet blocks per 10 cm. */
+  protected readonly gaugeText = computed(() => gaugeLabels(this.store.type()));
+
+  /**
+   * Crafts limited to fewer colours (filet: one thread) warn when the chart
+   * uses more; filet instructions treat every colour as a filled block.
+   */
+  protected readonly colorLimitWarning = computed(() => {
+    const limit = colorLimit(this.store.type());
+    if (limit === null) return null;
+    const used = new Set<number>();
+    for (const row of this.store.grid()) for (const v of row) if (v >= 0) used.add(v);
+    if (used.size <= limit) return null;
+    return (
+      `This chart uses ${used.size} colours, but ${craftProfile(this.store.type()).label} is ` +
+      `worked in ${limit}: every coloured square is a filled block and every empty square ` +
+      'open mesh.'
+    );
+  });
+
+  /**
+   * Stranded colourwork: will it knit comfortably? Floats (a colour carried
+   * behind the work) longer than the limit snag, and rows with more than two
+   * colours get thick and uneven. Rows count from the bottom, as knitted.
+   */
+  protected readonly knitCheck = computed(() => {
+    const type = this.store.type();
+    const checks = colorworkChecks(type);
+    if (!checks) return null;
+    // Tapestry crochet works over the carried yarn: no floats to check.
+    const maxFloat =
+      checks.maxFloat === null ? null : (this.store.meta().maxFloat ?? checks.maxFloat);
+    const rows = this.store.grid();
+    const palette = this.store.palette();
+    const floats = maxFloat === null ? [] : floatCheck(rows, maxFloat);
+    const busy = colorsPerRow(rows, checks.maxColorsPerRow);
+    const symbol = (i: number) => palette[i]?.symbol ?? String(i + 1);
+    const floatsShown = floats
+      .slice(0, 6)
+      .map(
+        (f) =>
+          `row ${f.row}: ${symbol(f.color)} over ${f.length} stitches from column ${f.startX + 1}`,
+      );
+    const busyShown = busy
+      .slice(0, 6)
+      .map((r) => `row ${r.row} (${r.colors.length} colours: ${r.colors.map(symbol).join(', ')})`);
+    const verb = craftProfile(type).verb;
+    return {
+      verb,
+      worked: PAST_PARTICIPLE[verb],
+      advice: craftProfile(type).tooManyColorsAdvice ?? 'carry fewer colours there',
+      maxFloat,
+      maxColors: checks.maxColorsPerRow,
+      floats: floats.length,
+      floatsWhere: floatsShown.join('; ') + (floats.length > floatsShown.length ? '; …' : ''),
+      busyRows: busy.length,
+      busyWhere: busyShown.join('; ') + (busy.length > busyShown.length ? '; …' : ''),
+    };
+  });
 
   /** The bead line a fuse-bead pattern draws its colours from. */
   protected readonly beadCatalogue = computed(() =>
-    this.store.type() === 'fuse_bead' ? beadCatalogueFor(this.store.meta()) : null,
+    usesBeads(this.store.type()) ? beadCatalogueFor(this.store.meta()) : null,
   );
+
+  // ---- Switch bead brand ------------------------------------------------------
+
+  protected readonly deltaEHint = DELTA_E_HINT;
+  protected readonly formatDeltaE = formatDeltaE;
+  protected readonly beadName = beadName;
+  protected readonly qualityTone = matchQualityTone;
+  protected readonly colorLabel = catalogueLabel;
+
+  /** Whether the "Switch bead brand" dialog is open. */
+  protected readonly switchOpen = signal(false);
+  protected readonly switchTargetId = signal<string | null>(null);
+  /** What the last switch did, shown under the palette. */
+  protected readonly switchMessage = signal<string | null>(null);
+
+  /** Bead lines this pattern can move to: same bead size, so the same pegboards. */
+  protected readonly switchOptions = computed(() => {
+    const current = this.beadCatalogue();
+    return current ? compatibleCatalogues(current) : [];
+  });
+
+  protected readonly switchTarget = computed(
+    () => this.switchOptions().find((c) => c.id === this.switchTargetId()) ?? null,
+  );
+
+  /** What switching would do to each palette colour, before anything changes. */
+  protected readonly switchPreview = computed(() => {
+    const target = this.switchTarget();
+    if (!target) return null;
+    const palette = this.store.palette();
+    const conversion = convertPattern(
+      palette.map((entry) => entry.color),
+      target,
+    );
+    return {
+      target,
+      conversion,
+      rows: conversion.steps.map((step) => ({ entry: palette[step.from], step })),
+      merges: conversion.merges.map((merge) => ({
+        color: merge.color,
+        symbols: merge.from.map((i) => palette[i].symbol),
+      })),
+    };
+  });
+
+  openSwitch(): void {
+    this.switchTargetId.set(this.switchOptions()[0]?.id ?? null);
+    this.switchMessage.set(null);
+    this.switchOpen.set(true);
+  }
+
+  closeSwitch(): void {
+    this.switchOpen.set(false);
+  }
+
+  confirmSwitch(): void {
+    const target = this.switchTarget();
+    const from = this.beadCatalogue();
+    if (!target || !from) return;
+    if (this.store.switchBeadLine(target)) {
+      this.switchMessage.set(
+        `Switched to ${target.line} beads. Undo brings back the ${from.line} colours.`,
+      );
+    }
+    this.switchOpen.set(false);
+  }
 
   protected readonly paletteDmcCodes = computed(() =>
     this.store.palette().flatMap((entry) => (isDmcColor(entry.color) ? [entry.color.code] : [])),
@@ -254,8 +556,29 @@ export class EditorComponent {
   protected readonly exporting = signal(false);
   protected readonly exportResult = signal<ExportResponse | null>(null);
   protected readonly exportError = signal<string | null>(null);
+  private exportRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Pegboard crafts (fuse beads) can print one real-size page per board. */
+  protected readonly showBoardPages = computed(() =>
+    printsBoardPages(this.store.type(), this.store.meta()),
+  );
+  protected readonly boardPagesOpen = signal(false);
+  protected readonly boardPaper = signal<BoardPaper>('a4');
+  protected readonly boardPaperOptions: SegmentedToggleOption<BoardPaper>[] = [
+    { value: 'a4', label: 'A4' },
+    { value: 'letter', label: 'US Letter' },
+  ];
+  protected readonly downloadingBoards = signal(false);
+  protected readonly boardPagesError = signal<string | null>(null);
+  /** Page size for the printable chart PDF; starts from the browser's locale. */
+  protected readonly exportPaper = signal<PrintPaper>(
+    defaultPaperForLocale(typeof navigator === 'undefined' ? undefined : navigator.language),
+  );
+  /** The paper the shown export was made for. */
+  protected readonly exportedPaperLabel = signal('A4');
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.clearExportRefresh());
     effect(
       () => {
         const id = this.id();
@@ -270,6 +593,35 @@ export class EditorComponent {
       // writes inside an effect by default even across a microtask boundary.
       { allowSignalWrites: true },
     );
+  }
+
+  toggleConfetti(): void {
+    const show = !this.showConfetti();
+    this.showConfetti.set(show);
+    if (!show) this.confettiFocus.set(null);
+  }
+
+  /** Shows the heat map, outlines the area and scrolls the canvas to centre it. */
+  focusConfettiArea(block: ConfettiBlock): void {
+    this.showConfetti.set(true);
+    this.confettiFocus.set(block);
+    this.canvas()?.scrollToCell(block.x + block.width / 2, block.y + block.height / 2);
+  }
+
+  /** Knitting: the longest float the colourwork check allows. */
+  setMaxFloat(value: string): void {
+    const n = Math.round(Number(value));
+    if (Number.isFinite(n) && n >= 1 && n <= 100) this.store.updateKnitSettings({ maxFloat: n });
+  }
+
+  /** Knitting: stitches or rows per 10 cm from the knitter's swatch. */
+  setGauge(key: 'stitchGauge' | 'rowGauge', value: string): void {
+    const n = Number(value);
+    if (Number.isFinite(n) && n > 0 && n <= 100) this.store.updateKnitSettings({ [key]: n });
+  }
+
+  setKnitMethod(method: KnitMethod): void {
+    this.store.updateKnitSettings({ knitMethod: method });
   }
 
   onCellEdit(cell: CellPosition): void {
@@ -362,8 +714,12 @@ export class EditorComponent {
     this.exporting.set(true);
     this.exportError.set(null);
     try {
-      const result = await firstValueFrom(this.exportApi.create(patternId));
-      this.exportResult.set(result);
+      const paper = this.exportPaper();
+      const result = await firstValueFrom(this.exportApi.create(patternId, paper));
+      this.exportedPaperLabel.set(
+        PRINT_PAPER_OPTIONS.find((option) => option.value === paper)?.label ?? paper,
+      );
+      this.showExport(patternId, result);
     } catch {
       this.exportError.set('Could not generate the export. Please try again.');
     } finally {
@@ -371,9 +727,78 @@ export class EditorComponent {
     }
   }
 
+  openBoardPages(): void {
+    this.boardPagesError.set(null);
+    this.boardPagesOpen.set(true);
+  }
+
+  closeBoardPages(): void {
+    this.boardPagesOpen.set(false);
+    this.boardPagesError.set(null);
+  }
+
+  async downloadBoardPages(): Promise<void> {
+    const patternId = this.store.patternId();
+    if (!patternId) return;
+
+    const paper = this.boardPaper();
+    this.downloadingBoards.set(true);
+    this.boardPagesError.set(null);
+    try {
+      const pdf = await firstValueFrom(this.exportApi.boardPages(patternId, paper));
+      downloadBlob(`${this.store.name() || 'pattern'} - boards (${paper}).pdf`, pdf);
+      this.boardPagesOpen.set(false);
+    } catch {
+      this.boardPagesError.set('Could not generate the board pages. Please try again.');
+    } finally {
+      this.downloadingBoards.set(false);
+    }
+  }
+
   closeExport(): void {
+    this.clearExportRefresh();
     this.exportResult.set(null);
     this.exportError.set(null);
+  }
+
+  private showExport(patternId: string, result: ExportResponse): void {
+    this.exportResult.set(result);
+    this.scheduleExportRefresh(patternId, result.expiresAt);
+  }
+
+  /**
+   * The download links are signed and expire (15 minutes by default). While
+   * the export dialog stays open, swap in fresh links shortly before the old
+   * ones stop working, so a link clicked late still downloads. Nothing keeps
+   * the links once the dialog closes; the next export gets new ones.
+   */
+  private scheduleExportRefresh(patternId: string, expiresAt: string): void {
+    this.clearExportRefresh();
+    const expiresInMs = Date.parse(expiresAt) - Date.now();
+    if (!Number.isFinite(expiresInMs)) return;
+    const delay = Math.min(
+      Math.max(expiresInMs - EXPORT_LINK_REFRESH_MARGIN_MS, EXPORT_LINK_MIN_REFRESH_MS),
+      EXPORT_LINK_MAX_REFRESH_MS,
+    );
+    this.exportRefreshTimer = setTimeout(() => void this.refreshExportLinks(patternId), delay);
+  }
+
+  private async refreshExportLinks(patternId: string): Promise<void> {
+    this.exportRefreshTimer = null;
+    if (!this.exportResult()) return;
+    try {
+      const fresh = await firstValueFrom(this.exportApi.links(patternId));
+      if (this.exportResult()) this.showExport(patternId, fresh);
+    } catch {
+      if (!this.exportResult()) return;
+      this.exportResult.set(null);
+      this.exportError.set('The download links have expired. Please export again.');
+    }
+  }
+
+  private clearExportRefresh(): void {
+    if (this.exportRefreshTimer !== null) clearTimeout(this.exportRefreshTimer);
+    this.exportRefreshTimer = null;
   }
 
   /** Used by the route's canDeactivate guard. */
@@ -408,7 +833,9 @@ export class EditorComponent {
         return this.save();
       case 'tool':
         // D/Q (half/quarter stitch) only exist for cross-stitch patterns, like their buttons.
-        if (isPartialTool(action.tool) && this.store.type() !== 'cross_stitch') return;
+        if (isPartialTool(action.tool) && !hasPartialStitches(this.store.type())) return;
+        // Backstitch lines run between grid corners, which a staggered bead lattice doesn't have.
+        if (isLineTool(action.tool) && this.staggered()) return;
         return this.selectTool(action.tool);
       case 'toggle-highlight': {
         const index = this.store.selectedPaletteIndex();
@@ -423,6 +850,11 @@ export class EditorComponent {
         return this.store.clearHighlight();
     }
   }
+}
+
+/** "Columns 41–50" (1-based, inclusive), or "Column 50" for a one-cell-wide edge block. */
+function span(plural: string, singular: string, start: number, length: number): string {
+  return length === 1 ? `${singular} ${start + 1}` : `${plural} ${start + 1}–${start + length}`;
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {

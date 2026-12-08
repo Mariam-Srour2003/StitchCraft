@@ -33,6 +33,34 @@ describe('SizeReadout', () => {
     expect(text).toContain('14-count Aida');
   });
 
+  it('shows the finished size of a knit from its stitch and row gauge', () => {
+    fixture.componentRef.setInput('type', 'knit_colorwork');
+    fixture.componentRef.setInput('width', 40);
+    fixture.componentRef.setInput('height', 56);
+    fixture.componentRef.setInput('unitSize', 20);
+    fixture.componentRef.setInput('rowGauge', 28);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('40 × 56 stitches');
+    expect(text).toContain('20.0 × 20.0 cm');
+    expect(text).toContain('20 sts × 28 rows per 10 cm');
+  });
+
+  it('sizes a C2C blanket by tiles per 10 cm', () => {
+    fixture.componentRef.setInput('type', 'crochet_c2c');
+    fixture.componentRef.setInput('width', 55);
+    fixture.componentRef.setInput('height', 55);
+    fixture.componentRef.setInput('unitSize', 5.5);
+    fixture.componentRef.setInput('rowGauge', 5.5);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('55 × 55 tiles');
+    expect(text).toContain('100.0 × 100.0 cm');
+    expect(text).toContain('5.5 tiles × 5.5 rows per 10 cm');
+  });
+
   it('shows the drill-size label for diamond patterns', () => {
     fixture.componentRef.setInput('type', 'diamond');
     fixture.componentRef.setInput('width', 100);
@@ -68,5 +96,72 @@ describe('SizeReadout', () => {
 
     expect(fixture.nativeElement.textContent).not.toContain('board');
     expect(fixture.nativeElement.textContent).toContain('58 × 30 drills');
+  });
+
+  it('labels needlepoint by canvas mesh and shows the canvas with its margin', () => {
+    fixture.componentRef.setInput('type', 'needlepoint');
+    fixture.componentRef.setInput('width', 130);
+    fixture.componentRef.setInput('height', 65);
+    fixture.componentRef.setInput('unitSize', 13);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('130 × 65 stitches');
+    expect(text).toContain('10.0" × 5.0"');
+    expect(text).toContain('13-mesh canvas');
+    expect(text).toContain('Canvas with 2" margin: 14.0" × 9.0"');
+  });
+
+  it('counts latch hook in knots on rug canvas', () => {
+    fixture.componentRef.setInput('type', 'latch_hook');
+    fixture.componentRef.setInput('width', 75);
+    fixture.componentRef.setInput('height', 30);
+    fixture.componentRef.setInput('unitSize', 3.75);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('75 × 30 knots');
+    expect(text).toContain('3.75-mesh canvas');
+    expect(text).toContain('Canvas with 2" margin: 24.0" × 12.0"');
+  });
+
+  it('shows no canvas margin for crafts not worked on canvas', () => {
+    fixture.componentRef.setInput('type', 'cross_stitch');
+    fixture.componentRef.setInput('width', 140);
+    fixture.componentRef.setInput('height', 140);
+    fixture.componentRef.setInput('unitSize', 14);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain('margin');
+  });
+
+  it('sizes mosaics by tile plus grout and counts tile sheets', () => {
+    fixture.componentRef.setInput('type', 'mosaic');
+    fixture.componentRef.setInput('width', 30);
+    fixture.componentRef.setInput('height', 20);
+    fixture.componentRef.setInput('unitSize', 20);
+    fixture.componentRef.setInput('groutMm', 2);
+    fixture.componentRef.setInput('boardPegs', 15);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('30 × 20 tiles');
+    expect(text).toContain('66.0 × 44.0 cm');
+    expect(text).toContain('20mm tiles + 2mm grout');
+    expect(text).toContain('2 × 2 sheets of 15 × 15 tiles');
+  });
+
+  it('sizes pixel quilts by the finished square and names the cut size', () => {
+    fixture.componentRef.setInput('type', 'pixel_quilt');
+    fixture.componentRef.setInput('width', 40);
+    fixture.componentRef.setInput('height', 30);
+    fixture.componentRef.setInput('unitSize', 2);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('40 × 30 squares');
+    expect(text).toContain('80.0" × 60.0"');
+    expect(text).toContain('2" finished squares (cut 2½")');
+    expect(text).not.toContain('sheet');
   });
 });

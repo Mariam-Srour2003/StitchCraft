@@ -1,25 +1,30 @@
+import {
+  buildGridFromPixels,
+  BuildGridResult,
+  conversionOptions,
+  craftLattice,
+  usesSubjectWeighting,
+} from '@hobbygrid/color';
 import { Inject, Injectable } from '@nestjs/common';
 
 import sharp from 'sharp';
 
 import {
   AnalyzeImageParams,
+  BeadStitch,
+  BoardShape,
   DitherMode,
+  DmcColor,
   ImageAnalysis,
   PatternType,
+  SQUARE_LATTICE,
   VisionAdvice,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { AI_PROVIDER, AiProvider } from './ai-provider';
 import { analyzeImage } from './analyze-image';
-import {
-  buildGridFromPixels,
-  BuildGridResult,
-  conversionCatalogue,
-  effectiveDither,
-  minPaintAreaCells,
-} from './build-grid-from-pixels';
-import { stitchPixels } from './stitch-pixels';
+import { findFaces } from './faces/find-faces';
+import { latticePixels } from './stitch-pixels';
 
 export interface ConvertImageOptions {
   width: number;
@@ -35,8 +40,23 @@ export interface ConvertImageOptions {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against. */
   beadCatalogueId?: string;
+  /**
+   * The user's own colour set, resolved to colours (the caller checks it
+   * is theirs). Used instead of DMC or the bead line when the craft allows.
+   */
+  colorSet?: readonly DmcColor[];
+  /** Bead weaving only: peyote or brick, which sets the lattice the photo is sampled on. */
+  beadStitch?: BeadStitch;
+  /** Fuse beads only: a hexagon or round board samples the photo on its hex lattice. */
+  boardShape?: BoardShape;
   /** Paint by number also merges areas too small to paint when cleaning up. */
   targetType?: PatternType;
+  /** Pixel art: crisp nearest-neighbour resize, no blending, no cleanup. */
+  pixelArt?: boolean;
+  /** Give detected faces more of the colours; absent = the craft's default. */
+  subjectWeighting?: boolean;
+  /** Two-level crafts (filet): brightness cut-off, 0-255; unset = automatic (Otsu). */
+  filetThreshold?: number;
 }
 
 @Injectable()
@@ -54,19 +74,28 @@ export class ImagingService {
     if (opts.useAiBackgroundRemoval && this.aiProvider.isConfigured()) {
       working = await this.aiProvider.removeBackground(working);
     }
-    if (opts.useAiUpscale && this.aiProvider.isConfigured()) {
+    // An AI upscale would invent soft in-between pixels: wrong for pixel art.
+    if (opts.useAiUpscale && !opts.pixelArt && this.aiProvider.isConfigured()) {
       working = await this.aiProvider.upscale(working);
     }
 
-    const pixels = await stitchPixels(working, opts.width, opts.height, opts.enhance);
+    const lattice = opts.targetType ? craftLattice(opts.targetType, opts) : SQUARE_LATTICE;
+    const [{ pixels, transparent }, subjects] = await Promise.all([
+      latticePixels(working, opts.width, opts.height, lattice, {
+        enhance: opts.enhance,
+        pixelArt: opts.pixelArt,
+      }),
+      // Faces are relative boxes, so finding them on the full photo is
+      // right for the stitch-sized copy too.
+      usesSubjectWeighting(opts.targetType, opts.subjectWeighting)
+        ? findFaces(working)
+        : Promise.resolve([]),
+    ]);
     return buildGridFromPixels(pixels, opts.width, opts.height, opts.colorCount, {
-      cleanup: opts.cleanup,
-      dither: effectiveDither(opts.targetType, opts.dither),
-      catalogue: conversionCatalogue(opts.targetType, opts.beadCatalogueId),
-      minRegionSize:
-        opts.targetType === 'color_by_number'
-          ? minPaintAreaCells(opts.width * opts.height)
-          : undefined,
+      ...conversionOptions(opts, opts.width * opts.height),
+      transparent,
+      subjects,
+      lattice,
     });
   }
 
@@ -75,8 +104,12 @@ export class ImagingService {
    * and what would make it better? Runs the same pipeline as a conversion on
    * a small copy, plus face detection.
    */
-  analyze(imageBuffer: Buffer, params: AnalyzeImageParams): Promise<ImageAnalysis> {
-    return analyzeImage(imageBuffer, params);
+  analyze(
+    imageBuffer: Buffer,
+    params: AnalyzeImageParams,
+    colorSet?: readonly DmcColor[],
+  ): Promise<ImageAnalysis> {
+    return analyzeImage(imageBuffer, params, colorSet);
   }
 
   /** Whether the optional AI second opinion is switched on. */

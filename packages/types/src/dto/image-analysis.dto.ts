@@ -1,5 +1,5 @@
 import type { DitherMode } from '../models/conversion.model';
-import type { PatternType } from '../models/pattern.model';
+import type { BeadStitch, BoardShape, PatternType } from '../models/pattern.model';
 
 /** How much one finding matters for the finished piece. */
 export type AdviceSeverity = 'good' | 'info' | 'warning' | 'problem';
@@ -73,8 +73,14 @@ export interface ImageAnalysis {
     enhance: boolean;
     cleanup: boolean;
   };
-  /** What the conversion would look like (real thread colours), one pixel per stitch; may be scaled down for big patterns. */
+  /** What the conversion would look like (real thread colours), one pixel per stitch; may be scaled down for big patterns. Empty cells are transparent. */
   preview: { width: number; height: number; dataUrl: string };
+  /**
+   * Pixel art only: when the image is an exact whole-number upscale of a
+   * smaller sprite (every block one colour), the sprite's own size - the
+   * pattern size that gives one cell per sprite pixel.
+   */
+  spriteSize?: { width: number; height: number };
 }
 
 export interface AnalyzeImageParams {
@@ -88,6 +94,24 @@ export interface AnalyzeImageParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against. */
   beadCatalogueId?: string;
+  /** Pixel art: crisp nearest-neighbour resize, no blending, no cleanup. */
+  pixelArt?: boolean;
+  /** Give detected faces more of the colours; absent = the craft's default (see ConversionParams). */
+  subjectWeighting?: boolean;
+  /** Knitting only: stitches and rows per 10 cm (the pattern's grid already accounts for them). */
+  stitchGauge?: number;
+  rowGauge?: number;
+  /** One of the user's own colour sets, matched against instead of DMC or the bead line. */
+  colorSetId?: string;
+  /** Bead weaving only: peyote or brick. */
+  beadStitch?: BeadStitch;
+  /**
+   * Two-level crafts (filet crochet) only: the brightness cut-off, 0-255;
+   * pixels darker than it become filled blocks. Unset means automatic (Otsu).
+   */
+  filetThreshold?: number;
+  /** Fuse beads only: square, hexagon or round pegboard. */
+  boardShape?: BoardShape;
 }
 
 /**

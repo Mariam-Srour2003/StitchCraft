@@ -12,7 +12,15 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { Backstitch, PaletteEntry, PartialStitch } from '@stitchcraft/types';
+import {
+  Backstitch,
+  CellLattice,
+  ConfettiMap,
+  isOffsetLattice,
+  PaletteEntry,
+  PartialStitch,
+  SQUARE_LATTICE,
+} from '@hobbygrid/types';
 
 import type { EditorTool } from '@app/domain/editor/tools';
 import { isLineTool, isPartialTool } from '@app/domain/editor/tools';
@@ -23,11 +31,19 @@ import {
   cellSizeForZoom,
   DARK_GRID_THEME,
   GridTheme,
+  latticeCanvasSize,
+  latticePixelToCell,
   LIGHT_GRID_THEME,
+  mirrorPointX,
   pixelToCell,
   RenderMode,
 } from './grid-render-math';
-import { GridRenderingService, GridRenderParams } from './grid-rendering.service';
+import {
+  CellArea,
+  CellLabel,
+  GridRenderingService,
+  GridRenderParams,
+} from './grid-rendering.service';
 
 const BASE_CELL_SIZE = 20;
 
@@ -73,6 +89,14 @@ export class GridCanvas {
   readonly showCenter = input(false);
   /** Every how many cells to draw a bold guide line; a pegboard's width for fuse beads. */
   readonly boldEvery = input(10);
+  /**
+   * Draw the grid flipped left-right (fuse beads, as ironed). Display only:
+   * pointer positions are mapped back, so events always name the pattern's
+   * own cells and corners.
+   */
+  readonly mirror = input(false);
+  /** Tile mode: grout colour and gap (mosaics); defaults when null. */
+  readonly tileStyle = input<{ groutColor: string; groutFraction: number } | null>(null);
   /** False for read-only viewers: no pointer input, default cursor. */
   readonly interactive = input(true);
   /** Backstitch lines, drawn on an overlay above the cells. */
@@ -81,6 +105,20 @@ export class GridCanvas {
   readonly partialStitches = input<readonly PartialStitch[]>([]);
   /** Color of the line being drawn with the backstitch tool. */
   readonly previewColor = input<string | null>(null);
+  /**
+   * Confetti heat map to draw over the cells (lone stitches marked, blocks
+   * tinted by density), or null to hide it. Drawn on its own canvas, so
+   * toggling it never repaints the cells.
+   */
+  readonly confettiOverlay = input<ConfettiMap | null>(null);
+  /** An area to outline on the confetti canvas, e.g. one picked from a list. */
+  readonly focusArea = input<CellArea | null>(null);
+  /** One cell's width / height; above 1 for knit stitches, which are wider than tall. */
+  readonly cellAspect = input(1);
+  /** How cells are laid out: square, or a staggered seed-bead lattice (peyote/brick). */
+  readonly lattice = input<CellLattice>(SQUARE_LATTICE);
+  /** Short labels drawn over cells (the C2C row numbers), above the chart. */
+  readonly cellLabels = input<readonly CellLabel[]>([]);
 
   /**
    * Emitted for every cell touched during an active pointer-down drag
@@ -98,6 +136,8 @@ export class GridCanvas {
 
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly overlayRef = viewChild.required<ElementRef<HTMLCanvasElement>>('overlay');
+  private readonly confettiRef = viewChild.required<ElementRef<HTMLCanvasElement>>('confetti');
+  private readonly scrollerRef = viewChild.required<ElementRef<HTMLElement>>('scroller');
   /** In-progress backstitch drag (start corner and current end corner), drawn as a preview. */
   private readonly lineDrag = signal<{ from: CellPosition; to: CellPosition } | null>(null);
   /** Corner under the pointer while a line tool is active, so users see where a line will snap. */
@@ -105,8 +145,16 @@ export class GridCanvas {
   private readonly renderer = inject(GridRenderingService);
 
   protected readonly cellSize = computed(() => cellSizeForZoom(BASE_CELL_SIZE, this.zoomPercent()));
-  protected readonly canvasWidthPx = computed(() => this.width() * this.cellSize());
-  protected readonly canvasHeightPx = computed(() => this.height() * this.cellSize());
+  /** A cell's width in CSS pixels on a square or knit grid (its height is `cellSize`). */
+  protected readonly cellWidth = computed(() => this.cellSize() * this.cellAspect());
+  /** Canvas size: a staggered bead lattice has its own extent (stagger included). */
+  private readonly canvasSize = computed(() =>
+    isOffsetLattice(this.lattice())
+      ? latticeCanvasSize(this.cellSize(), this.width(), this.height(), this.lattice())
+      : { width: this.width() * this.cellWidth(), height: this.height() * this.cellSize() },
+  );
+  protected readonly canvasWidthPx = computed(() => this.canvasSize().width);
+  protected readonly canvasHeightPx = computed(() => this.canvasSize().height);
 
   private readonly prefersDark = signal(false);
   protected readonly resolvedTheme = computed(
@@ -123,6 +171,7 @@ export class GridCanvas {
   constructor() {
     this.watchColorScheme();
     this.renderOverlayOnChange();
+    this.renderConfettiOnChange();
 
     effect(() => {
       // Track every input this component's render depends on.
@@ -131,12 +180,17 @@ export class GridCanvas {
       const palette = this.palette();
       const mode = this.mode();
       const cellSize = this.cellSize();
+      const cellAspect = this.cellAspect();
       const theme = this.resolvedTheme();
       const grid = this.grid();
       const progress = this.progress() ?? [];
       const highlightIndex = this.highlightIndex();
       const showCenter = this.showCenter();
       const boldEvery = this.boldEvery();
+      const mirror = this.mirror();
+      const lattice = this.lattice();
+      const size = this.canvasSize();
+      const tile = this.tileStyle();
 
       const canvasEl = this.canvasRef().nativeElement;
       const ctx = canvasEl.getContext('2d');
@@ -145,8 +199,8 @@ export class GridCanvas {
       // Back the canvas with devicePixelRatio-scaled pixels so stitches stay
       // crisp on high-DPI screens; drawing still happens in CSS pixels.
       const dpr = Math.max(1, Math.min(3, globalThis.devicePixelRatio || 1));
-      const bitmapWidth = Math.round(width * cellSize * dpr);
-      const bitmapHeight = Math.round(height * cellSize * dpr);
+      const bitmapWidth = Math.round(size.width * dpr);
+      const bitmapHeight = Math.round(size.height * dpr);
       if (canvasEl.width !== bitmapWidth) canvasEl.width = bitmapWidth;
       if (canvasEl.height !== bitmapHeight) canvasEl.height = bitmapHeight;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -156,12 +210,18 @@ export class GridCanvas {
         height,
         mode,
         cellSize,
+        cellAspect,
         dpr,
         bitmapWidth,
         bitmapHeight,
         highlightIndex,
         showCenter,
         boldEvery,
+        mirror,
+        lattice.offset,
+        lattice.cellAspect,
+        tile?.groutColor,
+        tile?.groutFraction,
       ].join(':');
       const params: GridRenderParams = {
         grid,
@@ -175,6 +235,10 @@ export class GridCanvas {
         highlightIndex,
         showCenter,
         boldEvery,
+        mirror,
+        cellAspect,
+        lattice,
+        tile,
       };
 
       const needsFull =
@@ -223,20 +287,24 @@ export class GridCanvas {
       const width = this.width();
       const height = this.height();
       const cellSize = this.cellSize();
+      const cellAspect = this.cellAspect();
       const lines = this.backstitches();
       const partials = this.partialStitches();
+      const cellLabels = this.cellLabels();
       const palette = this.palette();
       const highlightIndex = this.highlightIndex();
       const drag = this.lineDrag();
       const hover = isLineTool(this.tool() as EditorTool) ? this.hoverCorner() : null;
       const theme = this.resolvedTheme();
+      const mirror = this.mirror();
+      const size = this.canvasSize();
 
       const overlay = this.overlayRef().nativeElement;
       const ctx = overlay.getContext('2d');
       if (!ctx) return;
       const dpr = Math.max(1, Math.min(3, globalThis.devicePixelRatio || 1));
-      const bitmapWidth = Math.round(width * cellSize * dpr);
-      const bitmapHeight = Math.round(height * cellSize * dpr);
+      const bitmapWidth = Math.round(size.width * dpr);
+      const bitmapHeight = Math.round(size.height * dpr);
       if (overlay.width !== bitmapWidth) overlay.width = bitmapWidth;
       if (overlay.height !== bitmapHeight) overlay.height = bitmapHeight;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -245,6 +313,7 @@ export class GridCanvas {
         width,
         height,
         cellSize,
+        cellAspect,
         lines,
         partials,
         palette,
@@ -252,8 +321,61 @@ export class GridCanvas {
         preview: drag ? { ...drag, color: this.previewColor() ?? theme.centerLine } : null,
         marker: hover,
         markerColor: theme.centerLine,
+        mirror,
+        cellLabels,
       });
     });
+  }
+
+  /** The confetti canvas sits between the cells and the line overlay. */
+  private renderConfettiOnChange(): void {
+    effect(() => {
+      const width = this.width();
+      const height = this.height();
+      const cellSize = this.cellSize();
+      const cellAspect = this.cellAspect();
+      const map = this.confettiOverlay();
+      const focus = this.focusArea();
+      const theme = this.resolvedTheme();
+
+      const canvas = this.confettiRef().nativeElement;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const dpr = Math.max(1, Math.min(3, globalThis.devicePixelRatio || 1));
+      const bitmapWidth = Math.round(width * cellSize * cellAspect * dpr);
+      const bitmapHeight = Math.round(height * cellSize * dpr);
+      if (canvas.width !== bitmapWidth) canvas.width = bitmapWidth;
+      if (canvas.height !== bitmapHeight) canvas.height = bitmapHeight;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      this.renderer.renderConfetti(ctx, {
+        width,
+        height,
+        cellSize,
+        cellAspect,
+        theme,
+        map,
+        focus,
+      });
+    });
+  }
+
+  /**
+   * Scrolls the canvas so the given cell (fractional cells are fine, e.g.
+   * the middle of an area) sits in the middle of the visible part, then
+   * brings the canvas itself into view if the page has scrolled it away.
+   */
+  scrollToCell(x: number, y: number): void {
+    const scroller = this.scrollerRef().nativeElement;
+    const left = Math.max(0, x * this.cellWidth() - scroller.clientWidth / 2);
+    const top = Math.max(0, y * this.cellSize() - scroller.clientHeight / 2);
+    if (typeof scroller.scrollTo === 'function') {
+      scroller.scrollTo({ left, top, behavior: 'smooth' });
+    } else {
+      scroller.scrollLeft = left;
+      scroller.scrollTop = top;
+    }
+    scroller.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }
 
   private watchColorScheme(): void {
@@ -328,9 +450,13 @@ export class GridCanvas {
     };
   }
 
+  /** Pointer position in the pattern's own (unmirrored) fractional cells. */
   private pointerInCells(event: PointerEvent): { x: number; y: number } {
     const { px, py } = this.pointerPx(event);
-    return { x: px / this.cellSize(), y: py / this.cellSize() };
+    return {
+      x: mirrorPointX(px / this.cellWidth(), this.width(), this.mirror()),
+      y: py / this.cellSize(),
+    };
   }
 
   private cornerAt(event: PointerEvent): CellPosition {
@@ -341,7 +467,18 @@ export class GridCanvas {
   private paintAt(event: PointerEvent): void {
     const { px, py } = this.pointerPx(event);
 
-    const cell = pixelToCell(px, py, this.cellSize(), this.width(), this.height());
+    const lattice = this.lattice();
+    const cell = isOffsetLattice(lattice)
+      ? latticePixelToCell(px, py, this.cellSize(), this.width(), this.height(), lattice)
+      : pixelToCell(
+          px,
+          py,
+          this.cellSize(),
+          this.width(),
+          this.height(),
+          this.mirror(),
+          this.cellAspect(),
+        );
     if (!cell) return;
     if (
       this.lastPaintedCell &&

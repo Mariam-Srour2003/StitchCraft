@@ -7,7 +7,7 @@ test('create a fuse-bead pattern on Hama boards, add a bead colour and place bea
   await mockApi(page);
 
   await page.goto('/sign-in');
-  await page.getByLabel(/email/i).fill('e2e@stitchcraft.dev');
+  await page.getByLabel(/email/i).fill('e2e@hobbygrid.dev');
   await page.getByLabel(/password/i).fill('password123');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/projects$/);
@@ -22,7 +22,10 @@ test('create a fuse-bead pattern on Hama boards, add a bead colour and place bea
   await dialog.getByLabel('Name').fill('Mushroom');
   await dialog.getByLabel('Type').selectOption('fuse_bead');
   await dialog.getByLabel('Bead line').selectOption('hama-midi');
-  await dialog.getByLabel('Pegboard').selectOption({ label: '14 × 14 (small, 5 mm)' });
+  // 'Pegboard shape' (#42) also matches a plain 'Pegboard' label; pick the board size select.
+  await dialog
+    .getByRole('combobox', { name: /^Pegboard(?! shape)/ })
+    .selectOption({ label: '14 × 14 (small, 5 mm)' });
   await dialog.locator('input[type="number"]').first().fill('20');
   await dialog.locator('input[type="number"]').nth(1).fill('20');
   await dialog.getByRole('button', { name: 'Create & open' }).click();

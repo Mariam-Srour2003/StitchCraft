@@ -1,0 +1,124 @@
+@if (loading()) {
+  <p class="sc-page sc-muted">Loading pattern…</p>
+} @else if (notFound()) {
+  <div class="sc-page">
+    <sc-empty-state
+      title="Pattern not found"
+      description="This link may have been turned off or replaced by its owner."
+    />
+    <a routerLink="/gallery">Browse the gallery</a>
+  </div>
+} @else {
+  @if (pattern(); as p) {
+    <div class="sc-page shared">
+      <header class="sc-page__header">
+        <div>
+          <p class="sc-muted shared__type">{{ typeLabels[p.type] }}</p>
+          <h1>{{ p.title }}</h1>
+          @if (p.creditName) {
+            <p class="shared__credit">by {{ p.creditName }}</p>
+          }
+          @if (p.description) {
+            <p class="shared__description">{{ p.description }}</p>
+          }
+          <sc-size-readout
+            [type]="p.type"
+            [width]="p.width"
+            [height]="p.height"
+            [unitSize]="unitSize()"
+            [boardPegs]="boardPegs()"
+          />
+          <p class="sc-muted shared__licence" data-testid="licence">
+            @if (licence(); as l) {
+              Licence:
+              @if (l.url) {
+                <a [href]="l.url" target="_blank" rel="noopener license">{{ l.label }}</a>
+              } @else {
+                {{ l.label }}
+              }
+            } @else {
+              Shared by link
+            }
+            · {{ total() }} {{ cellNoun(p.type).toLowerCase() }} · {{ p.palette.length }} colours
+          </p>
+        </div>
+        <div class="sc-actions sc-no-print">
+          @if (showCopy()) {
+            <sc-button [disabled]="busy()" (pressed)="makeCopy()" data-testid="make-copy">
+              {{ auth.isAuthenticated() ? 'Make a copy' : 'Sign in to make a copy' }}
+            </sc-button>
+          }
+          @if (auth.isAuthenticated()) {
+            <sc-button variant="ghost" (pressed)="reporting.set(!reporting())">Report</sc-button>
+          }
+        </div>
+      </header>
+
+      @if (message(); as m) {
+        <p class="shared__message" role="status">{{ m }}</p>
+      }
+
+      @if (reporting()) {
+        <form class="shared__report sc-no-print" (submit)="$event.preventDefault(); submitReport()">
+          <label class="sc-field">
+            <span>Why are you reporting this pattern?</span>
+            <select (change)="reportReason.set($any(value($event)))">
+              @for (r of reasons; track r.id) {
+                <option [value]="r.id" [selected]="r.id === reportReason()">{{ r.label }}</option>
+              }
+            </select>
+          </label>
+          <label class="sc-field">
+            <span>Details (optional)</span>
+            <textarea
+              rows="2"
+              maxlength="1000"
+              [value]="reportDetails()"
+              (input)="reportDetails.set(value($event))"
+            ></textarea>
+          </label>
+          <div class="sc-actions">
+            <sc-button type="submit" [disabled]="busy()">Send report</sc-button>
+            <sc-button variant="ghost" (pressed)="reporting.set(false)">Cancel</sc-button>
+          </div>
+        </form>
+      }
+
+      <div class="shared__controls sc-no-print">
+        <sc-slider
+          label="Zoom"
+          [min]="25"
+          [max]="300"
+          [step]="25"
+          [value]="zoom()"
+          (valueChange)="zoom.set($event)"
+        />
+      </div>
+
+      <div class="shared__body">
+        <div class="shared__canvas">
+          <sc-grid-canvas
+            [width]="p.width"
+            [height]="p.height"
+            [grid]="grid()"
+            [palette]="p.palette"
+            [mode]="mode()"
+            [zoomPercent]="zoom()"
+            [showCenter]="true"
+            [boldEvery]="boldEvery()"
+            [interactive]="false"
+            [backstitches]="p.meta.backstitches ?? []"
+            [partialStitches]="p.meta.partialStitches ?? []"
+          />
+        </div>
+        <aside>
+          <sc-legend
+            [rows]="legendRows()"
+            [countLabel]="cellNoun(p.type)"
+            [buyLabel]="buyLabel()"
+          />
+        </aside>
+      </div>
+    </div>
+  }
+}

@@ -71,10 +71,28 @@
             <span class="sc-stat__value">{{ totals().bags }}</span
             ><span class="sc-stat__label">Drill bags</span>
           </div>
+          @if (list().seedBeads.length > 0) {
+            <div class="sc-stat">
+              <span class="sc-stat__value">{{ totals().grams }} g</span
+              ><span class="sc-stat__label">Seed beads</span>
+            </div>
+          }
           @if (list().beads.length > 0) {
             <div class="sc-stat">
               <span class="sc-stat__value">{{ totals().packs }}</span
               ><span class="sc-stat__label">Bead packs</span>
+            </div>
+          }
+          @if (list().tiles.length > 0) {
+            <div class="sc-stat">
+              <span class="sc-stat__value">{{ totals().sheets }}</span
+              ><span class="sc-stat__label">Tile sheets</span>
+            </div>
+          }
+          @if (list().fabric.length > 0) {
+            <div class="sc-stat">
+              <span class="sc-stat__value">{{ totals().yards }}</span
+              ><span class="sc-stat__label">Quilt fabric</span>
             </div>
           }
         </section>
@@ -172,15 +190,67 @@
           </section>
         }
 
-        @if (list().beads.length > 0) {
+        @if (list().seedBeads.length > 0) {
           <section class="sc-card">
-            <h2>Fuse beads</h2>
+            <h2>Seed beads</h2>
+            <p class="sc-muted">
+              Closest colours (DMC shades): match each to the seed bead you have or buy. Grams
+              assume Delica 11/0 (about 200 beads a gram) with 5% spare.
+            </p>
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Closest colour</th>
+                  <th scope="col" class="sc-num">Beads</th>
+                  <th scope="col" class="sc-num">Grams</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of list().seedBeads; track line.key) {
+                  <tr>
+                    <td>
+                      <span class="sc-chip" [style.background]="line.hex"></span>
+                      {{ lineLabel(line) }} {{ line.label }}
+                    </td>
+                    <td class="sc-num">{{ line.count }}</td>
+                    <td class="sc-num">
+                      <strong>{{ line.needed }}</strong>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
+        }
+
+        @if (list().beads.length > 0) {
+          <section class="sc-card" aria-labelledby="beads-heading">
+            <div class="shopping__section-head">
+              <h2 id="beads-heading">Fuse beads</h2>
+              @if (substituteOptions().length > 0) {
+                <label class="shopping__toggle sc-no-print">
+                  Show substitutes in…
+                  <select
+                    [value]="substituteLineId() ?? ''"
+                    (change)="setSubstituteLine($any($event.target).value)"
+                  >
+                    <option value="">No substitutes</option>
+                    @for (option of substituteOptions(); track option.id) {
+                      <option [value]="option.id">{{ option.line }}</option>
+                    }
+                  </select>
+                </label>
+              }
+            </div>
             <table class="sc-table">
               <thead>
                 <tr>
                   <th scope="col">Bead</th>
                   <th scope="col" class="sc-num">Beads</th>
                   <th scope="col" class="sc-num">Packs of 1,000</th>
+                  @if (substituteLine(); as target) {
+                    <th scope="col">Nearest {{ target.line }} bead</th>
+                  }
                 </tr>
               </thead>
               <tbody>
@@ -194,12 +264,214 @@
                     <td class="sc-num">
                       <strong>{{ line.needed }}</strong>
                     </td>
+                    @if (substituteLine(); as target) {
+                      <td class="shopping__substitute">
+                        @if (substitutes().get(line.key); as cell) {
+                          @if (cell.kind === 'match') {
+                            <span
+                              class="sc-chip"
+                              [style.background]="cell.substitute.color.hex"
+                            ></span>
+                            {{ beadName(cell.substitute.color) }}
+                            <sc-badge [tone]="qualityTone(cell.substitute.quality)">{{
+                              cell.substitute.quality
+                            }}</sc-badge>
+                            <span class="sc-muted"
+                              >ΔE {{ formatDeltaE(cell.substitute.deltaE) }}</span
+                            >
+                            @if (!cell.substitute.sameFinish) {
+                              <span class="sc-muted"
+                                >({{ cell.substitute.color.finish }} finish)</span
+                              >
+                            }
+                          } @else if (cell.kind === 'same') {
+                            <span class="sc-muted">Already {{ target.line }}</span>
+                          } @else {
+                            <span class="sc-muted">Different bead size</span>
+                          }
+                        }
+                      </td>
+                    }
                   </tr>
                 }
               </tbody>
             </table>
             <p class="sc-muted">
               Includes 5% spare. Pack sizes vary by brand; the bead counts are exact.
+            </p>
+            @if (substituteLine()) {
+              <p class="sc-muted">{{ deltaEHint }}</p>
+            }
+          </section>
+        }
+
+        @if (list().yarns.length > 0) {
+          <section class="sc-card">
+            <h2>Yarn</h2>
+            <p class="sc-muted">
+              Knitting and crochet colours. DMC colours are a colour reference: choose any yarn (or,
+              for filet, crochet thread) in a similar shade. How much you need depends on the yarn
+              and your gauge, so only the stitch, tile or block counts are listed.
+            </p>
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Colour</th>
+                  <th scope="col" class="sc-num">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of list().yarns; track line.key) {
+                  <tr>
+                    <td>
+                      <span class="sc-chip" [style.background]="line.hex"></span>
+                      {{ lineLabel(line) }} {{ line.label }}
+                      <div class="sc-muted">{{ line.patterns.join(', ') }}</div>
+                    </td>
+                    <td class="sc-num">{{ amounts(line) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
+        }
+
+        @if (list().canvasYarn.length > 0) {
+          <section class="sc-card">
+            <h2>Needlepoint yarn</h2>
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Colour</th>
+                  <th scope="col" class="sc-num">Stitches</th>
+                  <th scope="col" class="sc-num">Yards</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of list().canvasYarn; track line.key) {
+                  <tr>
+                    <td>
+                      <span class="sc-chip" [style.background]="line.hex"></span>
+                      {{ lineLabel(line) }} {{ line.label }}
+                    </td>
+                    <td class="sc-num">{{ line.count }}</td>
+                    <td class="sc-num">
+                      <strong>{{ line.needed }}</strong>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="sc-muted">
+              About 1.5 yards per square inch of tent stitch, plus 10% spare. Colours are the
+              closest stranded-cotton reference; match your wool to them by eye.
+            </p>
+          </section>
+        }
+
+        @if (list().rugYarn.length > 0) {
+          <section class="sc-card">
+            <h2>Latch-hook yarn</h2>
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Colour</th>
+                  <th scope="col" class="sc-num">Knots</th>
+                  <th scope="col" class="sc-num">Packs of {{ rugPackSize }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of list().rugYarn; track line.key) {
+                  <tr>
+                    <td>
+                      <span class="sc-chip" [style.background]="line.hex"></span>
+                      {{ lineLabel(line) }} {{ line.label }}
+                    </td>
+                    <td class="sc-num">{{ line.count }}</td>
+                    <td class="sc-num">
+                      <strong>{{ line.needed }}</strong>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="sc-muted">
+              One pre-cut piece per knot, plus 5% spare. Pack sizes vary by brand; the knot counts
+              are exact. Colours are the closest stranded-cotton reference.
+            </p>
+          </section>
+        }
+
+        @if (list().tiles.length > 0) {
+          <section class="sc-card">
+            <h2>Mosaic tiles</h2>
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Tile colour</th>
+                  <th scope="col">Size</th>
+                  <th scope="col" class="sc-num">Tiles</th>
+                  <th scope="col" class="sc-num">Sheets</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of list().tiles; track line.key) {
+                  <tr>
+                    <td>
+                      <span class="sc-chip" [style.background]="line.hex"></span>
+                      {{ colourCode(line) }} {{ line.label }}
+                      <div class="sc-muted">{{ line.detail }}</div>
+                    </td>
+                    <td>{{ line.sizeLabel }}</td>
+                    <td class="sc-num">{{ line.count }}</td>
+                    <td class="sc-num">
+                      <strong>{{ line.needed }}</strong>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="sc-muted">
+              Includes 10% spare for cuts and breakage, in ~30 cm sheets. Colours are DMC thread
+              colours used as a reference: pick tiles to match by eye, or convert with your own
+              colour set.
+            </p>
+          </section>
+        }
+
+        @if (list().fabric.length > 0) {
+          <section class="sc-card">
+            <h2>Quilt fabric</h2>
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Fabric colour</th>
+                  <th scope="col">Square</th>
+                  <th scope="col" class="sc-num">Squares</th>
+                  <th scope="col" class="sc-num">Fabric</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of list().fabric; track line.key) {
+                  <tr>
+                    <td>
+                      <span class="sc-chip" [style.background]="line.hex"></span>
+                      {{ colourCode(line) }} {{ line.label }}
+                      <div class="sc-muted">{{ line.detail }}</div>
+                    </td>
+                    <td>{{ line.sizeLabel }} finished</td>
+                    <td class="sc-num">{{ line.count }}</td>
+                    <td class="sc-num">
+                      <strong>{{ formatYards(line.needed) }}</strong>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="sc-muted">
+              Strips cut across a 42" usable width of fabric (WOF), squares with ¼" seam allowance,
+              rounded up to 1/8 yard. Colours are DMC thread colours used as a reference: match
+              fabrics by eye, or convert with your own colour set.
             </p>
           </section>
         }

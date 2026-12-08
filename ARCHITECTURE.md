@@ -1,4 +1,4 @@
-# StitchCraft architecture
+# Hobbygrid architecture
 
 How the code is organised, which way dependencies may point, and why. The
 rules marked **enforced** fail `pnpm nx run-many -t lint` when broken.
@@ -49,7 +49,7 @@ Allowed imports (**enforced** with `no-restricted-imports`):
 
 | Layer          | May import                            |
 | -------------- | ------------------------------------- |
-| `domain/`      | `domain/`, `@stitchcraft/*`           |
+| `domain/`      | `domain/`, `@hobbygrid/*`             |
 | `core/`        | `core/`, `domain/`, packages, Angular |
 | `data-access/` | `core/`, `domain/`, packages, Angular |
 | `shared/`      | everything except `features/`         |
@@ -57,7 +57,7 @@ Allowed imports (**enforced** with `no-restricted-imports`):
 
 Imports between folders use the `@app/...` alias; `../` imports are banned
 (**enforced**), and `./` is for files in the same folder. Imports are ordered:
-packages, `@stitchcraft/*`, `@app/*`, then `./local`.
+packages, `@hobbygrid/*`, `@app/*`, then `./local`.
 
 ### Why these layers
 
@@ -106,6 +106,29 @@ packages, `@stitchcraft/*`, `@app/*`, then `./local`.
   row widths, run lengths and palette indices must match the pattern, and
   stitching progress must match its size. Width and height are capped at 500,
   and the JSON body limit is 8 MB to fit the largest valid pattern.
+- **Sharing is a bearer token on the pattern** (`patterns.shareToken`, 192
+  random bits, base64url). `/p/:token` in the web app reads
+  `GET /api/shared/:token`, which returns an explicit `PublicPattern` built
+  field by field (`sharing/public-pattern.mapper.ts`): chart, palette, sizing,
+  backstitches and the listing's title/licence/credit - never ids, the
+  owner, their email or name, projects, stitching progress or conversion
+  details. Revoking clears the token (old links 404, and the gallery listing
+  goes too); regenerating replaces it. Public routes are rate limited per IP
+  in memory (`common/rate-limit`, 60/min per instance).
+- **The gallery is a listing on top of a share** (`gallery_listings`): title,
+  description, craft, licence, an optional credit name and the time the owner
+  confirmed they hold the rights. Cards get a downsampled preview (at most
+  48 cells a side) built from the grid on each request, so there are no stored
+  images or storage URLs to serve. Paging is keyset (newest: `publishedAt,id`;
+  most copied: `copyCount,id`) with an opaque cursor. A "view only" (all
+  rights reserved) licence refuses copies in the API, not just in the UI.
+- **Moderation**: signed-in users can report a shared pattern once each
+  (`pattern_reports`, unique per reporter). At `REPORT_HIDE_THRESHOLD` (3)
+  open reports the listing gets `hiddenAt` and drops out of the gallery
+  pending review; republishing does not clear it while those reports are
+  open. The share link itself keeps working. Resolving reports
+  (`status` → dismissed/actioned, clearing `hiddenAt`) has no endpoint yet
+  because there is no admin role.
 
 ## Testing
 
