@@ -96,17 +96,25 @@ describe('craft profiles', () => {
     expect(p.colorworkChecks).toEqual({ maxFloat: 5, maxColorsPerRow: 2 });
   });
 
-  it('only knitting has non-square cells, gauge, row instructions and colourwork checks', () => {
+  it('only knitting has gauge, row instructions and colourwork checks', () => {
     const others = PATTERN_TYPE_VALUES.filter((t) => t !== 'knit_colorwork');
     for (const type of others) {
       expect(craftProfile(type)).toMatchObject({
-        cellAspect: 1,
         defaultGauge: null,
         rowInstructions: false,
         colorworkChecks: null,
-        paletteNote: null,
       });
     }
+  });
+
+  it('only knitting and bead weaving have non-square cells and a palette note', () => {
+    const odd = ['knit_colorwork', 'bead_weaving'];
+    for (const type of PATTERN_TYPE_VALUES.filter((t) => !odd.includes(t))) {
+      expect(craftProfile(type)).toMatchObject({ cellAspect: 1, paletteNote: null });
+    }
+    // cellAspect is width / height: knit stitches are wide, seed beads tall.
+    expect(craftProfile('knit_colorwork').cellAspect).toBeGreaterThan(1);
+    expect(craftProfile('bead_weaving').cellAspect).toBeLessThan(1);
   });
 
   it('every current craft can be converted with a user colour set', () => {
@@ -195,14 +203,19 @@ describe('craft profiles', () => {
   it('bead weaving: Delica beads are taller than wide (1.6 x 1.3 mm)', () => {
     const p = craftProfile('bead_weaving');
     expect(p.seedBead).toEqual({ name: 'Delica 11/0', widthMm: 1.3, heightMm: 1.6 });
-    expect(p.cellAspect).toBeCloseTo(1.6 / 1.3);
+    // Width / height, like every profile's cellAspect (the lattice turns it round).
+    expect(p.cellAspect).toBeCloseTo(1.3 / 1.6);
   });
 
-  it('only bead weaving has stitches; every other craft is square', () => {
+  it('only bead weaving has stitches; every other craft is unstaggered', () => {
     for (const type of PATTERN_TYPE_VALUES) {
-      expect(craftProfile(type).cellAspect === 1).toBe(type !== 'bead_weaving');
       expect(craftProfile(type).stitches === undefined).toBe(type !== 'bead_weaving');
-      if (type !== 'bead_weaving') {
+      if (type === 'knit_colorwork') {
+        // Not staggered, but knit stitches are wider than tall: height / width = 20 / 28.
+        expect(craftLattice(type).offset).toBe('none');
+        expect(craftLattice(type).cellAspect).toBeCloseTo(20 / 28);
+      } else if (type !== 'bead_weaving') {
+        expect(craftProfile(type).cellAspect).toBe(1);
         expect(craftLattice(type)).toEqual({ offset: 'none', cellAspect: 1 });
         expect(craftStitch(type, 'brick')).toBeNull();
         expect(seedBeadCellMm(type)).toBeNull();

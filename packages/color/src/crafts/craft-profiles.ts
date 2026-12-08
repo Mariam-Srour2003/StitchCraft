@@ -421,7 +421,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     // matched to DMC colours and the stitcher picks the nearest beads.
     palette: 'dmc',
     paletteNote:
-      'Closest colours (DMC shades): match each to the seed bead you have. Custom colour sets are on the way.',
+      'Closest colours (DMC shades): match each to the seed bead you have, or convert with your own colour set.',
     defaultGauge: null,
     rowInstructions: false,
     colorworkChecks: null,

@@ -182,7 +182,8 @@ describe('buildMaterialsListCsv', () => {
       }),
     );
     const [header, ...rows] = csv.trim().split('\r\n');
-    expect(header).toBe('Symbol,DMC Code,Name,Hex,Count,Grams');
+    // DMC shades only stand in for seed beads (the profile's paletteNote, as for knitting).
+    expect(header).toBe('Symbol,DMC colour reference,Name,Hex,Count,Grams');
     // 500 + 25 spare = 525 / 200 = 2.6 -> 3 g
     expect(rows).toContain('A,310,Black,#000000,500,3');
   });
