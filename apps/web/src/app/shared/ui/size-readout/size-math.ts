@@ -1,5 +1,6 @@
 import { craftProfile } from '@hobbygrid/color';
-import type { PatternType } from '@hobbygrid/types';
+import type { CellLattice, PatternType } from '@hobbygrid/types';
+import { latticeExtent, SQUARE_LATTICE } from '@hobbygrid/types';
 
 export interface FinishedSize {
   inches: { width: number; height: number };
@@ -15,7 +16,9 @@ const MM_PER_INCH = 25.4;
  * pieces sit edge to edge rather than being counted against a fabric mesh.
  * Fused beads shrink a little as they melt together, so a fused piece can
  * come out slightly smaller. Knitting sizes by gauge: stitches and rows per
- * 10 cm, measured on the knitter's swatch.
+ * 10 cm, measured on the knitter's swatch. Seed beads size by the bead's
+ * width as charted (`fabricCountOrDrillSizeMm`), with the lattice adding the
+ * bead's height-to-width ratio and the half-bead stagger.
  */
 export function computeFinishedSize(
   type: PatternType,
@@ -24,6 +27,8 @@ export function computeFinishedSize(
   fabricCountOrDrillSizeMm: number,
   /** Knitting only: rows per 10 cm (`fabricCountOrDrillSizeMm` is then stitches per 10 cm). */
   rowsPer10cm?: number | null,
+  /** Bead weaving: the staggered lattice and bead shape. */
+  lattice: CellLattice = SQUARE_LATTICE,
 ): FinishedSize | null {
   if (fabricCountOrDrillSizeMm <= 0) return null;
 
@@ -38,12 +43,14 @@ export function computeFinishedSize(
     return { cm, inches: { width: cm.width / 2.54, height: cm.height / 2.54 } };
   }
 
-  // Fabric and canvas are counted in cells per inch; drills and beads by their size in mm.
+  // Fabric and canvas are counted in cells per inch; drills and beads by their
+  // size in mm (seed beads: the lattice's extent, in bead widths).
   const perInch = sizing === 'fabric-count' || sizing === 'canvas-mesh';
+  const extent = latticeExtent(lattice, gridWidth, gridHeight);
   const inches = !perInch
     ? {
-        width: (gridWidth * fabricCountOrDrillSizeMm) / MM_PER_INCH,
-        height: (gridHeight * fabricCountOrDrillSizeMm) / MM_PER_INCH,
+        width: (extent.width * fabricCountOrDrillSizeMm) / MM_PER_INCH,
+        height: (extent.height * fabricCountOrDrillSizeMm) / MM_PER_INCH,
       }
     : {
         width: gridWidth / fabricCountOrDrillSizeMm,

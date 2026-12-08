@@ -47,6 +47,7 @@ enum PatternType {
   knit_colorwork
   needlepoint
   latch_hook
+  bead_weaving
 }
 
 model Pattern {
@@ -60,7 +61,7 @@ model Pattern {
   palette   Json
   /// EncodedRow[] run-length-encoded grid rows (see @hobbygrid/types)
   grid      Json
-  /// PatternMeta (fabricCount, drillSizeMm, createdFrom, ...)
+  /// PatternMeta (fabricCount, drillSizeMm, beadStitch, createdFrom, ...)
   meta      Json
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt

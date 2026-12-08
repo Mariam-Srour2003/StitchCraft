@@ -389,6 +389,33 @@ describe('ConverterComponent', () => {
     expect(labels).toContain('Latch Hook');
   });
 
+  it('bead weaving: picks a stitch and sizes rows for tall, staggered Delica beads', async () => {
+    await selectPhoto(); // a 3:2 photo, 60 wide
+    component.setTargetType('bead_weaving');
+    fixture.detectChanges();
+    // peyote: 60 x 1.3 mm = 78 mm wide; (32 + 0.5) x 1.6 mm = 52 mm tall -> 3:2
+    expect([component['width'](), component['height']()]).toEqual([60, 32]);
+    expect(fixture.nativeElement.textContent).toContain('Stitch');
+    expect(fixture.nativeElement.textContent).toMatch(/closest colours/i);
+    expect(component['conversionParams']()).toMatchObject({
+      targetType: 'bead_weaving',
+      beadStitch: 'peyote',
+      width: 60,
+      height: 32,
+    });
+    expect(component['conversionParams']()).not.toHaveProperty('beadCatalogueId');
+
+    // brick turns the bead: wide beads, rows staggered -> (60.5 x 1.6) / (rows x 1.3) = 3:2
+    component.setBeadStitch('brick');
+    expect(component['height']()).toBe(50);
+    expect(component['conversionParams']()).toMatchObject({ beadStitch: 'brick' });
+
+    // and back to square cells for other crafts
+    component.setTargetType('cross_stitch');
+    expect(component['height']()).toBe(40);
+    expect(component['conversionParams']()).not.toHaveProperty('beadStitch');
+  });
+
   it('offers colour blending for every craft but paint by number', async () => {
     await selectPhoto();
     const blendingShown = () =>

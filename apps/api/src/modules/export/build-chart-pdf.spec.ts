@@ -2,12 +2,71 @@ import { assignSymbols, DMC_COLORS } from '@hobbygrid/color';
 import type { Pattern } from '@hobbygrid/types';
 import { encodeGrid } from '@hobbygrid/types';
 
+import { inflateSync } from 'zlib';
+
 import {
   buildChartPdf,
   chartCellsPerPage,
   symbolInk,
   symbolsMissingFromChartFont,
 } from './build-chart-pdf';
+
+/**
+ * Every text string drawn in a PDF. pdfkit writes text as hex strings in
+ * compressed content streams; with the embedded (subset) chart font those are
+ * glyph codes, mapped back to text through the font's ToUnicode CMap.
+ */
+function pdfText(buffer: Buffer): string {
+  const raw = buffer.toString('latin1');
+  const contents: string[] = [];
+  const streams = /stream\r?\n([\s\S]*?)endstream/g;
+  for (let m = streams.exec(raw); m; m = streams.exec(raw)) {
+    try {
+      contents.push(inflateSync(Buffer.from(m[1], 'latin1')).toString('latin1'));
+    } catch {
+      continue;
+    }
+  }
+  const utf16 = (hex: string) => Buffer.from(hex, 'hex').swap16().toString('utf16le');
+  const glyphs = new Map<number, string>();
+  for (const cmap of contents.filter((c) => c.includes('begincmap'))) {
+    for (const range of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+      const entries = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(\[[^\]]*\]|<[0-9a-fA-F]+>)/g;
+      for (const [, lo, hi, dst] of range[1].matchAll(entries)) {
+        const from = parseInt(lo, 16);
+        const to = parseInt(hi, 16);
+        if (dst.startsWith('[')) {
+          [...dst.matchAll(/<([0-9a-fA-F]+)>/g)].forEach((d, k) =>
+            glyphs.set(from + k, utf16(d[1])),
+          );
+        } else {
+          const base = parseInt(dst.slice(1, -1), 16);
+          for (let g = from; g <= to; g++) glyphs.set(g, String.fromCharCode(base + g - from));
+        }
+      }
+    }
+    for (const chars of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+      for (const [, src, dst] of chars[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g)) {
+        glyphs.set(parseInt(src, 16), utf16(dst));
+      }
+    }
+  }
+  const texts: string[] = [];
+  for (const content of contents.filter((c) => !c.includes('begincmap'))) {
+    for (const hex of content.matchAll(/<([0-9a-fA-F]+)>/g)) {
+      if (glyphs.size > 0 && hex[1].length % 4 === 0) {
+        let text = '';
+        for (let k = 0; k < hex[1].length; k += 4) {
+          text += glyphs.get(parseInt(hex[1].slice(k, k + 4), 16)) ?? '';
+        }
+        texts.push(text);
+      } else {
+        texts.push(Buffer.from(hex[1], 'hex').toString('latin1'));
+      }
+    }
+  }
+  return texts.join('');
+}
 
 function makePattern(overrides: Partial<Pattern> = {}): Pattern {
   return {
@@ -212,5 +271,51 @@ describe('buildChartPdf', () => {
     );
     expect(knit.subarray(0, 5).toString('latin1')).toBe('%PDF-');
     expect((knit.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThan(5);
+  });
+
+  describe('bead weaving', () => {
+    const weave = (beadStitch: 'peyote' | 'brick', width = 4, height = 3) =>
+      makePattern({
+        type: 'bead_weaving',
+        width,
+        height,
+        palette: [
+          { index: 0, symbol: 'A', color: { hex: '#FF0000', rgb: { r: 255, g: 0, b: 0 } } },
+          { index: 1, symbol: 'B', color: { hex: '#0000FF', rgb: { r: 0, g: 0, b: 255 } } },
+        ],
+        grid: encodeGrid(
+          Array.from({ length: height }, (_, y) =>
+            Array.from({ length: width }, (_, x) => (y === 0 && x < 3 ? 0 : 1)),
+          ),
+        ),
+        meta: { createdFrom: 'blank', beadStitch },
+      });
+
+    it('adds a word chart page with the peyote start strung as rows 1 and 2', async () => {
+      const buffer = await buildChartPdf(weave('peyote'));
+      const text = pdfText(buffer);
+      // chart, legend, word chart
+      expect((buffer.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length).toBe(3);
+      expect(text).toContain('Word chart');
+      expect(text).toContain('Row 1&2 (L-R): 3 A, 1 B');
+      expect(text).toContain('Row 3 (R-L): 2 B');
+      expect(text).toContain('Row 6 (L-R): 2 B');
+      // grams in the legend: 3 beads + 5% -> 1 g
+      expect(text).toContain('about 1 g');
+    });
+
+    it('brick reads row by row, back and forth', async () => {
+      const text = pdfText(await buildChartPdf(weave('brick')));
+      expect(text).toContain('Row 1 (L-R): 3 A, 1 B');
+      expect(text).toContain('Row 2 (R-L): 4 B');
+    });
+
+    it('tiles a large bead chart over several pages', async () => {
+      const buffer = await buildChartPdf(weave('peyote', 60, 60));
+      // 37 beads x 38 rows per page -> 2 x 2 chart pages, then legend and word chart (may run over)
+      expect(
+        (buffer.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length,
+      ).toBeGreaterThanOrEqual(6);
+    });
   });
 });

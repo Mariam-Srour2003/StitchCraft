@@ -75,5 +75,6 @@ function imageForm(file: Blob, fileName: string, params: AnalyzeImageParams): Fo
   if (params.stitchGauge !== undefined) formData.append('stitchGauge', String(params.stitchGauge));
   if (params.rowGauge !== undefined) formData.append('rowGauge', String(params.rowGauge));
   if (params.colorSetId) formData.append('colorSetId', params.colorSetId);
+  if (params.beadStitch !== undefined) formData.append('beadStitch', params.beadStitch);
   return formData;
 }

@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map, startWith } from 'rxjs';
 
 import { BEAD_CATALOGUES, craftProfile, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
-import { KnitMethod, Pattern, PatternType, Project } from '@hobbygrid/types';
+import { BeadStitch, KnitMethod, Pattern, PatternType, Project } from '@hobbygrid/types';
 
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
@@ -15,6 +15,7 @@ import {
   PATTERN_TYPE_LABELS,
   PATTERN_TYPES,
   sizingMeta,
+  stitchOptions,
 } from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
@@ -97,6 +98,8 @@ export class ProjectsListComponent {
     knitMethod: new FormControl<KnitMethod>('flat', { nonNullable: true }),
     // Canvas crafts: holes per inch; reset to the craft's usual mesh when the type changes.
     meshCount: new FormControl<number | null>(null),
+    // Bead weaving: peyote or brick.
+    beadStitch: new FormControl<BeadStitch>('peyote', { nonNullable: true }),
   });
 
   protected readonly beadLines = BEAD_CATALOGUES;
@@ -105,6 +108,14 @@ export class ProjectsListComponent {
     this.newPatternForm.controls.type.valueChanges.pipe(
       startWith(this.newPatternForm.controls.type.value),
       map((type) => craftProfile(type).sizing),
+    ),
+    { requireSync: true },
+  );
+  /** Stitches for the chosen craft (peyote, brick); empty for square-grid crafts. */
+  protected readonly newPatternStitches = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+      map((type) => stitchOptions(type)),
     ),
     { requireSync: true },
   );
@@ -188,11 +199,12 @@ export class ProjectsListComponent {
       rowGauge,
       knitMethod,
       meshCount,
+      beadStitch,
     } = this.newPatternForm.getRawValue();
     const meta = sizingMeta(
       type,
       { fabricCount, drillSizeMm },
-      { beadCatalogueId, boardPegs, meshCount: meshCount ?? undefined },
+      { beadCatalogueId, boardPegs, meshCount: meshCount ?? undefined, beadStitch },
       { stitchGauge, rowGauge, knitMethod },
     );
     const pattern = await firstValueFrom(

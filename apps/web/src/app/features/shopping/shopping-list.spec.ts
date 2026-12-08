@@ -169,4 +169,17 @@ describe('buildShoppingList', () => {
     const red = list.threads.find((l) => l.key === '321');
     expect(red).toMatchObject({ count: 0, needed: 1, toBuy: 1 });
   });
+
+  it('weighs seed beads for bead weaving: summed across patterns, 5% spare, rounded up grams', () => {
+    const weave = (name: string, cells: number): Pattern => ({
+      ...pattern(name, 'bead_weaving', Array(cells).fill(0)),
+      meta: { createdFrom: 'blank', beadStitch: 'peyote' },
+    });
+    const list = buildShoppingList([weave('a', 600), weave('b', 400)], () => 0);
+    expect(list.threads).toEqual([]);
+    expect(list.beads).toEqual([]);
+    // 1,000 beads + 5% = 1,050 at 200 a gram = 5.25 -> 6 g
+    expect(list.seedBeads.map((l) => [l.key, l.count, l.needed])).toEqual([['310', 1000, 6]]);
+    expect(shoppingListText(list)).toContain('- DMC 310 Black: 1000 beads, 6 g');
+  });
 });

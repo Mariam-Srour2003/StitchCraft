@@ -10,7 +10,8 @@ export type PatternType =
   | 'fuse_bead'
   | 'knit_colorwork'
   | 'needlepoint'
-  | 'latch_hook';
+  | 'latch_hook'
+  | 'bead_weaving';
 
 /** Every pattern type, in the order screens list them. */
 export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
@@ -21,10 +22,19 @@ export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
   'knit_colorwork',
   'needlepoint',
   'latch_hook',
+  'bead_weaving',
 ];
 
 /** How a knitted piece is worked: back and forth in rows, or in rounds on circular needles. */
 export type KnitMethod = 'flat' | 'round';
+
+/**
+ * Seed-bead weaving stitches. Peyote: beads in columns, every other column
+ * half a bead lower. Brick: beads in rows, every other row half a bead to
+ * the right.
+ */
+export type BeadStitch = 'peyote' | 'brick';
+export const BEAD_STITCH_VALUES: readonly BeadStitch[] = ['peyote', 'brick'];
 
 /** Pegs along one side of a standard square pegboard for 5 mm beads (29 x 29). */
 export const DEFAULT_BOARD_PEGS = 29;
@@ -48,6 +58,8 @@ export interface PatternMeta {
   maxFloat?: number;
   /** Canvas crafts (needlepoint, latch hook) only: canvas mesh in holes per inch. */
   meshCount?: number;
+  /** Bead weaving only: the stitch, which sets how beads are offset. Peyote when absent. */
+  beadStitch?: BeadStitch;
   createdFrom: 'blank' | 'conversion';
   sourceConversionJobId?: string;
   /** What the converter's cleanup step changed, for patterns made from a photo. */

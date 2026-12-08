@@ -2,6 +2,7 @@ import {
   buildGridFromPixels,
   BuildGridResult,
   conversionOptions,
+  craftLattice,
   usesSubjectWeighting,
 } from '@hobbygrid/color';
 import { Inject, Injectable } from '@nestjs/common';
@@ -10,17 +11,19 @@ import sharp from 'sharp';
 
 import {
   AnalyzeImageParams,
+  BeadStitch,
   DitherMode,
   DmcColor,
   ImageAnalysis,
   PatternType,
+  SQUARE_LATTICE,
   VisionAdvice,
 } from '@hobbygrid/types';
 
 import { AI_PROVIDER, AiProvider } from './ai-provider';
 import { analyzeImage } from './analyze-image';
 import { findFaces } from './faces/find-faces';
-import { stitchPixels } from './stitch-pixels';
+import { latticePixels } from './stitch-pixels';
 
 export interface ConvertImageOptions {
   width: number;
@@ -41,6 +44,8 @@ export interface ConvertImageOptions {
    * is theirs). Used instead of DMC or the bead line when the craft allows.
    */
   colorSet?: readonly DmcColor[];
+  /** Bead weaving only: peyote or brick, which sets the lattice the photo is sampled on. */
+  beadStitch?: BeadStitch;
   /** Paint by number also merges areas too small to paint when cleaning up. */
   targetType?: PatternType;
   /** Pixel art: crisp nearest-neighbour resize, no blending, no cleanup. */
@@ -69,8 +74,11 @@ export class ImagingService {
       working = await this.aiProvider.upscale(working);
     }
 
+    const lattice = opts.targetType
+      ? craftLattice(opts.targetType, opts.beadStitch)
+      : SQUARE_LATTICE;
     const [{ pixels, transparent }, subjects] = await Promise.all([
-      stitchPixels(working, opts.width, opts.height, {
+      latticePixels(working, opts.width, opts.height, lattice, {
         enhance: opts.enhance,
         pixelArt: opts.pixelArt,
       }),

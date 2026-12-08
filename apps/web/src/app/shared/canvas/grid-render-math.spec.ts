@@ -11,6 +11,8 @@ import {
   mirrorColumn,
   mirrorPointX,
   LIGHT_GRID_THEME,
+  latticeCanvasSize,
+  latticePixelToCell,
   pixelToCell,
 } from './grid-render-math';
 
@@ -173,5 +175,30 @@ describe('confettiHeatStep', () => {
       expect(theme.confettiHeat).toHaveLength(CONFETTI_HEAT_THRESHOLDS.length);
       for (const colour of theme.confettiHeat) expect(colour).toMatch(/^rgba\(.*0\.\d+\)$/);
     }
+  });
+});
+
+describe('latticePixelToCell / latticeCanvasSize', () => {
+  const peyote = { offset: 'columns' as const, cellAspect: 1.25 };
+  const brick = { offset: 'rows' as const, cellAspect: 0.8 };
+
+  it('matches pixelToCell on a square grid', () => {
+    expect(latticePixelToCell(25, 45, 20, 5, 5)).toEqual(pixelToCell(25, 45, 20, 5, 5));
+    expect(latticeCanvasSize(20, 5, 4)).toEqual({ width: 100, height: 80 });
+  });
+
+  it('peyote: hits the bead half a bead higher in shifted columns', () => {
+    // beads 20 x 25 px; y = 30 px is bead 1 in column 0, still bead 0 in column 1
+    expect(latticePixelToCell(10, 30, 20, 4, 4, peyote)).toEqual({ x: 0, y: 1 });
+    expect(latticePixelToCell(30, 30, 20, 4, 4, peyote)).toEqual({ x: 1, y: 0 });
+    expect(latticePixelToCell(30, 5, 20, 4, 4, peyote)).toBeNull();
+    expect(latticeCanvasSize(20, 4, 4, peyote)).toEqual({ width: 80, height: 112.5 });
+  });
+
+  it('brick: hits the bead half a bead further left in shifted rows', () => {
+    // beads 20 x 16 px; row 1 is shifted 10 px right
+    expect(latticePixelToCell(25, 20, 20, 4, 4, brick)).toEqual({ x: 0, y: 1 });
+    expect(latticePixelToCell(25, 5, 20, 4, 4, brick)).toEqual({ x: 1, y: 0 });
+    expect(latticeCanvasSize(20, 4, 4, brick)).toEqual({ width: 90, height: 64 });
   });
 });

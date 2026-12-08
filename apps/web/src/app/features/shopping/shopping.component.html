@@ -71,6 +71,12 @@
             <span class="sc-stat__value">{{ totals().bags }}</span
             ><span class="sc-stat__label">Drill bags</span>
           </div>
+          @if (list().seedBeads.length > 0) {
+            <div class="sc-stat">
+              <span class="sc-stat__value">{{ totals().grams }} g</span
+              ><span class="sc-stat__label">Seed beads</span>
+            </div>
+          }
           @if (list().beads.length > 0) {
             <div class="sc-stat">
               <span class="sc-stat__value">{{ totals().packs }}</span
@@ -156,6 +162,39 @@
               </thead>
               <tbody>
                 @for (line of list().drills; track line.key) {
+                  <tr>
+                    <td>
+                      <span class="sc-chip" [style.background]="line.hex"></span>
+                      {{ lineLabel(line) }} {{ line.label }}
+                    </td>
+                    <td class="sc-num">{{ line.count }}</td>
+                    <td class="sc-num">
+                      <strong>{{ line.needed }}</strong>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
+        }
+
+        @if (list().seedBeads.length > 0) {
+          <section class="sc-card">
+            <h2>Seed beads</h2>
+            <p class="sc-muted">
+              Closest colours (DMC shades): match each to the seed bead you have or buy. Grams
+              assume Delica 11/0 (about 200 beads a gram) with 5% spare.
+            </p>
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Closest colour</th>
+                  <th scope="col" class="sc-num">Beads</th>
+                  <th scope="col" class="sc-num">Grams</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of list().seedBeads; track line.key) {
                   <tr>
                     <td>
                       <span class="sc-chip" [style.background]="line.hex"></span>

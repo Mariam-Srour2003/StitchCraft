@@ -39,6 +39,10 @@ import { canvasMesh, craftProfile, type MaterialColumnLabel } from '../crafts/cr
  * (Herrschners pre-cut rug yarn: "Each package contains 320 strands"), plus
  * 5% spare for pieces that pull out or get lost. Other brands pack
  * differently, so the knot count is always shown alongside.
+ *
+ * Seed-bead model (bead weaving): sold by weight. Beads per gram and the
+ * spare share come from the craft profile (Delica 11/0: about 200 a gram,
+ * 5% spare); the grams are rounded up.
  */
 
 export const SKEIN_LENGTH_CM = 800;
@@ -111,9 +115,16 @@ export function latchHookPacksNeeded(knotCount: number): number {
   return Math.ceil((knotCount * (1 + LATCH_HOOK_SPARE_FRACTION)) / LATCH_HOOK_PIECES_PER_PACK);
 }
 
+/** Grams of seed beads for a bead count: count plus spares, divided by beads per gram, rounded up. */
+export function seedBeadGrams(beadCount: number, beadsPerGram: number, spareFraction = 0): number {
+  if (beadCount <= 0 || beadsPerGram <= 0) return 0;
+  // The epsilon absorbs float noise so an exact gram doesn't round up to the next.
+  return Math.ceil((beadCount * (1 + spareFraction)) / beadsPerGram - 1e-9);
+}
+
 export interface MaterialEstimate {
   quantity: number;
-  unit: 'skein' | 'bag' | 'pack' | 'yard';
+  unit: 'skein' | 'bag' | 'pack' | 'yard' | 'gram';
 }
 
 /**
@@ -139,6 +150,13 @@ export function estimateMaterial(
     return { quantity: needlepointYarnYards(count, mesh), unit: 'yard' };
   }
   if (group === 'rug-yarn') return { quantity: latchHookPacksNeeded(count), unit: 'pack' };
+  if (unit === 'gram') {
+    const shopping = craftProfile(type).shopping;
+    return {
+      quantity: seedBeadGrams(count, shopping.perUnit ?? 1, shopping.spareFraction),
+      unit: 'gram',
+    };
+  }
   if (unit === 'bag') return { quantity: drillBagsNeeded(count), unit: 'bag' };
   if (unit === 'pack') return { quantity: beadPacksNeeded(count), unit: 'pack' };
   if (unit === 'skein') {

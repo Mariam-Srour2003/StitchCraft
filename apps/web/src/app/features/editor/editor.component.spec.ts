@@ -13,6 +13,8 @@ import { GridCanvas } from '@app/shared/canvas/grid-canvas';
 
 import type { GridCanvas } from '@app/shared/canvas/grid-canvas';
 
+import { GridCanvas } from '@app/shared/canvas/grid-canvas';
+
 import { EditorComponent } from './editor.component';
 
 function makePattern(): Pattern {
@@ -392,6 +394,82 @@ describe('EditorComponent', () => {
     expect(text).not.toContain('Will it knit?');
     expect(text).not.toContain('Stitches / 10 cm');
     expect(fixture.componentInstance['cellAspect']()).toBe(1);
+  });
+
+  describe('bead weaving (peyote)', () => {
+    async function openWeave(beadStitch: 'peyote' | 'brick' = 'peyote'): Promise<HTMLElement> {
+      patternsApi.get.mockReturnValue(
+        of({
+          ...makePattern(),
+          type: 'bead_weaving',
+          grid: [[[0, 4]], [[0, 4]], [[null, 4]], [[null, 4]]],
+          meta: { createdFrom: 'blank', beadStitch },
+        } satisfies Pattern),
+      );
+      fixture = TestBed.createComponent(EditorComponent);
+      fixture.componentRef.setInput('id', 'pattern-1');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function canvas(): GridCanvas {
+      return fixture.debugElement.query(By.directive(GridCanvas)).componentInstance as GridCanvas;
+    }
+
+    it('renders beads on the staggered lattice and offers bead views only', async () => {
+      const el = await openWeave();
+      // Delica beads: 20 px wide, 24.6 px tall; 4 rows plus half a bead
+      expect(canvas().lattice()).toEqual({ offset: 'columns', cellAspect: 1.6 / 1.3 });
+      expect(canvas()['canvasHeightPx']()).toBeCloseTo(4.5 * 20 * (1.6 / 1.3));
+      expect(fixture.componentInstance['store'].renderMode()).toBe('seed-bead');
+      expect(el.querySelector('[aria-label="Backstitch tool"]')).toBeNull();
+      const views = fixture.componentInstance['modeOptions']().map((o) => o.value);
+      expect(views).toEqual(['seed-bead', 'symbol', 'number']);
+      expect(el.textContent).toContain('4 × 4 beads');
+      expect(el.textContent).toMatch(/closest colours/i);
+    });
+
+    it('shows the word chart with rows 1 and 2 strung together', async () => {
+      const el = await openWeave();
+      const rows = Array.from(el.querySelectorAll('.sc-word-chart__rows li')).map((li) =>
+        li.textContent?.trim(),
+      );
+      expect(rows[0]).toBe('Row 1&2 (L→R): 4 A (4)');
+      expect(rows[1]).toBe('Row 3 (R→L): 2 A (2)');
+      expect(rows).toHaveLength(7);
+    });
+
+    it('edits a bead clicked in a lowered column and updates the chart', async () => {
+      const el = await openWeave();
+      const store = fixture.componentInstance['store'];
+      store.addColorToPalette({ hex: '#00AA00', rgb: { r: 0, g: 170, b: 0 } });
+      store.setSelectedPaletteIndex(1);
+      store.setTool('paint');
+      fixture.detectChanges();
+      const canvasEl: HTMLCanvasElement = el.querySelector('sc-grid-canvas canvas')!;
+      const height = canvas()['canvasHeightPx']();
+      canvasEl.getBoundingClientRect = () => ({ left: 0, top: 0, width: 80, height }) as DOMRect;
+      // x 30 px is column 1, lowered half a bead: 30 px down is still its first bead.
+      canvas().onPointerDown({ clientX: 30, clientY: 30, pointerId: 1 } as PointerEvent);
+      canvas().onPointerUp();
+      fixture.detectChanges();
+      expect(Array.from(store.grid()[0])).toEqual([0, 1, 0, 0]);
+      expect(Array.from(store.grid()[1])).toEqual([0, 0, 0, 0]);
+      expect(store.canUndo()).toBe(true);
+      expect(el.querySelector('.sc-word-chart__rows li')?.textContent).toContain(
+        'Row 1&2 (L→R): 1 A, 1 B, 2 A',
+      );
+    });
+
+    it('brick: staggered rows, word chart row by row', async () => {
+      const el = await openWeave('brick');
+      expect(canvas().lattice()).toEqual({ offset: 'rows', cellAspect: 1.3 / 1.6 });
+      expect(el.querySelector('.sc-word-chart__rows li')?.textContent).toContain(
+        'Row 1 (L→R): 4 A',
+      );
+    });
   });
 
   it('does not show the bead check for cross-stitch', () => {

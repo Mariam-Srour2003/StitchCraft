@@ -4,6 +4,7 @@ import {
   buildGridFromPixels,
   cleanupMinRegionSize,
   conversionCatalogue,
+  craftLattice,
   craftProfile,
   detectSpriteSize,
   effectiveCleanup,
@@ -28,6 +29,8 @@ import {
   computeRegions,
   decodeGrid,
   EMPTY_CELL,
+  latticeExtent,
+  latticeHeightFor,
   MAX_PATTERN_DIMENSION,
   removeStrayStitches,
 } from '@hobbygrid/types';
@@ -35,7 +38,7 @@ import {
 import { findFacesInOriented } from './faces/find-faces';
 import type { GrayImage } from './faces/haar-cascade';
 import { toGray } from './faces/haar-cascade';
-import { stitchPixels } from './stitch-pixels';
+import { latticePixels } from './stitch-pixels';
 /** The test conversion is capped at this many cells; metrics are proportions so they carry over. */
 const SIMULATION_CELLS = 120 * 120;
 
@@ -198,10 +201,13 @@ async function simulateConversion(
   const shrink = Math.min(1, Math.sqrt(SIMULATION_CELLS / (target.width * target.height)));
   const width = Math.max(1, Math.round(target.width * shrink));
   const height = Math.max(1, Math.round(target.height * shrink));
-  const { pixels, transparent } = await stitchPixels(source, width, height, {
-    enhance: target.enhance,
-    pixelArt: target.pixelArt,
-  });
+  const { pixels, transparent } = await latticePixels(
+    source,
+    width,
+    height,
+    craftLattice(target.targetType, target.beadStitch),
+    { enhance: target.enhance, pixelArt: target.pixelArt },
+  );
   const result = buildGridFromPixels(pixels, width, height, target.colorCount, {
     transparent,
     subjects,
@@ -274,10 +280,16 @@ export function adviseFromMeasurements(
   };
   const isPhotoCraft = !craftProfile(target.targetType).converter.paintRegions;
   const sourceAspect = m.source.width / m.source.height;
-  const targetAspect = target.width / target.height;
+  // Shapes compare as charted: seed beads are taller than wide and staggered.
+  const lattice = craftLattice(target.targetType, target.beadStitch);
+  const extent = latticeExtent(lattice, target.width, target.height);
+  const targetAspect = extent.width / extent.height;
+  /** Rows that keep the photo's proportions at a given width. */
+  const heightFor = (width: number) =>
+    clampDimension(latticeHeightFor(lattice, width, sourceAspect));
 
   // Size that keeps the photo's proportions at the requested width.
-  const proportionalHeight = clampDimension(target.width / sourceAspect);
+  const proportionalHeight = heightFor(target.width);
 
   // 1. Proportions
   const stretch = targetAspect / sourceAspect - 1;
@@ -305,7 +317,7 @@ export function adviseFromMeasurements(
       detail:
         `There is less than one photo pixel per stitch, so the pattern will be made of blurry, blocky guesses. ` +
         `Use a bigger photo, or make the pattern at most ${m.source.width} stitches wide.`,
-      fix: { kind: 'size', width, height: clampDimension(width / sourceAspect) },
+      fix: { kind: 'size', width, height: heightFor(width) },
       fixLabel: `Shrink to ${width} wide`,
     });
   } else if (pixelsPerStitch < 2) {
@@ -334,7 +346,7 @@ export function adviseFromMeasurements(
     );
     const growFactor = FACE_STITCHES.good / Math.max(1, largest);
     const grownWidth = clampDimension(target.width * growFactor);
-    const grownHeight = clampDimension(grownWidth / sourceAspect);
+    const grownHeight = heightFor(grownWidth);
     const sizeFix: AdviceFix | undefined =
       growFactor > 1 && target.width * growFactor <= MAX_PATTERN_DIMENSION
         ? { kind: 'size', width: grownWidth, height: grownHeight }

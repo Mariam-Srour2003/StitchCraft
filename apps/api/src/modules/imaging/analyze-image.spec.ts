@@ -111,6 +111,29 @@ describe('adviseFromMeasurements', () => {
     expect(result.suggested).toMatchObject({ width: 90, height: 60 });
   });
 
+  it('bead weaving compares shapes as charted: tall Delica beads plus the half-bead stagger', () => {
+    // A square photo; peyote 40 beads wide x 32 rows = 52 x 52 mm, so it fits.
+    const fits = adviseFromMeasurements(
+      goodPhoto({ source: { width: 800, height: 800 } }),
+      target({ targetType: 'bead_weaving', beadStitch: 'peyote', width: 40, height: 32 }),
+    );
+    expect(fits.advice.map((a) => a.code)).not.toContain('aspect-mismatch');
+    expect(fits.suggested).toMatchObject({ width: 40, height: 32 });
+
+    // 40 x 40 peyote beads would squash it: suggest 32 rows. Brick turns the bead: 50 rows.
+    const squashed = adviseFromMeasurements(
+      goodPhoto({ source: { width: 800, height: 800 } }),
+      target({ targetType: 'bead_weaving', beadStitch: 'peyote', width: 40, height: 40 }),
+    );
+    expect(squashed.advice[0]).toMatchObject({ code: 'aspect-mismatch' });
+    expect(squashed.advice[0].fix).toEqual({ kind: 'size', width: 40, height: 32 });
+    const brick = adviseFromMeasurements(
+      goodPhoto({ source: { width: 800, height: 800 } }),
+      target({ targetType: 'bead_weaving', beadStitch: 'brick', width: 40, height: 40 }),
+    );
+    expect(brick.suggested).toMatchObject({ width: 40, height: 50 });
+  });
+
   it('flags a photo smaller than the pattern and suggests shrinking', () => {
     const result = adviseFromMeasurements(
       goodPhoto({ source: { width: 50, height: 50 } }),

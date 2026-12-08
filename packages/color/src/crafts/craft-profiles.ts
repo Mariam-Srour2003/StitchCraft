@@ -1,4 +1,11 @@
-import type { DitherMode, PatternType } from '@hobbygrid/types';
+import type {
+  BeadStitch,
+  CellLattice,
+  DitherMode,
+  LatticeOffset,
+  PatternType,
+} from '@hobbygrid/types';
+import { SQUARE_LATTICE } from '@hobbygrid/types';
 
 /**
  * Everything that differs between crafts, in one definition per craft.
@@ -20,18 +27,27 @@ export interface CraftProfile {
   /**
    * How the finished piece is measured: by fabric count (stitches per inch),
    * by the drill's size in mm, by the bead line's bead size in mm, by the
-   * knitter's gauge (stitches and rows per 10 cm) or by the canvas mesh
-   * (holes per inch, see `canvas`).
+   * knitter's gauge (stitches and rows per 10 cm), by the canvas mesh
+   * (holes per inch, see `canvas`) or by the seed bead's width and height in
+   * mm (`seedBead`).
    */
-  sizing: 'fabric-count' | 'drill-size' | 'bead-line' | 'gauge' | 'canvas-mesh';
+  sizing: 'fabric-count' | 'drill-size' | 'bead-line' | 'gauge' | 'canvas-mesh' | 'seed-bead';
   /** Canvas crafts (sizing 'canvas-mesh'): the meshes sold and the usual one. */
   canvas?: CanvasSizing;
+  /** Seed-bead crafts: the bead the chart is drawn for, as it sits in the default stitch. */
+  seedBead?: { name: string; widthMm: number; heightMm: number };
+  /**
+   * Crafts worked on a staggered lattice (bead weaving): the stitches to
+   * choose from and the one a new pattern starts with. Absent for crafts on
+   * a square grid.
+   */
+  stitches?: { default: BeadStitch; options: Readonly<Record<BeadStitch, CraftStitch>> };
   /** Which colours conversion matches against. */
   palette: 'dmc' | 'beads';
   /**
    * Shown wherever colours are picked when the palette is only a reference
-   * (knitting: DMC colours stand in for any yarn); null when the colours are
-   * what you buy.
+   * (knitting: DMC colours stand in for any yarn; bead weaving: DMC shades
+   * stand in for seed beads); null when the colours are what you buy.
    */
   paletteNote: string | null;
   /**
@@ -40,9 +56,10 @@ export interface CraftProfile {
    */
   defaultGauge: { stitches: number; rows: number } | null;
   /**
-   * One cell's width / height at the default gauge. 1 for square cells;
-   * above 1 when a cell is wider than tall (a knit stitch). Screens draw
-   * cells and size photos with the pattern's own gauge when it has one.
+   * One cell's WIDTH / HEIGHT as charted (the default stitch, default gauge).
+   * 1 for square cells; above 1 when a cell is wider than tall (a knit
+   * stitch), below 1 when taller than wide (a seed bead in peyote).
+   * craftLattice turns it into the lattice's height / width.
    */
   cellAspect: number;
   /** The pattern viewer and chart PDF spell the chart out row by row ("Row 3 (RS): 4 A, 2 B"). */
@@ -105,19 +122,44 @@ export interface CraftProfile {
   };
   /** How the shopping list groups and counts what to buy. */
   shopping: {
-    group: 'threads' | 'drills' | 'beads' | 'paints' | 'yarns' | 'canvas-yarn' | 'rug-yarn';
+    group:
+      | 'threads'
+      | 'drills'
+      | 'beads'
+      | 'seedBeads'
+      | 'paints'
+      | 'yarns'
+      | 'canvas-yarn'
+      | 'rug-yarn';
     /**
      * Unit bought, or null when the craft isn't bought by count (paints,
      * knitting yarn). Needlepoint yarn is estimated by length (yards);
      * latch-hook yarn is bought in packs of pre-cut pieces.
      */
-    unit: 'skein' | 'bag' | 'pack' | 'yard' | null;
+    unit: 'skein' | 'bag' | 'pack' | 'yard' | 'gram' | null;
     columnLabel: MaterialColumnLabel | null;
+    /** Sold by weight: pieces per unit (seed beads per gram). */
+    perUnit?: number;
+    /** Sold by weight: share bought on top as spares. */
+    spareFraction?: number;
   };
 }
 
+/** One stitch of a staggered-lattice craft. */
+export interface CraftStitch {
+  label: string;
+  /** Which way every other line of beads is pushed by half a bead. */
+  offset: Exclude<LatticeOffset, 'none'>;
+  /**
+   * The bead lies turned a quarter turn compared with `seedBead`
+   * (brick stitch's beads have their holes upright), so the cell's width
+   * and height swap.
+   */
+  turned: boolean;
+}
+
 export type MaterialColumnLabel =
-  'Skeins' | 'Drill bags' | 'Bead packs' | 'Yarn (yards)' | 'Yarn packs';
+  'Skeins' | 'Drill bags' | 'Bead packs' | 'Yarn (yards)' | 'Yarn packs' | 'Grams';
 
 /** How a canvas craft is sized: holes per inch, and the bare canvas left around the design. */
 export interface CanvasSizing {
@@ -129,7 +171,8 @@ export interface CanvasSizing {
 }
 
 /** Ways a grid can be drawn by default (a subset of the editor's render modes). */
-export type CraftView = 'block' | 'symbol' | 'diamond' | 'bead' | 'pile' | 'paint-by-number';
+export type CraftView =
+  'block' | 'symbol' | 'diamond' | 'bead' | 'pile' | 'seed-bead' | 'paint-by-number';
 
 /** Colours the converter starts with unless the craft says otherwise. */
 export const DEFAULT_COLOR_COUNT = 24;
@@ -141,6 +184,13 @@ export const DEFAULT_COLOR_COUNT = 24;
  */
 const STRANDED_COTTON_REFERENCE =
   'Colours are the closest stranded-cotton (DMC) reference, not a wool shade card: match your yarn to them by eye.';
+
+/**
+ * Miyuki Delica 11/0: about 1.3 mm along the hole and 1.6 mm across. In
+ * peyote the holes run across the piece, so each bead is 1.3 mm wide and
+ * 1.6 mm tall on the chart; about 200 beads weigh a gram.
+ */
+export const DELICA_11 = { name: 'Delica 11/0', widthMm: 1.3, heightMm: 1.6, perGram: 200 };
 
 export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
   cross_stitch: {
@@ -351,6 +401,50 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     },
     shopping: { group: 'rug-yarn', unit: 'pack', columnLabel: 'Yarn packs' },
   },
+  bead_weaving: {
+    type: 'bead_weaving',
+    label: 'Bead weaving',
+    shortLabel: 'Bead Weaving',
+    cellNoun: 'Beads',
+    sizing: 'seed-bead',
+    // Width / height, as for every craft: a Delica in peyote is taller than wide.
+    cellAspect: DELICA_11.widthMm / DELICA_11.heightMm,
+    seedBead: { name: DELICA_11.name, widthMm: DELICA_11.widthMm, heightMm: DELICA_11.heightMm },
+    stitches: {
+      default: 'peyote',
+      options: {
+        peyote: { label: 'Peyote', offset: 'columns', turned: false },
+        brick: { label: 'Brick', offset: 'rows', turned: true },
+      },
+    },
+    // No openly licensed seed-bead colour list is bundled yet, so photos are
+    // matched to DMC colours and the stitcher picks the nearest beads.
+    palette: 'dmc',
+    paletteNote:
+      'Closest colours (DMC shades): match each to the seed bead you have. Custom colour sets are on the way.',
+    defaultGauge: null,
+    rowInstructions: false,
+    colorworkChecks: null,
+    allowsCustomColors: true,
+    view: { edit: 'seed-bead', read: 'seed-bead' },
+    boardGuides: false,
+    partialStitches: false,
+    mirrorView: false,
+    converter: {
+      defaultDither: 'light',
+      allowsDither: true,
+      placedPieceByPiece: true,
+      paintRegions: false,
+      focusFacesByDefault: true,
+    },
+    shopping: {
+      group: 'seedBeads',
+      unit: 'gram',
+      columnLabel: 'Grams',
+      perUnit: DELICA_11.perGram,
+      spareFraction: 0.05,
+    },
+  },
 };
 
 /** The profile for a pattern type. */
@@ -368,4 +462,52 @@ export function canvasMesh(type: PatternType, meshCount?: number): number | null
   const canvas = craftProfile(type).canvas;
   if (!canvas) return null;
   return meshCount && meshCount > 0 ? meshCount : canvas.defaultMesh;
+}
+
+/**
+ * The stitch a pattern is worked in (its own, else the craft's default), or
+ * null for crafts on a square grid.
+ */
+export function craftStitch(
+  type: PatternType,
+  stitch?: BeadStitch,
+): (CraftStitch & { id: BeadStitch }) | null {
+  const stitches = craftProfile(type).stitches;
+  if (!stitches) return null;
+  const id = stitch && stitches.options[stitch] ? stitch : stitches.default;
+  return { id, ...stitches.options[id] };
+}
+
+/**
+ * How a pattern's cells are laid out: square for most crafts; staggered
+ * with tall (peyote) or, turned, wide (brick) cells for bead weaving.
+ */
+export function craftLattice(type: PatternType, stitch?: BeadStitch): CellLattice {
+  const profile = craftProfile(type);
+  const chosen = craftStitch(type, stitch);
+  if (!chosen) {
+    // The lattice's cellAspect is height / width; the profile's is width / height.
+    return profile.cellAspect === 1
+      ? SQUARE_LATTICE
+      : { offset: 'none', cellAspect: 1 / profile.cellAspect };
+  }
+  return {
+    offset: chosen.offset,
+    cellAspect: chosen.turned ? profile.cellAspect : 1 / profile.cellAspect,
+  };
+}
+
+/**
+ * Seed-bead crafts: one cell's width and height in mm as charted in this
+ * stitch (brick turns the bead, swapping them); null for other crafts.
+ */
+export function seedBeadCellMm(
+  type: PatternType,
+  stitch?: BeadStitch,
+): { width: number; height: number } | null {
+  const bead = craftProfile(type).seedBead;
+  if (!bead) return null;
+  return craftStitch(type, stitch)?.turned
+    ? { width: bead.heightMm, height: bead.widthMm }
+    : { width: bead.widthMm, height: bead.heightMm };
 }

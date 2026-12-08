@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 
-import type { Rgb } from '@hobbygrid/types';
+import type { CellLattice, Rgb } from '@hobbygrid/types';
+import { isOffsetLattice, latticeSampleSize, sampleLattice } from '@hobbygrid/types';
 
 export interface StitchPixelsOptions {
   /** Stretch contrast, lift saturation and denoise before shrinking. */
@@ -127,4 +128,32 @@ async function resizeWithAlpha(
     }
   }
   return any ? { pixels, transparent } : null;
+}
+
+/**
+ * One pixel per cell for any lattice. On a square grid this is exactly
+ * `stitchPixels`. On a staggered bead lattice the photo is resized to the
+ * lattice's sampling raster (one pixel per half bead along the offset, cell
+ * shape included) and each bead then takes the colour at its own centre; a
+ * bead is transparent (empty) when both raster pixels it straddles are.
+ */
+export async function latticePixels(
+  buffer: Buffer,
+  width: number,
+  height: number,
+  lattice: CellLattice,
+  options: StitchPixelsOptions = {},
+): Promise<StitchPixels> {
+  if (!isOffsetLattice(lattice)) return stitchPixels(buffer, width, height, options);
+  const raster = latticeSampleSize(lattice, width, height);
+  const sampled = await stitchPixels(buffer, raster.width, raster.height, options);
+  const pixels = sampleLattice(sampled.pixels, lattice, width, height);
+  let transparent: Uint8Array | null = null;
+  if (sampled.transparent) {
+    const mask = Array.from(sampled.transparent, (flag) => ({ r: flag ? 255 : 0, g: 0, b: 0 }));
+    const cells = sampleLattice(mask, lattice, width, height);
+    transparent = Uint8Array.from(cells, (cell) => (cell.r === 255 ? 1 : 0));
+    if (!transparent.includes(1)) transparent = null;
+  }
+  return { pixels, transparent };
 }

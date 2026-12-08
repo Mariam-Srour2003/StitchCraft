@@ -1,0 +1,28 @@
+<section class="sc-word-chart" aria-label="Word chart">
+  @if (offset() === 'columns') {
+  <p class="sc-word-chart__intro">
+    Flat even-count peyote, from the top of the chart: pick up rows 1 and 2 together as one string,
+    then add one bead per stitch, turning at each edge.
+  </p>
+  } @else {
+  <p class="sc-word-chart__intro">
+    Brick stitch, from the top of the chart: row 1 is the ladder row, then work each row back the
+    other way.
+  </p>
+  }
+  <ul class="sc-word-chart__key">
+    @for (item of key(); track item.letter) {
+    <li>
+      <span class="sc-word-chart__chip" [style.background]="item.hex"></span>
+      <strong>{{ item.letter }}</strong> {{ item.label }}
+    </li>
+    }
+  </ul>
+  <ol class="sc-word-chart__rows">
+    @for (row of rows(); track $index) {
+    <li [class.sc-word-chart__strung]="row.strung">
+      {{ row.text }} <span class="sc-word-chart__count">({{ row.beads }})</span>
+    </li>
+    }
+  </ol>
+</section>

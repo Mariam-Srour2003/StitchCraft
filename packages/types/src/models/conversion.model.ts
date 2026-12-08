@@ -1,4 +1,4 @@
-import type { PatternType } from './pattern.model';
+import type { BeadStitch, PatternType } from './pattern.model';
 
 export type ConversionJobStatus = 'queued' | 'processing' | 'completed' | 'failed';
 
@@ -47,6 +47,8 @@ export interface ConversionParams {
    * against it instead of DMC or the bead line, for crafts that allow it.
    */
   colorSetId?: string;
+  /** Bead weaving only: peyote or brick, which sets the offset lattice beads are sampled on. */
+  beadStitch?: BeadStitch;
 }
 
 export interface ConversionJob {

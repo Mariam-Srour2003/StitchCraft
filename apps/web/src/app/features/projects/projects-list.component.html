@@ -140,6 +140,15 @@
               }
             </select>
           </label>
+        } @else if (newPatternSizing() === 'seed-bead') {
+          <label>
+            Stitch
+            <select formControlName="beadStitch">
+              @for (stitch of newPatternStitches(); track stitch.value) {
+                <option [value]="stitch.value">{{ stitch.label }}</option>
+              }
+            </select>
+          </label>
         } @else {
           <label>
             Fabric count (Aida)

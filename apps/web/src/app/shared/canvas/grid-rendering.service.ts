@@ -2,9 +2,14 @@ import { Injectable } from '@angular/core';
 
 import {
   Backstitch,
+  CellLattice,
   computeRegions,
   ConfettiMap,
+  isOffsetLattice,
   isRegionEdge,
+  latticeCellBox,
+  latticeExtent,
+  latticeGuideLines,
   PaletteEntry,
   PART_SEGMENT,
   PartialStitch,
@@ -53,6 +58,8 @@ export interface GridRenderParams {
    * height; a knit stitch, wider than tall, is `cellSize * cellAspect` wide.
    */
   cellAspect?: number;
+  /** Staggered bead lattice (peyote/brick); a square grid when absent. */
+  lattice?: CellLattice;
 }
 
 export interface LineRenderParams {
@@ -129,6 +136,10 @@ export interface ConfettiRenderParams {
 @Injectable({ providedIn: 'root' })
 export class GridRenderingService {
   renderAll(ctx: CanvasRenderingContext2D, params: GridRenderParams): void {
+    if (params.lattice && isOffsetLattice(params.lattice)) {
+      this.renderLattice(ctx, params, params.lattice);
+      return;
+    }
     const { width, height } = params;
     const { cw, ch } = cellBox(params);
     ctx.clearRect(0, 0, width * cw, height * ch);
@@ -147,11 +158,176 @@ export class GridRenderingService {
 
   /** Repaints a single cell and the grid-line segments bordering it. */
   renderCell(ctx: CanvasRenderingContext2D, params: GridRenderParams, x: number, y: number): void {
+    if (params.lattice && isOffsetLattice(params.lattice)) {
+      this.renderLatticeCell(ctx, params, params.lattice, x, y);
+      return;
+    }
     const { cw, ch } = cellBox(params);
     ctx.clearRect(columnLeft(x, params), y * ch, cw, ch);
     this.paintCellBody(ctx, params, x, y);
     this.drawCellBorder(ctx, params, x, y);
     if (params.showCenter) this.drawCenterLines(ctx, params, x, y);
+  }
+
+  // ---- staggered bead lattices (peyote, brick) -------------------------------
+
+  /** Every bead as a rounded rectangle on its staggered lattice, then the guides. */
+  private renderLattice(
+    ctx: CanvasRenderingContext2D,
+    params: GridRenderParams,
+    lattice: CellLattice,
+  ): void {
+    const { width, height, cellSize, theme } = params;
+    const extent = latticeExtent(lattice, width, height);
+    ctx.clearRect(0, 0, extent.width * cellSize, extent.height * cellSize);
+    ctx.fillStyle = theme.paintedCellFill;
+    ctx.fillRect(0, 0, extent.width * cellSize, extent.height * cellSize);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) this.paintBead(ctx, params, lattice, x, y);
+    }
+    this.drawLatticeGuides(ctx, params, lattice);
+    if (params.showCenter) this.drawLatticeCenter(ctx, params, lattice);
+  }
+
+  /** Repaints one bead; guides and centre lines are redrawn on top. */
+  private renderLatticeCell(
+    ctx: CanvasRenderingContext2D,
+    params: GridRenderParams,
+    lattice: CellLattice,
+    x: number,
+    y: number,
+  ): void {
+    const { cellSize, theme } = params;
+    const box = latticeCellBox(lattice, x, y);
+    ctx.fillStyle = theme.paintedCellFill;
+    ctx.fillRect(
+      box.left * cellSize,
+      box.top * cellSize,
+      box.width * cellSize,
+      box.height * cellSize,
+    );
+    this.paintBead(ctx, params, lattice, x, y);
+    this.drawLatticeGuides(ctx, params, lattice);
+    if (params.showCenter) this.drawLatticeCenter(ctx, params, lattice);
+  }
+
+  /** The rounded rectangle a bead is drawn as, inset so neighbours show a gap. */
+  private beadPath(
+    ctx: CanvasRenderingContext2D,
+    cellSize: number,
+    lattice: CellLattice,
+    x: number,
+    y: number,
+  ): void {
+    const box = latticeCellBox(lattice, x, y);
+    const gap = Math.max(0.5, cellSize * 0.08);
+    const left = box.left * cellSize + gap / 2;
+    const top = box.top * cellSize + gap / 2;
+    const w = box.width * cellSize - gap;
+    const h = box.height * cellSize - gap;
+    const r = Math.min(w, h) * 0.3;
+    ctx.beginPath();
+    ctx.moveTo(left + r, top);
+    ctx.arcTo(left + w, top, left + w, top + h, r);
+    ctx.arcTo(left + w, top + h, left, top + h, r);
+    ctx.arcTo(left, top + h, left, top, r);
+    ctx.arcTo(left, top, left + w, top, r);
+    ctx.closePath();
+  }
+
+  private paintBead(
+    ctx: CanvasRenderingContext2D,
+    params: GridRenderParams,
+    lattice: CellLattice,
+    x: number,
+    y: number,
+  ): void {
+    const { cellSize, theme, palette, mode } = params;
+    const paletteIndex = params.grid[y][x];
+    this.beadPath(ctx, cellSize, lattice, x, y);
+    if (paletteIndex < 0 || !palette[paletteIndex]) {
+      ctx.fillStyle = theme.emptyCellFill;
+      ctx.fill();
+      ctx.strokeStyle = theme.gridLine;
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+      return;
+    }
+    const hex = colorHexForCell(paletteIndex, palette) ?? theme.emptyCellFill;
+    const glyph = glyphForMode(mode, paletteIndex, palette);
+    ctx.fillStyle = glyph ? theme.paintedCellFill : hex;
+    ctx.fill();
+    ctx.strokeStyle = glyph ? hex : 'rgba(0, 0, 0, 0.35)';
+    ctx.lineWidth = glyph ? Math.max(1, cellSize / 12) : 0.75;
+    ctx.stroke();
+    const box = latticeCellBox(lattice, x, y);
+    const cx = (box.left + box.width / 2) * cellSize;
+    const cy = (box.top + box.height / 2) * cellSize;
+    if (glyph) {
+      ctx.fillStyle = hex;
+      ctx.font = `${Math.max(7, Math.min(box.width, box.height) * cellSize * 0.6)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(glyph, cx, cy + 1);
+    }
+    if (params.progress?.[y]?.[x] === 1) {
+      this.beadPath(ctx, cellSize, lattice, x, y);
+      ctx.fillStyle = theme.doneOverlay;
+      ctx.fill();
+    }
+    const highlight = params.highlightIndex;
+    if (highlight !== null && highlight !== undefined && highlight !== paletteIndex) {
+      this.beadPath(ctx, cellSize, lattice, x, y);
+      ctx.fillStyle = theme.dimOverlay;
+      ctx.fill();
+    }
+  }
+
+  /** Bold counting guides that follow the bead edges, every `boldEvery` beads. */
+  private drawLatticeGuides(
+    ctx: CanvasRenderingContext2D,
+    params: GridRenderParams,
+    lattice: CellLattice,
+  ): void {
+    const { width, height, cellSize, theme } = params;
+    ctx.strokeStyle = theme.gridLineBold;
+    ctx.lineWidth = 1.5;
+    for (const line of latticeGuideLines(lattice, width, height, params.boldEvery ?? 10)) {
+      ctx.beginPath();
+      line.forEach((p, i) =>
+        i === 0
+          ? ctx.moveTo(p.x * cellSize, p.y * cellSize)
+          : ctx.lineTo(p.x * cellSize, p.y * cellSize),
+      );
+      ctx.stroke();
+    }
+  }
+
+  private drawLatticeCenter(
+    ctx: CanvasRenderingContext2D,
+    params: GridRenderParams,
+    lattice: CellLattice,
+  ): void {
+    const { width, height, cellSize, theme } = params;
+    const extent = latticeExtent(lattice, width, height);
+    ctx.strokeStyle = theme.centerLine;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    this.segment(
+      ctx,
+      (extent.width / 2) * cellSize,
+      0,
+      (extent.width / 2) * cellSize,
+      extent.height * cellSize,
+    );
+    this.segment(
+      ctx,
+      0,
+      (extent.height / 2) * cellSize,
+      extent.width * cellSize,
+      (extent.height / 2) * cellSize,
+    );
+    ctx.stroke();
   }
 
   private paintCellBody(

@@ -7,6 +7,7 @@ import {
   LATCH_HOOK_PIECES_PER_PACK,
   latchHookPacksNeeded,
   needlepointYarnYardsFraction,
+  seedBeadGrams,
   skeinFraction,
 } from '@hobbygrid/color';
 import type { DmcColor, Pattern } from '@hobbygrid/types';
@@ -38,6 +39,11 @@ export interface ShoppingList {
   drills: ShoppingLine[];
   /** Fuse beads, per bead line (a Hama Midi and a Hama Mini white are different beads). */
   beads: ShoppingLine[];
+  /**
+   * Seed beads for bead weaving, in grams (`needed`), by closest DMC colour:
+   * the stitcher matches each to a seed bead they can buy.
+   */
+  seedBeads: ShoppingLine[];
   /** Paint-by-number patterns: listed, but paint isn't counted by the cell. */
   paints: ShoppingLine[];
   /**
@@ -60,6 +66,9 @@ interface Accumulator {
   skeins: number;
   /** Needlepoint: unrounded yards, summed across patterns on different meshes. */
   yards: number;
+  /** Sold by weight: pieces per gram and spare share, from the craft profile. */
+  perUnit?: number;
+  spareFraction?: number;
   patterns: Set<string>;
   beadCatalogueId: string | null;
 }
@@ -82,6 +91,7 @@ export function buildShoppingList(
     threads: new Map<string, Accumulator>(),
     drills: new Map<string, Accumulator>(),
     beads: new Map<string, Accumulator>(),
+    seedBeads: new Map<string, Accumulator>(),
     paints: new Map<string, Accumulator>(),
     yarns: new Map<string, Accumulator>(),
     'canvas-yarn': new Map<string, Accumulator>(),
@@ -90,7 +100,8 @@ export function buildShoppingList(
 
   for (const pattern of patterns) {
     const stats = patternStats(pattern);
-    const group = groups[craftProfile(pattern.type).shopping.group];
+    const shopping = craftProfile(pattern.type).shopping;
+    const group = groups[shopping.group];
     const beadCatalogue = usesBeads(pattern.type) ? beadCatalogueFor(pattern.meta) : null;
     const beadLine = beadCatalogue?.line ?? null;
     const fabricCount = pattern.meta.fabricCount ?? options.defaultFabricCount ?? 14;
@@ -122,6 +133,8 @@ export function buildShoppingList(
           count: 0,
           skeins: 0,
           yards: 0,
+          perUnit: shopping.perUnit,
+          spareFraction: shopping.spareFraction,
           patterns: new Set<string>(),
           beadCatalogueId: beadCatalogue?.id ?? null,
         } satisfies Accumulator);
@@ -137,7 +150,7 @@ export function buildShoppingList(
 
   const toLines = (
     map: Map<string, Accumulator>,
-    kind: 'thread' | 'drill' | 'bead' | 'paint' | 'yarn' | 'canvas-yarn' | 'rug-yarn',
+    kind: 'thread' | 'drill' | 'bead' | 'seed-bead' | 'paint' | 'yarn' | 'canvas-yarn' | 'rug-yarn',
   ) =>
     [...map.entries()]
       .map(([key, acc]) => {
@@ -148,11 +161,13 @@ export function buildShoppingList(
               ? drillBagsNeeded(acc.count)
               : kind === 'bead'
                 ? beadPacksNeeded(acc.count)
-                : kind === 'canvas-yarn'
-                  ? Math.ceil(acc.yards - 1e-9)
-                  : kind === 'rug-yarn'
-                    ? latchHookPacksNeeded(acc.count)
-                    : 0;
+                : kind === 'seed-bead'
+                  ? seedBeadGrams(acc.count, acc.perUnit ?? 1, acc.spareFraction)
+                  : kind === 'canvas-yarn'
+                    ? Math.ceil(acc.yards - 1e-9)
+                    : kind === 'rug-yarn'
+                      ? latchHookPacksNeeded(acc.count)
+                      : 0;
         const have = kind === 'thread' && acc.dmc && !acc.dmc.colorSet ? owned(acc.dmc.code) : 0;
         return {
           key,
@@ -173,6 +188,7 @@ export function buildShoppingList(
     threads: toLines(groups.threads, 'thread'),
     drills: toLines(groups.drills, 'drill'),
     beads: toLines(groups.beads, 'bead'),
+    seedBeads: toLines(groups.seedBeads, 'seed-bead'),
     paints: toLines(groups.paints, 'paint'),
     yarns: toLines(groups.yarns, 'yarn'),
     canvasYarn: toLines(groups['canvas-yarn'], 'canvas-yarn'),
@@ -213,6 +229,11 @@ export function shoppingListText(list: ShoppingList): string {
     );
     for (const l of list.rugYarn)
       lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label} × ${l.needed}`);
+  }
+  if (list.seedBeads.length) {
+    lines.push('Seed beads, closest colours (grams, 5% spare included):');
+    for (const l of list.seedBeads)
+      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label}: ${l.count} beads, ${l.needed} g`);
   }
   return lines.length ? lines.join('\n') + '\n' : 'Nothing to buy.\n';
 }

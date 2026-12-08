@@ -32,7 +32,7 @@ import { ExportApiService } from '@app/data-access/export-api.service';
 import { EditorAction, resolveShortcut, SHORTCUTS } from '@app/domain/editor/shortcuts';
 import { defaultPaperForLocale, PRINT_PAPER_OPTIONS } from '@app/domain/export/print-paper';
 import type { EditorTool } from '@app/domain/editor/tools';
-import { isPartialTool } from '@app/domain/editor/tools';
+import { isLineTool, isPartialTool } from '@app/domain/editor/tools';
 import { measureText, SUPPORTED_CHARACTERS } from '@app/domain/grid/pixel-font';
 import { Symmetry } from '@app/domain/grid/shapes';
 import {
@@ -46,10 +46,12 @@ import {
   gaugeFor,
   hasPartialStitches,
   hasRowInstructions,
-  paletteNote,
   paintsRegions,
+  paletteNote,
+  patternLattice,
   physicalUnit,
   printsBoardPages,
+  renderModesFor,
   usesBeads,
 } from '@app/domain/pattern/pattern-rules';
 import {
@@ -84,6 +86,7 @@ import {
 import { SizeReadout } from '@app/shared/ui/size-readout/size-readout';
 import { Slider } from '@app/shared/ui/slider/slider';
 import { Toolbar } from '@app/shared/ui/toolbar/toolbar';
+import { WordChart } from '@app/shared/ui/word-chart/word-chart';
 
 import { EditorStore } from './editor.store';
 
@@ -119,6 +122,7 @@ const MODE_OPTIONS: SegmentedToggleOption<RenderMode>[] = [
   { value: 'diamond', label: 'Diamond' },
   { value: 'bead', label: 'Bead' },
   { value: 'pile', label: 'Pile' },
+  { value: 'seed-bead', label: 'Seed bead' },
   { value: 'symbol', label: 'Symbol' },
   { value: 'number', label: 'Number' },
   { value: 'paint-by-number', label: 'Paint #' },
@@ -171,6 +175,7 @@ const EXPORT_LINK_MAX_REFRESH_MS = 24 * 60 * 60_000;
     SizeReadout,
     Slider,
     Toolbar,
+    WordChart,
   ],
   providers: [EditorStore],
   templateUrl: './editor.component.html',
@@ -205,7 +210,13 @@ export class EditorComponent {
   protected readonly shapeTools = SHAPE_TOOLS;
   protected readonly lineTools = LINE_TOOLS;
   protected readonly partialTools = PARTIAL_TOOLS;
-  protected readonly modeOptions = MODE_OPTIONS;
+  /** View modes that make sense for this pattern (beads on a staggered lattice get fewer). */
+  protected readonly modeOptions = computed(() => {
+    const allowed = renderModesFor(this.store.type(), this.store.meta());
+    return allowed
+      ? MODE_OPTIONS.filter((o) => allowed.includes(o.value))
+      : MODE_OPTIONS.filter((o) => o.value !== 'seed-bead');
+  });
   protected readonly symmetryOptions = SYMMETRY_OPTIONS;
   protected readonly workModeOptions = WORK_MODE_OPTIONS;
   protected readonly paperOptions = PRINT_PAPER_OPTIONS;
@@ -226,6 +237,16 @@ export class EditorComponent {
   protected readonly boldEvery = computed(() =>
     boldLineInterval(this.store.type(), this.store.meta()),
   );
+
+  /** Square grid, or bead weaving's staggered peyote/brick lattice. */
+  protected readonly lattice = computed(() => patternLattice(this.store.type(), this.store.meta()));
+  /**
+   * Beads on a staggered lattice: no grid corners for backstitch lines, and
+   * a quarter turn would swap peyote for brick, so those tools are hidden.
+   */
+  protected readonly staggered = computed(() => this.lattice().offset !== 'none');
+  /** Said beside the palette when its colours only approximate the material. */
+  protected readonly paletteNote = computed(() => paletteNote(this.store.type()));
 
   /** Half and quarter stitches exist only for crafts that have them (cross-stitch). */
   protected readonly hasPartialStitches = computed(() => hasPartialStitches(this.store.type()));
@@ -301,9 +322,6 @@ export class EditorComponent {
   protected readonly knitMethod = computed<KnitMethod | null>(() =>
     hasRowInstructions(this.store.type()) ? (this.store.meta().knitMethod ?? 'flat') : null,
   );
-
-  /** Shown under the palette when its colours are only a reference (knitting yarn). */
-  protected readonly paletteNote = computed(() => paletteNote(this.store.type()));
 
   /**
    * Stranded colourwork: will it knit comfortably? Floats (a colour carried
@@ -752,6 +770,8 @@ export class EditorComponent {
       case 'tool':
         // D/Q (half/quarter stitch) only exist for cross-stitch patterns, like their buttons.
         if (isPartialTool(action.tool) && !hasPartialStitches(this.store.type())) return;
+        // Backstitch lines run between grid corners, which a staggered bead lattice doesn't have.
+        if (isLineTool(action.tool) && this.staggered()) return;
         return this.selectTool(action.tool);
       case 'toggle-highlight': {
         const index = this.store.selectedPaletteIndex();

@@ -27,6 +27,7 @@ import {
 import {
   BEAD_CATALOGUES,
   colorSetCatalogue,
+  craftLattice,
   craftProfile,
   DEFAULT_BEAD_CATALOGUE_ID,
   defaultColorCount,
@@ -34,7 +35,11 @@ import {
 import {
   AdviceFix,
   AnalyzeImageParams,
+  BeadStitch,
   ColorSet,
+  isOffsetLattice,
+  latticeHeightFor,
+  latticeWidthFor,
   DitherMode,
   ImageAnalysis,
   MAX_PATTERN_DIMENSION,
@@ -67,7 +72,9 @@ import {
   cellNoun,
   gaugeFor,
   paletteNote,
+  patternStitch,
   rowsForWidth,
+  stitchOptions,
   usesBeads,
   widthForRows,
 } from '@app/domain/pattern/pattern-rules';
@@ -272,6 +279,20 @@ export class ConverterComponent {
     const line = BEAD_LINE_OPTIONS.find((l) => l.id === this.beadCatalogueId());
     return `${line?.label ?? 'Bead line'} colours`;
   });
+  /** Bead weaving: peyote or brick (ignored by other crafts). */
+  protected readonly beadStitch = signal<BeadStitch>('peyote');
+  /** The chosen craft's stitches (peyote, brick); empty for square-grid crafts. */
+  protected readonly stitchChoices = computed<SegmentedToggleOption<BeadStitch>[]>(() =>
+    stitchOptions(this.targetType()),
+  );
+  /** The craft's own stitch for the chosen one, or null for square-grid crafts. */
+  private readonly chosenStitch = computed(() =>
+    patternStitch(this.targetType(), { beadStitch: this.beadStitch() }),
+  );
+  /** Square cells, or staggered seed beads with their shape. */
+  private readonly lattice = computed(() =>
+    craftLattice(this.targetType(), this.chosenStitch() ?? undefined),
+  );
   /** What one cell is, for the size labels: stitches, drills or beads. */
   protected readonly cellWord = computed(() => cellNoun(this.targetType()).toLowerCase());
   /** The chosen craft matches against a bead line, so the bead-line picker shows. */
@@ -533,6 +554,12 @@ export class ConverterComponent {
     this.requestAnalysis();
   }
 
+  setBeadStitch(stitch: BeadStitch): void {
+    this.beadStitch.set(stitch);
+    this.syncHeight();
+    this.requestAnalysis();
+  }
+
   setBeadCatalogue(id: string): void {
     this.beadCatalogueId.set(id);
     this.requestAnalysis();
@@ -568,7 +595,11 @@ export class ConverterComponent {
     this.height.set(clampDimension(value));
     if (this.keepProportions()) {
       this.width.set(
-        clampDimension(widthForRows(this.height(), this.photoAspect(), this.cellAspect())),
+        clampDimension(
+          isOffsetLattice(this.lattice())
+            ? latticeWidthFor(this.lattice(), this.height(), this.photoAspect())
+            : widthForRows(this.height(), this.photoAspect(), this.cellAspect()),
+        ),
       );
     }
     this.requestAnalysis();
@@ -623,12 +654,17 @@ export class ConverterComponent {
 
   /**
    * With "keep proportions" on, height follows width, the photo's shape and
-   * the cells' shape (rows = height in cm x rows per 10 cm / 10 for knitting).
+   * the cells' shape: rows = height in cm x rows per 10 cm / 10 for knitting;
+   * for seed beads as charted, so tall beads and the half-bead stagger count.
    */
   private syncHeight(): void {
     if (this.keepProportions()) {
       this.height.set(
-        clampDimension(rowsForWidth(this.width(), this.photoAspect(), this.cellAspect())),
+        clampDimension(
+          isOffsetLattice(this.lattice())
+            ? latticeHeightFor(this.lattice(), this.width(), this.photoAspect())
+            : rowsForWidth(this.width(), this.photoAspect(), this.cellAspect()),
+        ),
       );
     }
   }
@@ -807,6 +843,7 @@ export class ConverterComponent {
 
   private conversionParams(): AnalyzeImageParams {
     const focusFaces = this.focusFaces();
+    const stitch = this.chosenStitch();
     return {
       targetType: this.targetType(),
       width: this.width(),
@@ -821,6 +858,7 @@ export class ConverterComponent {
       ...(focusFaces !== null ? { subjectWeighting: focusFaces } : {}),
       ...this.gaugeParams(),
       ...(this.chosenColorSet() ? { colorSetId: this.colorSetId() } : {}),
+      ...(stitch ? { beadStitch: stitch } : {}),
     };
   }
 

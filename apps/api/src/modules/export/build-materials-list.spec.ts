@@ -170,4 +170,20 @@ describe('buildMaterialsListCsv', () => {
     expect(rows).toContain('B,,"Sky, Custom",#123456,1,2,1');
     expect(rows).toContain('A,310,Black,#000000,2,0,1');
   });
+
+  it('lists seed beads for bead weaving in grams (5% spare, 200 a gram)', () => {
+    const csv = buildMaterialsListCsv(
+      makePattern({
+        type: 'bead_weaving',
+        width: 500,
+        height: 1,
+        grid: encodeGrid([new Array(500).fill(0)]),
+        meta: { createdFrom: 'blank', beadStitch: 'peyote' },
+      }),
+    );
+    const [header, ...rows] = csv.trim().split('\r\n');
+    expect(header).toBe('Symbol,DMC Code,Name,Hex,Count,Grams');
+    // 500 + 25 spare = 525 / 200 = 2.6 -> 3 g
+    expect(rows).toContain('A,310,Black,#000000,500,3');
+  });
 });
