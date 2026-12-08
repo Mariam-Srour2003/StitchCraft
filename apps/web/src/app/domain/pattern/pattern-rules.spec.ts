@@ -4,6 +4,7 @@ import {
   defaultRenderMode,
   hasMirrorView,
   physicalUnit,
+  printsBoardPages,
   sizingMeta,
 } from './pattern-rules';
 
@@ -59,5 +60,14 @@ describe('pattern rules', () => {
     for (const type of ['cross_stitch', 'diamond', 'color_by_number'] as const) {
       expect(hasMirrorView(type)).toBe(false);
     }
+  });
+});
+
+describe('printsBoardPages', () => {
+  it('is true only for crafts built on pegboards', () => {
+    expect(printsBoardPages('fuse_bead')).toBe(true);
+    expect(printsBoardPages('cross_stitch')).toBe(false);
+    expect(printsBoardPages('diamond')).toBe(false);
+    expect(printsBoardPages('color_by_number')).toBe(false);
   });
 });

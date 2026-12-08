@@ -143,3 +143,11 @@ export function paintsRegions(type: PatternType): boolean {
 export function hasMirrorView(type: PatternType): boolean {
   return craftProfile(type).mirrorView;
 }
+
+/**
+ * Whether a pattern of this type can be printed as one real-size page per
+ * pegboard (fuse beads): crafts that show board guides are built on boards.
+ */
+export function printsBoardPages(type: PatternType): boolean {
+  return craftProfile(type).boardGuides;
+}

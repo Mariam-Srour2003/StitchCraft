@@ -78,6 +78,11 @@
         <sc-button variant="secondary" [disabled]="exporting()" (pressed)="exportPattern()">
           {{ exporting() ? 'Exporting…' : 'Export' }}
         </sc-button>
+        @if (showBoardPages()) {
+          <sc-button variant="secondary" (pressed)="openBoardPages()">
+            Export board pages (PDF)
+          </sc-button>
+        }
       </sc-toolbar>
       <sc-size-readout
         [type]="store.type()"
@@ -407,6 +412,33 @@
       </aside>
     </div>
   </div>
+
+  @if (boardPagesOpen()) {
+    <sc-modal heading="Board pages (PDF)" (closed)="closeBoardPages()">
+      <p>
+        A board map, then one page per pegboard at real size. Lay a printed page under a clear
+        pegboard and place each bead on its circle.
+      </p>
+      <p>
+        <strong>Print at 100% / Actual size — not "Fit to page".</strong> Check the 5 cm line on the
+        first page with a ruler.
+      </p>
+      <sc-segmented-toggle
+        [options]="boardPaperOptions"
+        [value]="boardPaper()"
+        (valueChange)="boardPaper.set($event)"
+        ariaLabel="Paper size"
+      />
+      @if (boardPagesError()) {
+        <p role="alert">{{ boardPagesError() }}</p>
+      }
+      <div class="editor-page__modal-actions">
+        <sc-button [disabled]="downloadingBoards()" (pressed)="downloadBoardPages()">
+          {{ downloadingBoards() ? 'Preparing…' : 'Download PDF' }}
+        </sc-button>
+      </div>
+    </sc-modal>
+  }
 
   @if (exportResult(); as result) {
     <sc-modal heading="Export ready" (closed)="closeExport()">

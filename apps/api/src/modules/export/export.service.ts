@@ -1,11 +1,19 @@
-import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import sharp from 'sharp';
 
-import { ExportResponse, Pattern } from '@hobbygrid/types';
+import { craftProfile } from '@hobbygrid/color';
+import { BoardPaper, ExportResponse, Pattern } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { toPatternDto } from '../patterns/patterns.mapper';
 import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage-adapter';
+import { buildBoardPagesPdf } from './build-board-pages-pdf';
 import { buildChartPdf } from './build-chart-pdf';
 import { buildChartSvg } from './build-chart-svg';
 import { buildMaterialsListCsv } from './build-materials-list';
@@ -45,6 +53,25 @@ export class ExportService {
     };
   }
 
+  /**
+   * One real-size page per pegboard, for crafts built on pegboards (fuse
+   * beads). Generated on request rather than stored with the other exports:
+   * it depends on the paper the person prints on, and most crafts don't
+   * have it at all.
+   */
+  async boardPages(
+    userId: string,
+    patternId: string,
+    paper: BoardPaper,
+  ): Promise<{ filename: string; pdf: Buffer }> {
+    const pattern = await this.getOwnedPattern(userId, patternId);
+    if (!craftProfile(pattern.type).boardGuides) {
+      throw new BadRequestException('Board pages are only available for pegboard crafts');
+    }
+    const pdf = await buildBoardPagesPdf(pattern, { paper });
+    return { filename: `${fileSlug(pattern.name)}-boards-${paper}.pdf`, pdf };
+  }
+
   private async getOwnedPattern(userId: string, patternId: string): Promise<Pattern> {
     const pattern = await this.prisma.pattern.findUnique({
       where: { id: patternId },
@@ -56,4 +83,16 @@ export class ExportService {
 
     return toPatternDto(pattern);
   }
+}
+
+/** A safe ASCII file name stem from a pattern name ("Sunny Day!" -> "sunny-day"). */
+function fileSlug(name: string): string {
+  const slug = name
+    .normalize('NFKD')
+    .replace(/[^\x20-\x7e]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  return slug || 'pattern';
 }

@@ -75,6 +75,12 @@
     }
   }
 
+  &__modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--sc-space-3);
+  }
+
   &__export-links {
     list-style: none;
     margin: 0;

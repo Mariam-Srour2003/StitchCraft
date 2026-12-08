@@ -31,14 +31,14 @@ function makePattern(): Pattern {
 describe('EditorComponent', () => {
   let fixture: ComponentFixture<EditorComponent>;
   let patternsApi: { get: jest.Mock; update: jest.Mock };
-  let exportApi: { create: jest.Mock };
+  let exportApi: { create: jest.Mock; boardPages: jest.Mock };
 
   beforeEach(async () => {
     HTMLCanvasElement.prototype.getContext = jest.fn(() => null);
     HTMLCanvasElement.prototype.setPointerCapture = jest.fn();
 
     patternsApi = { get: jest.fn().mockReturnValue(of(makePattern())), update: jest.fn() };
-    exportApi = { create: jest.fn() };
+    exportApi = { create: jest.fn(), boardPages: jest.fn() };
 
     await TestBed.configureTestingModule({
       imports: [EditorComponent],
@@ -267,6 +267,70 @@ describe('EditorComponent', () => {
 
       fixture.componentInstance.closeExport();
       expect(fixture.componentInstance['exportResult']()).toBeNull();
+    });
+  });
+
+  describe('board pages export', () => {
+    const buttonLabels = (): string[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).map(
+        (b) => b.textContent?.trim() ?? '',
+      );
+
+    async function openFuseBeads(): Promise<void> {
+      patternsApi.get.mockReturnValue(
+        of({
+          ...makePattern(),
+          type: 'fuse_bead',
+          meta: { createdFrom: 'blank', beadCatalogueId: 'hama-midi', boardPegs: 29 },
+        } satisfies Pattern),
+      );
+      fixture = TestBed.createComponent(EditorComponent);
+      fixture.componentRef.setInput('id', 'pattern-1');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('is not offered for crafts without pegboards', () => {
+      expect(buttonLabels()).toContain('Export');
+      expect(buttonLabels()).not.toContain('Export board pages (PDF)');
+    });
+
+    it('is offered next to Export for fuse beads', async () => {
+      await openFuseBeads();
+      const labels = buttonLabels();
+      expect(labels).toContain('Export board pages (PDF)');
+      expect(labels.indexOf('Export board pages (PDF)')).toBe(labels.indexOf('Export') + 1);
+    });
+
+    it('downloads the PDF for the chosen paper and closes the dialog', async () => {
+      await openFuseBeads();
+      const component = fixture.componentInstance;
+      exportApi.boardPages.mockReturnValueOnce(of(new Blob(['%PDF'], { type: 'application/pdf' })));
+
+      component.openBoardPages();
+      component['boardPaper'].set('letter');
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Print at 100%');
+
+      await component.downloadBoardPages();
+      expect(exportApi.boardPages).toHaveBeenCalledWith('pattern-1', 'letter');
+      expect(component['boardPagesOpen']()).toBe(false);
+      expect(component['downloadingBoards']()).toBe(false);
+    });
+
+    it('keeps the dialog open with an error when the download fails', async () => {
+      await openFuseBeads();
+      const component = fixture.componentInstance;
+      exportApi.boardPages.mockReturnValueOnce(throwError(() => new Error('boom')));
+
+      component.openBoardPages();
+      await component.downloadBoardPages();
+      expect(component['boardPagesError']()).toContain('try again');
+      expect(component['boardPagesOpen']()).toBe(true);
+
+      component.closeBoardPages();
+      expect(component['boardPagesError']()).toBeNull();
     });
   });
 
