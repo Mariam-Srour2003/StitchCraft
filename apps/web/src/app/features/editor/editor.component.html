@@ -53,6 +53,17 @@
           (valueChange)="store.setRenderMode($event)"
           ariaLabel="View mode"
         />
+        @if (store.canMirror()) {
+          <button
+            type="button"
+            class="sc-toggle-button"
+            [attr.aria-pressed]="store.mirrorView()"
+            title="Show the design flipped left-right, as it lies when ironed from the back"
+            (click)="store.setMirrorView(!store.mirrorView())"
+          >
+            Mirror (as ironed)
+          </button>
+        }
         <sc-slider
           label="Zoom"
           [min]="25"
@@ -127,6 +138,7 @@
         [highlightIndex]="store.highlightIndex()"
         [showCenter]="store.showCenter()"
         [boldEvery]="boldEvery()"
+        [mirror]="store.mirrorView()"
         [theme]="canvasTheme()"
         [backstitches]="store.backstitches()"
         [partialStitches]="store.partialStitches()"

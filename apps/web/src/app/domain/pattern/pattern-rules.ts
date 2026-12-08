@@ -135,3 +135,11 @@ export function hasPartialStitches(type: PatternType): boolean {
 export function paintsRegions(type: PatternType): boolean {
   return craftProfile(type).converter.paintRegions;
 }
+
+/**
+ * Whether a pattern of this type offers the mirrored view (fuse beads, which
+ * are ironed from the back or placed face-down).
+ */
+export function hasMirrorView(type: PatternType): boolean {
+  return craftProfile(type).mirrorView;
+}

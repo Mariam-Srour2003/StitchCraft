@@ -41,14 +41,19 @@ describe('craft profiles', () => {
       sizing: 'bead-line',
       palette: 'beads',
       boardGuides: true,
+      mirrorView: true,
     });
     expect(p.shopping.unit).toBe('pack');
   });
 
   it('only fuse beads draw board guides, only cross-stitch has partial stitches', () => {
-    const with_ = (key: 'boardGuides' | 'partialStitches') =>
+    const with_ = (key: 'boardGuides' | 'partialStitches' | 'mirrorView') =>
       PATTERN_TYPE_VALUES.filter((t) => craftProfile(t)[key]);
     expect(with_('boardGuides')).toEqual(['fuse_bead']);
     expect(with_('partialStitches')).toEqual(['cross_stitch']);
+  });
+
+  it('only fuse beads offer the mirrored (as ironed) view', () => {
+    expect(PATTERN_TYPE_VALUES.filter((t) => craftProfile(t).mirrorView)).toEqual(['fuse_bead']);
   });
 });

@@ -308,4 +308,88 @@ describe('GridRenderingService', () => {
       expect(mock.ctx.lineTo).toHaveBeenCalledWith(25, 25);
     });
   });
+
+  describe('mirrored (fuse beads, as ironed)', () => {
+    it('draws each pattern cell in the opposite column', () => {
+      const { ctx, fillRectCalls } = createMockCtx();
+      // Pattern: painted cell at x=0, empty at x=1.
+      service.renderAll(ctx, baseParams({ mode: 'block', mirror: true }));
+      expect(fillRectCalls.find((c) => c.x === 20 && c.y === 0)?.fillStyle).toBe('#FF0000');
+      expect(fillRectCalls.find((c) => c.x === 0 && c.y === 0)?.fillStyle).toBe(
+        theme.emptyCellFill,
+      );
+    });
+
+    it('repaints a single cell where it is drawn', () => {
+      const { ctx, clearRectCalls } = createMockCtx();
+      const params = baseParams({
+        width: 5,
+        height: 5,
+        grid: Array.from({ length: 5 }, () => Int16Array.from([0, -1, -1, -1, -1])),
+        mirror: true,
+      });
+      service.renderCell(ctx, params, 1, 3);
+      expect(clearRectCalls).toEqual([{ x: 60, y: 60, w: 20, h: 20 }]);
+    });
+
+    it('keeps bold board guides on the real board edges, counted from the pattern edge', () => {
+      const mock = createMockCtx();
+      const vertical: Array<{ x: number; bold: boolean }> = [];
+      (mock.ctx as unknown as { moveTo: jest.Mock }).moveTo = jest.fn((x: number, y: number) => {
+        if (y === 0 && mock.ctx.strokeStyle !== '#CENTER')
+          vertical.push({ x, bold: mock.ctx.strokeStyle === theme.gridLineBold });
+      });
+      // 5 wide, a board every 2 pegs: pattern lines 0, 2, 4 are bold.
+      service.renderAll(
+        mock.ctx,
+        baseParams({
+          width: 5,
+          height: 1,
+          grid: [new Int16Array(5).fill(-1)],
+          boldEvery: 2,
+          mirror: true,
+        }),
+      );
+      const boldX = vertical
+        .filter((v) => v.bold)
+        .map((v) => v.x)
+        .sort((a, b) => a - b);
+      // Pattern line i is drawn at (5 - i) * 20: lines 4, 2, 0 -> 20, 60, 100. The
+      // horizontal top line also starts at (0, 0) and is bold, so 0 appears too.
+      expect(boldX).toEqual([0, 20, 60, 100]);
+    });
+
+    it('moves numbers with their cells but does not mirror the text itself', () => {
+      const mock = createMockCtx();
+      service.renderAll(
+        mock.ctx,
+        baseParams({
+          mode: 'paint-by-number',
+          grid: [Int16Array.from([0, 1])],
+          width: 2,
+          cellSize: 10,
+          mirror: true,
+        }),
+      );
+      // Region of colour 2 is pattern cell (1, 0), drawn in the left column.
+      expect(mock.ctx.fillText).toHaveBeenCalledWith('2', 5, expect.any(Number));
+      expect(mock.ctx.fillText).toHaveBeenCalledWith('1', 15, expect.any(Number));
+    });
+
+    it('mirrors lines, previews and markers on the overlay', () => {
+      const mock = createMockCtx();
+      service.renderLines(mock.ctx, {
+        width: 4,
+        height: 4,
+        cellSize: 10,
+        lines: [{ x1: 0, y1: 4, x2: 1, y2: 4, paletteIndex: 0 }],
+        palette,
+        marker: { x: 1, y: 0 },
+        mirror: true,
+      });
+      expect(mock.ctx.moveTo).toHaveBeenCalledWith(40, 40);
+      expect(mock.ctx.lineTo).toHaveBeenCalledWith(30, 40);
+      expect(mock.ctx.arc).toHaveBeenCalledWith(30, 0, expect.any(Number), 0, Math.PI * 2);
+    });
+  });
 });
