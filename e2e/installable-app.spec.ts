@@ -91,7 +91,11 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await new Promise((resolve) => server?.close(resolve));
+  // Nothing to close when beforeAll skipped (no build). server?.close(resolve)
+  // would then never call resolve and the hook would time out.
+  if (!server) return;
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
 });
 
 test.beforeEach(async ({ context }) => {
