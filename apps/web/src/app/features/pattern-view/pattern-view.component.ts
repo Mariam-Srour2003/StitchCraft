@@ -16,6 +16,7 @@ import { backstitchLengthByIndex, decodeGrid, partialThreadByIndex } from '@hobb
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
+import { PatternSyncService } from '@app/data-access/pattern-sync.service';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import type { RenderMode } from '@app/domain/pattern/pattern-rules';
 import {
@@ -76,6 +77,7 @@ export class PatternViewComponent {
   readonly id = input.required<string>();
 
   private readonly patternsApi = inject(PatternsApiService);
+  private readonly patternSync = inject(PatternSyncService);
   private readonly confirmer = inject(ConfirmService);
   private readonly settings = inject(SettingsStore);
   private readonly router = inject(Router);
@@ -178,15 +180,20 @@ export class PatternViewComponent {
   async load(id: string): Promise<void> {
     this.loading.set(true);
     this.notFound.set(false);
+    let loaded: Pattern;
     try {
-      const pattern = await firstValueFrom(this.patternsApi.get(id));
-      this.pattern.set(pattern);
-      this.mode.set(defaultRenderMode(pattern.type, 'read'));
+      loaded = await firstValueFrom(this.patternsApi.get(id));
+      this.pattern.set(loaded);
+      this.mode.set(defaultRenderMode(loaded.type, 'read'));
     } catch {
       this.notFound.set(true);
+      return;
     } finally {
       this.loading.set(false);
     }
+    // Stitches marked offline and not sent yet are this pattern's latest progress.
+    const pending = await this.patternSync.withPendingChanges(loaded);
+    if (pending !== loaded && this.pattern()?.id === loaded.id) this.pattern.set(pending);
   }
 
   async duplicate(): Promise<void> {
