@@ -147,4 +147,37 @@ describe('buildChartSvg', () => {
       expect(c[1] - a[1]).toBeCloseTo(13);
     });
   });
+
+  describe('hexagon and round pegboards', () => {
+    /** A fuse-bead board `across` pegs wide, every cell painted (off-board cells too). */
+    const board = (boardShape: 'hexagon' | 'round', across: number, height = across) =>
+      makePattern({
+        type: 'fuse_bead',
+        width: across,
+        height,
+        grid: encodeGrid(
+          Array.from({ length: height }, () => Array.from({ length: across }, () => 0)),
+        ),
+        meta: { createdFrom: 'blank', boardShape, boardPegs: across },
+      });
+
+    it('draws a round bead on every real peg only, and the hexagon outline', () => {
+      const svg = buildChartSvg(board('hexagon', 5), { cellSize: 10 });
+      expect(svg.match(/<circle /g)).toHaveLength(19);
+      expect(svg.match(/<polygon /g)).toHaveLength(1);
+      expect(svg).not.toContain('<rect x="0" y="0" width="10"');
+      // 5.5 pegs wide, 5 rows 0.866 apart
+      expect(svg).toContain('width="55" height="43.3"');
+    });
+
+    it('round board: 37 pegs on a 7-across board', () => {
+      const svg = buildChartSvg(board('round', 7, 9), { cellSize: 10 });
+      expect(svg.match(/<circle /g)).toHaveLength(37);
+    });
+
+    it('a square fuse-bead board is unchanged', () => {
+      const square = makePattern({ type: 'fuse_bead', meta: { createdFrom: 'blank' } });
+      expect(buildChartSvg(square, { cellSize: 10 })).not.toContain('<circle');
+    });
+  });
 });

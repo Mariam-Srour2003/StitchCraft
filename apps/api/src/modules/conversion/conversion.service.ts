@@ -1,10 +1,10 @@
-import { craftProfile, craftStitch } from '@hobbygrid/color';
+import { craftBoard, craftProfile, craftStitch } from '@hobbygrid/color';
 import { InjectQueue } from '@nestjs/bullmq';
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { randomUUID } from 'crypto';
 
-import { ConversionJob, ConversionParams } from '@hobbygrid/types';
+import { ConversionJob, ConversionParams, pegboardSize } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage-adapter';
@@ -33,11 +33,16 @@ export class ConversionsService {
     const sourceImageRef = `uploads/${userId}/${randomUUID()}-${file.originalname}`;
     await this.storage.put(sourceImageRef, file.buffer, file.mimetype);
 
+    // A hexagon or round board is one board: its rows follow from its width.
+    const board = craftBoard(dto.targetType, dto.boardShape);
+    const size = board?.outline
+      ? pegboardSize(board.outline, dto.width)
+      : { width: dto.width, height: dto.height };
     const params: ConversionParams = {
       sourceImageRef,
       targetType: dto.targetType,
-      width: dto.width,
-      height: dto.height,
+      width: size.width,
+      height: size.height,
       colorCount: dto.colorCount,
       useAiBackgroundRemoval: dto.useAiBackgroundRemoval,
       useAiUpscale: dto.useAiUpscale,
@@ -47,6 +52,7 @@ export class ConversionsService {
       beadCatalogueId:
         craftProfile(dto.targetType).palette === 'beads' ? dto.beadCatalogueId : undefined,
       beadStitch: craftStitch(dto.targetType, dto.beadStitch)?.id,
+      boardShape: board?.id,
     };
 
     const conversionJob = await this.prisma.conversionJob.create({

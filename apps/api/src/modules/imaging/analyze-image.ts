@@ -16,6 +16,8 @@ import type {
 import {
   computeRegions,
   decodeGrid,
+  hasLatticeOutline,
+  latticeCellCount,
   latticeExtent,
   latticeHeightFor,
   MAX_PATTERN_DIMENSION,
@@ -190,16 +192,14 @@ async function simulateConversion(
   const shrink = Math.min(1, Math.sqrt(SIMULATION_CELLS / (target.width * target.height)));
   const width = Math.max(1, Math.round(target.width * shrink));
   const height = Math.max(1, Math.round(target.height * shrink));
-  const pixels = await latticePixels(
-    oriented,
-    width,
-    height,
-    craftLattice(target.targetType, target.beadStitch),
-    target.enhance,
-  );
+  const lattice = craftLattice(target.targetType, target);
+  const pixels = await latticePixels(oriented, width, height, lattice, target.enhance);
+  // Pegs that exist: on a hexagon or round board, fewer than width x height.
+  const cells = latticeCellCount(lattice, width, height);
   const result = buildGridFromPixels(pixels, width, height, target.colorCount, {
     cleanup: target.cleanup,
     dither: effectiveDither(target.targetType, target.dither),
+    lattice,
     catalogue: conversionCatalogue(target.targetType, target.beadCatalogueId),
     // the trial grid can be smaller than the pattern; scale the area threshold with it
     minRegionSize: craftProfile(target.targetType).converter.paintRegions
@@ -208,12 +208,12 @@ async function simulateConversion(
   });
   const rows = decodeGrid(result.grid, width);
   // Confetti is measured before cleanup - it's what cleanup is for.
-  const stray = result.cleanup?.strayStitchesRemoved ?? removeStrayStitches(rows).changed;
+  const stray = result.cleanup?.strayStitchesRemoved ?? removeStrayStitches(rows, lattice).changed;
   const { regions } = computeRegions(rows, width, height);
   return {
-    confetti: stray / (width * height),
+    confetti: stray / cells,
     colorsUsed: result.palette.length,
-    averageRegionSize: (width * height) / Math.max(1, regions.length),
+    averageRegionSize: cells / Math.max(1, regions.length),
     preview: await previewPng(rows, result.palette, width, height),
   };
 }
@@ -258,7 +258,7 @@ export function adviseFromMeasurements(
   const isPhotoCraft = !craftProfile(target.targetType).converter.paintRegions;
   const sourceAspect = m.source.width / m.source.height;
   // Shapes compare as charted: seed beads are taller than wide and staggered.
-  const lattice = craftLattice(target.targetType, target.beadStitch);
+  const lattice = craftLattice(target.targetType, target);
   const extent = latticeExtent(lattice, target.width, target.height);
   const targetAspect = extent.width / extent.height;
   /** Rows that keep the photo's proportions at a given width. */
@@ -269,7 +269,8 @@ export function adviseFromMeasurements(
   const proportionalHeight = heightFor(target.width);
 
   // 1. Proportions
-  const stretch = targetAspect / sourceAspect - 1;
+  // A hexagon or round board is filled by cropping the photo, never stretching it.
+  const stretch = hasLatticeOutline(lattice) ? 0 : targetAspect / sourceAspect - 1;
   if (Math.abs(stretch) > 0.04) {
     add({
       code: 'aspect-mismatch',

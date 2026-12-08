@@ -145,4 +145,36 @@ describe('buildChartPdf', () => {
       ).toBeGreaterThanOrEqual(6);
     });
   });
+
+  describe('hexagon and round pegboards', () => {
+    const board = (boardShape: 'hexagon' | 'round', across: number, height = across) =>
+      makePattern({
+        type: 'fuse_bead',
+        width: across,
+        height,
+        grid: encodeGrid(
+          Array.from({ length: height }, () => Array.from({ length: across }, () => 0)),
+        ),
+        meta: { createdFrom: 'blank', boardShape, boardPegs: across, beadCatalogueId: 'perler' },
+      });
+    const pages = (buffer: Buffer) =>
+      (buffer.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length;
+
+    it('one chart page, an actual-size page and the legend, counting real pegs only', async () => {
+      const buffer = await buildChartPdf(board('hexagon', 31));
+      const text = pdfText(buffer);
+      expect(pages(buffer)).toBe(3);
+      expect(text).toContain('Hexagon pegboard, 31 pegs across, 721 pegs');
+      expect(text).toContain('actual size (5 mm pegs)');
+      // the legend counts the 721 pegs, not the 961 cells of the chart
+      expect(text).toContain('721');
+      expect(text).not.toContain('961');
+    });
+
+    it('skips the actual-size page when the board is bigger than the paper', async () => {
+      const buffer = await buildChartPdf(board('round', 61, 71));
+      expect(pages(buffer)).toBe(2);
+      expect(pdfText(buffer)).not.toContain('actual size');
+    });
+  });
 });

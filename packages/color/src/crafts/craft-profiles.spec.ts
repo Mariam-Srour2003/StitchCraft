@@ -2,6 +2,7 @@ import { PATTERN_TYPE_VALUES } from '@hobbygrid/types';
 
 import {
   CRAFT_PROFILES,
+  craftBoard,
   craftLattice,
   craftProfile,
   craftStitch,
@@ -110,5 +111,28 @@ describe('craft profiles', () => {
     });
     expect(seedBeadCellMm('bead_weaving', 'peyote')).toEqual({ width: 1.3, height: 1.6 });
     expect(seedBeadCellMm('bead_weaving', 'brick')).toEqual({ width: 1.6, height: 1.3 });
+  });
+
+  it('fuse beads: square boards by default, hexagon and round boards on a hex lattice', () => {
+    expect(craftBoard('fuse_bead')?.id).toBe('square');
+    expect(craftLattice('fuse_bead')).toEqual({ offset: 'none', cellAspect: 1 });
+    expect(craftLattice('fuse_bead', { boardShape: 'square' })).toEqual({
+      offset: 'none',
+      cellAspect: 1,
+    });
+    expect(craftLattice('fuse_bead', { boardShape: 'hexagon' })).toEqual({
+      offset: 'rows',
+      cellAspect: Math.sqrt(3) / 2,
+      outline: 'hexagon',
+    });
+    expect(craftLattice('fuse_bead', { boardShape: 'round' }).outline).toBe('round');
+    expect(craftBoard('fuse_bead', 'hexagon')?.defaultPegsAcross).toBe(31);
+    // other crafts have no boards, whatever the meta says
+    for (const type of PATTERN_TYPE_VALUES) {
+      if (type === 'fuse_bead') continue;
+      expect(craftBoard(type, 'hexagon')).toBeNull();
+      expect(craftLattice(type, { boardShape: 'hexagon' }).outline).toBeUndefined();
+    }
+    expect(craftLattice('bead_weaving', { beadStitch: 'brick' }).offset).toBe('rows');
   });
 });

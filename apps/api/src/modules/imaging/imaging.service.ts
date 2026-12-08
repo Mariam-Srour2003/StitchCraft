@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import {
   AnalyzeImageParams,
   BeadStitch,
+  BoardShape,
   DitherMode,
   ImageAnalysis,
   PatternType,
@@ -40,6 +41,8 @@ export interface ConvertImageOptions {
   beadCatalogueId?: string;
   /** Bead weaving only: peyote or brick, which sets the lattice the photo is sampled on. */
   beadStitch?: BeadStitch;
+  /** Fuse beads only: a hexagon or round board samples the photo on its hex lattice. */
+  boardShape?: BoardShape;
   /** Paint by number also merges areas too small to paint when cleaning up. */
   targetType?: PatternType;
 }
@@ -63,13 +66,12 @@ export class ImagingService {
       working = await this.aiProvider.upscale(working);
     }
 
-    const lattice = opts.targetType
-      ? craftLattice(opts.targetType, opts.beadStitch)
-      : SQUARE_LATTICE;
+    const lattice = opts.targetType ? craftLattice(opts.targetType, opts) : SQUARE_LATTICE;
     const pixels = await latticePixels(working, opts.width, opts.height, lattice, opts.enhance);
     return buildGridFromPixels(pixels, opts.width, opts.height, opts.colorCount, {
       cleanup: opts.cleanup,
       dither: effectiveDither(opts.targetType, opts.dither),
+      lattice,
       catalogue: conversionCatalogue(opts.targetType, opts.beadCatalogueId),
       minRegionSize:
         opts.targetType && craftProfile(opts.targetType).converter.paintRegions

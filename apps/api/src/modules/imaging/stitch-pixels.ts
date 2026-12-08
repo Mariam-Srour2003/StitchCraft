@@ -1,7 +1,13 @@
 import sharp from 'sharp';
 
 import type { CellLattice, Rgb } from '@hobbygrid/types';
-import { isOffsetLattice, latticeSampleSize, sampleLattice } from '@hobbygrid/types';
+import {
+  hasLatticeOutline,
+  isOffsetLattice,
+  latticeExtent,
+  latticeSampleSize,
+  sampleLattice,
+} from '@hobbygrid/types';
 
 /**
  * Turns a photo into exactly width x height pixels, one per stitch: applies
@@ -51,6 +57,8 @@ export async function stitchPixels(
  * `stitchPixels`. On a staggered bead lattice the photo is resized to the
  * lattice's sampling raster (one pixel per half bead along the offset, cell
  * shape included) and each bead then takes the colour at its own centre.
+ * A hexagon or round pegboard has a fixed shape, so the photo is first
+ * cropped (centred) to the board's proportions rather than stretched.
  */
 export async function latticePixels(
   buffer: Buffer,
@@ -60,7 +68,37 @@ export async function latticePixels(
   enhance = false,
 ): Promise<Rgb[]> {
   if (!isOffsetLattice(lattice)) return stitchPixels(buffer, width, height, enhance);
+  if (hasLatticeOutline(lattice)) {
+    const extent = latticeExtent(lattice, width, height);
+    buffer = await cropToAspect(buffer, extent.width / extent.height);
+  }
   const raster = latticeSampleSize(lattice, width, height);
   const pixels = await stitchPixels(buffer, raster.width, raster.height, enhance);
   return sampleLattice(pixels, lattice, width, height);
+}
+
+/** The photo, upright, cropped about its centre to `aspect` (width / height). */
+export async function cropToAspect(buffer: Buffer, aspect: number): Promise<Buffer> {
+  const meta = await sharp(buffer).metadata();
+  const sideways = (meta.orientation ?? 1) >= 5;
+  const sourceWidth = (sideways ? meta.height : meta.width) ?? 1;
+  const sourceHeight = (sideways ? meta.width : meta.height) ?? 1;
+  let width = sourceWidth;
+  let height = Math.round(sourceWidth / aspect);
+  if (height > sourceHeight) {
+    height = sourceHeight;
+    width = Math.round(sourceHeight * aspect);
+  }
+  width = Math.max(1, Math.min(sourceWidth, width));
+  height = Math.max(1, Math.min(sourceHeight, height));
+  return sharp(buffer)
+    .rotate()
+    .extract({
+      left: Math.floor((sourceWidth - width) / 2),
+      top: Math.floor((sourceHeight - height) / 2),
+      width,
+      height,
+    })
+    .png()
+    .toBuffer();
 }

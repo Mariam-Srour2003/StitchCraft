@@ -1,4 +1,6 @@
 import { EMPTY_CELL } from '../models/grid';
+import type { CellLattice } from './offset-lattice';
+import { latticeNeighbours } from './offset-lattice';
 
 export interface StrayStitchResult<Row> {
   /** Same row objects where nothing changed, new rows where something did. */
@@ -20,8 +22,18 @@ export interface StrayStitchResult<Row> {
  *
  * Rows that don't change are returned as the same object, which keeps the
  * editor's "repaint only changed rows" rule working.
+ *
+ * On a staggered lattice (peyote, brick, a hexagon or round pegboard) pass
+ * it: a bead's neighbours are then the 6 beads it touches, not the 8 cells
+ * of a square grid.
  */
-export function removeStrayStitches(rows: readonly Int16Array[]): StrayStitchResult<Int16Array> {
+export function removeStrayStitches(
+  rows: readonly Int16Array[],
+  lattice?: CellLattice,
+): StrayStitchResult<Int16Array> {
+  if (lattice && (lattice.offset !== 'none' || lattice.outline)) {
+    return removeStrayOnLattice(rows, lattice);
+  }
   const height = rows.length;
   const out = rows.slice();
   let changed = 0;
@@ -71,6 +83,55 @@ export function removeStrayStitches(rows: readonly Int16Array[]): StrayStitchRes
   }
 
   return { rows: out, changed };
+}
+
+function removeStrayOnLattice(
+  rows: readonly Int16Array[],
+  lattice: CellLattice,
+): StrayStitchResult<Int16Array> {
+  const height = rows.length;
+  const width = rows[0]?.length ?? 0;
+  const out = rows.slice();
+  let changed = 0;
+  const counts = new Map<number, number>();
+  for (let y = 0; y < height; y++) {
+    const row = rows[y];
+    let copy: Int16Array | null = null;
+    for (let x = 0; x < row.length; x++) {
+      const color = row[x];
+      if (color === EMPTY_CELL) continue;
+      counts.clear();
+      let sameColor = false;
+      for (const n of latticeNeighbours(lattice, x, y, width, height)) {
+        const neighbour = rows[n.y][n.x];
+        if (neighbour === color) {
+          sameColor = true;
+          break;
+        }
+        if (neighbour !== EMPTY_CELL) counts.set(neighbour, (counts.get(neighbour) ?? 0) + 1);
+      }
+      if (sameColor || counts.size === 0) continue;
+      const best = mostCommon(counts);
+      copy ??= Int16Array.from(row);
+      copy[x] = best;
+      changed++;
+    }
+    if (copy) out[y] = copy;
+  }
+  return { rows: out, changed };
+}
+
+/** The most common colour; ties go to the lower palette index, so results are deterministic. */
+function mostCommon(counts: ReadonlyMap<number, number>): number {
+  let best = EMPTY_CELL;
+  let bestCount = 0;
+  for (const [candidate, count] of counts) {
+    if (count > bestCount || (count === bestCount && candidate < best)) {
+      best = candidate;
+      bestCount = count;
+    }
+  }
+  return best;
 }
 
 /** Cells per palette index across decoded rows (-1/empty cells ignored). */
