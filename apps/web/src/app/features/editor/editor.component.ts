@@ -18,6 +18,7 @@ import {
   catalogueLabel,
   ExportResponse,
   isDmcColor,
+  PrintPaper,
 } from '@hobbygrid/types';
 
 import { downloadBlob } from '@app/core/browser/download';
@@ -25,6 +26,7 @@ import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { ExportApiService } from '@app/data-access/export-api.service';
 import { EditorAction, resolveShortcut, SHORTCUTS } from '@app/domain/editor/shortcuts';
+import { defaultPaperForLocale, PRINT_PAPER_OPTIONS } from '@app/domain/export/print-paper';
 import type { EditorTool } from '@app/domain/editor/tools';
 import { isPartialTool } from '@app/domain/editor/tools';
 import { measureText, SUPPORTED_CHARACTERS } from '@app/domain/grid/pixel-font';
@@ -189,6 +191,7 @@ export class EditorComponent {
   protected readonly modeOptions = MODE_OPTIONS;
   protected readonly symmetryOptions = SYMMETRY_OPTIONS;
   protected readonly workModeOptions = WORK_MODE_OPTIONS;
+  protected readonly paperOptions = PRINT_PAPER_OPTIONS;
   protected readonly shortcuts = SHORTCUTS;
   /** The font's non-alphanumeric characters, listed as a hint under the lettering box. */
   protected readonly cellNoun = cellNoun;
@@ -385,6 +388,12 @@ export class EditorComponent {
   ];
   protected readonly downloadingBoards = signal(false);
   protected readonly boardPagesError = signal<string | null>(null);
+  /** Page size for the printable chart PDF; starts from the browser's locale. */
+  protected readonly exportPaper = signal<PrintPaper>(
+    defaultPaperForLocale(typeof navigator === 'undefined' ? undefined : navigator.language),
+  );
+  /** The paper the shown export was made for. */
+  protected readonly exportedPaperLabel = signal('A4');
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.clearExportRefresh());
@@ -494,7 +503,11 @@ export class EditorComponent {
     this.exporting.set(true);
     this.exportError.set(null);
     try {
-      const result = await firstValueFrom(this.exportApi.create(patternId));
+      const paper = this.exportPaper();
+      const result = await firstValueFrom(this.exportApi.create(patternId, paper));
+      this.exportedPaperLabel.set(
+        PRINT_PAPER_OPTIONS.find((option) => option.value === paper)?.label ?? paper,
+      );
       this.showExport(patternId, result);
     } catch {
       this.exportError.set('Could not generate the export. Please try again.');

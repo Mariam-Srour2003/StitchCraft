@@ -75,6 +75,12 @@
         <sc-button variant="secondary" [disabled]="store.saving()" (pressed)="save()">
           {{ store.saving() ? 'Saving…' : store.dirty() ? 'Save' : 'Saved' }}
         </sc-button>
+        <sc-segmented-toggle
+          [options]="paperOptions"
+          [value]="exportPaper()"
+          (valueChange)="exportPaper.set($event)"
+          ariaLabel="Paper size for the printable PDF chart"
+        />
         <sc-button variant="secondary" [disabled]="exporting()" (pressed)="exportPattern()">
           {{ exporting() ? 'Exporting…' : 'Export' }}
         </sc-button>
@@ -557,7 +563,11 @@
   @if (exportResult(); as result) {
     <sc-modal heading="Export ready" (closed)="closeExport()">
       <ul class="editor-page__export-links">
-        <li><a [href]="result.pdfUrl" target="_blank" rel="noopener">Printable PDF chart</a></li>
+        <li>
+          <a [href]="result.pdfUrl" target="_blank" rel="noopener"
+            >Printable PDF chart ({{ exportedPaperLabel() }})</a
+          >
+        </li>
         <li>
           <a [href]="result.paintByNumberPdfUrl" target="_blank" rel="noopener"
             >Paint-by-number sheet (PDF)</a

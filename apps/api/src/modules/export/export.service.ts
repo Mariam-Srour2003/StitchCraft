@@ -8,7 +8,7 @@ import {
 import sharp from 'sharp';
 
 import { craftProfile } from '@hobbygrid/color';
-import { BoardPaper, ExportResponse, Pattern } from '@hobbygrid/types';
+import { BoardPaper, ExportRequest, ExportResponse, Pattern } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { toPatternDto } from '../patterns/patterns.mapper';
@@ -26,12 +26,16 @@ export class ExportService {
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
   ) {}
 
-  async generate(userId: string, patternId: string): Promise<ExportResponse> {
+  async generate(
+    userId: string,
+    patternId: string,
+    options: ExportRequest = {},
+  ): Promise<ExportResponse> {
     const pattern = await this.getOwnedPattern(userId, patternId);
 
     const svg = buildChartSvg(pattern);
     const png = await sharp(Buffer.from(svg)).png().toBuffer();
-    const pdf = await buildChartPdf(pattern);
+    const pdf = await buildChartPdf(pattern, { paper: options.paper ?? 'a4' });
     const pbnPdf = await buildPaintByNumberPdf(pattern);
     const csv = buildMaterialsListCsv(pattern);
 

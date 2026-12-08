@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { BoardPaper, ExportResponse } from '@hobbygrid/types';
+import { BoardPaper, ExportRequest, ExportResponse, PrintPaper } from '@hobbygrid/types';
 
 import { ApiClient } from '@app/core/api/api-client.service';
 
@@ -9,8 +9,10 @@ import { ApiClient } from '@app/core/api/api-client.service';
 export class ExportApiService {
   private readonly api = inject(ApiClient);
 
-  create(patternId: string): Observable<ExportResponse> {
-    return this.api.post<ExportResponse>(`/exports/${patternId}`, {});
+  /** Generates every export; `paper` sets the page size of the printable chart PDF. */
+  create(patternId: string, paper: PrintPaper = 'a4'): Observable<ExportResponse> {
+    const body: ExportRequest = { paper };
+    return this.api.post<ExportResponse>(`/exports/${patternId}`, body);
   }
 
   /** Fuse beads: board map plus one real-size page per pegboard, as a PDF. */

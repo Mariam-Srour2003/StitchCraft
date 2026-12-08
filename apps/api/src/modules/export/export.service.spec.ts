@@ -128,6 +128,21 @@ describe('ExportService', () => {
     );
   });
 
+  it('lays the chart PDF out on A4 by default and on Letter when asked', async () => {
+    const chartPdfPageSize = async (paper?: 'a4' | 'letter') => {
+      storage.put.mockClear();
+      prisma.pattern.findUnique.mockResolvedValueOnce(ownedPattern);
+      await service.generate('user-1', 'pattern-1', paper ? { paper } : undefined);
+      const pdf = storage.put.mock.calls.find((call) => call[0].endsWith('/chart.pdf'))?.[1];
+      return (pdf as Buffer)
+        .toString('latin1')
+        .match(/\/MediaBox \[([^\]]+)\]/)?.[1]
+        .trim();
+    };
+    expect(await chartPdfPageSize()).toBe('0 0 595.28 841.89');
+    expect(await chartPdfPageSize('letter')).toBe('0 0 612 792');
+  });
+
   it('stores the SVG/PNG/PDF/CSV with correct MIME types', async () => {
     prisma.pattern.findUnique.mockResolvedValueOnce(ownedPattern);
     await service.generate('user-1', 'pattern-1');
