@@ -1,4 +1,14 @@
-import { craftProfile, estimateMaterial, materialColumnLabel } from '@hobbygrid/color';
+import {
+  craftProfile,
+  cuttingInstruction,
+  estimateMaterial,
+  formatInches,
+  materialColumnLabel,
+  mosaicSettings,
+  quiltCutting,
+  quiltSquareFor,
+  tilesWithSpare,
+} from '@hobbygrid/color';
 import type { Pattern } from '@hobbygrid/types';
 import {
   backstitchLengthByIndex,
@@ -18,6 +28,8 @@ import { countPaletteUsage } from './count-palette-usage';
  * "Yarn packs" column (knitting and paint by number have no count-based
  * estimate, so none)
  * from the shared `estimateMaterial` model in `@hobbygrid/color`.
+ * Mosaics add the tiles to buy with 10% spare before their "Tile sheets";
+ * pixel quilts list yards and how to cut each colour from strips.
  */
 export function buildMaterialsListCsv(pattern: Pattern): string {
   const counts = countPaletteUsage(pattern);
@@ -29,6 +41,9 @@ export function buildMaterialsListCsv(pattern: Pattern): string {
   const fabricCount = pattern.meta.fabricCount ?? 14;
 
   const buyHeader = materialColumnLabel(pattern.type);
+  const unit = craftProfile(pattern.type).shopping.unit;
+  const { tileSizeMm } = mosaicSettings(pattern.meta);
+  const quiltSquareIn = quiltSquareFor(pattern.meta);
 
   const rows = pattern.palette
     .map((entry, i) => ({
@@ -51,8 +66,14 @@ export function buildMaterialsListCsv(pattern: Pattern): string {
         meshCount: pattern.meta.meshCount,
         backstitchLength: lineLength,
         partialStitches: partialThread,
+        tileSizeMm,
+        quiltSquareIn,
       });
+      if (unit === 'sheet') fields.push(String(tilesWithSpare(count)));
       if (estimate) fields.push(String(estimate.quantity));
+      if (unit === 'yard') {
+        fields.push(cuttingInstruction(entry.symbol, quiltCutting(count, quiltSquareIn)));
+      }
       return fields;
     });
 
@@ -69,6 +90,9 @@ export function buildMaterialsListCsv(pattern: Pattern): string {
   const headerFields: string[] = ['Symbol', codeHeader, 'Name', 'Hex', 'Count'];
   if (hasPartials) headerFields.push('Partial stitches');
   if (hasBackstitch) headerFields.push('Backstitch (cm)');
+  if (unit === 'sheet') headerFields.push('Tiles with 10% spare');
   if (buyHeader) headerFields.push(buyHeader);
+  if (unit === 'yard')
+    headerFields.push(`Cutting (${formatInches(quiltSquareIn)}" finished squares)`);
   return toCsv([headerFields, ...rows]);
 }

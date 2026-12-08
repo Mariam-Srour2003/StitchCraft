@@ -13,8 +13,8 @@
   </span>
   } @if (boards(); as b) {
   <span class="sc-size-readout__boards">
-    {{ b.across }} × {{ b.down }} {{ b.total === 1 ? 'board' : 'boards' }} of {{ boardPegs() }} × {{
-    boardPegs() }} pegs
+    {{ b.across }} × {{ b.down }} {{ b.total === 1 ? boardWords().one : boardWords().many }} of {{
+    boardPegs() }} × {{ boardPegs() }} {{ boardWords().piece }}
   </span>
   }
 </div>

@@ -9,6 +9,7 @@ import {
   findBeadCatalogue,
   findSubstitutes,
   hexToRgb,
+  formatYards,
   LATCH_HOOK_PIECES_PER_PACK,
 } from '@hobbygrid/color';
 
@@ -27,7 +28,13 @@ import { patternStats } from '@app/domain/pattern/pattern-stats';
 import { Badge } from '@app/shared/ui/badge/badge';
 import { Button } from '@app/shared/ui/button/button';
 
-import { amountsText, buildShoppingList, ShoppingLine, shoppingListText } from './shopping-list';
+import {
+  amountsText,
+  buildShoppingList,
+  colourCode,
+  ShoppingLine,
+  shoppingListText,
+} from './shopping-list';
 
 /** What the substitutes column shows for one bead. */
 export type SubstituteCell =
@@ -87,6 +94,8 @@ export class ShoppingComponent {
     bags: this.list().drills.reduce((sum, l) => sum + l.needed, 0),
     packs: this.list().beads.reduce((sum, l) => sum + l.needed, 0),
     grams: this.list().seedBeads.reduce((sum, l) => sum + l.needed, 0),
+    sheets: this.list().tiles.reduce((sum, l) => sum + l.needed, 0),
+    yards: formatYards(this.list().fabric.reduce((sum, l) => sum + l.needed, 0)),
   }));
 
   /**
@@ -128,6 +137,9 @@ export class ShoppingComponent {
     }
     return cells;
   });
+
+  protected readonly colourCode = colourCode;
+  protected readonly formatYards = formatYards;
 
   constructor() {
     this.load();

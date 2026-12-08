@@ -51,6 +51,8 @@ enum PatternType {
   crochet_c2c
   crochet_tapestry
   crochet_filet
+  mosaic
+  pixel_quilt
 }
 
 model Pattern {

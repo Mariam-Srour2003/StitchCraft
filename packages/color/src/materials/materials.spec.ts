@@ -174,4 +174,26 @@ describe('materials', () => {
       expect(estimateMaterial('fuse_bead', 1000)).toEqual({ quantity: 2, unit: 'pack' });
     });
   });
+
+  it('mosaic: tiles plus 10% spare in whole sheets for the tile size', () => {
+    expect(materialColumnLabel('mosaic')).toBe('Tile sheets');
+    // 204 x 1.1 = 224.4 -> 225 = one 15 x 15 sheet of 20 mm tiles (the default size).
+    expect(estimateMaterial('mosaic', 204)).toEqual({ quantity: 1, unit: 'sheet' });
+    expect(estimateMaterial('mosaic', 205)).toEqual({ quantity: 2, unit: 'sheet' });
+    // 10 mm sheets hold 841: 764 x 1.1 = 840.4 -> 841.
+    expect(estimateMaterial('mosaic', 764, { tileSizeMm: 10 })).toEqual({
+      quantity: 1,
+      unit: 'sheet',
+    });
+  });
+
+  it('pixel quilt: yards of fabric for the squares, in 1/8 yd', () => {
+    expect(materialColumnLabel('pixel_quilt')).toBe('Yards');
+    // 46 squares, 2" finished (default): 3 strips of 2½" -> ¼ yd.
+    expect(estimateMaterial('pixel_quilt', 46)).toEqual({ quantity: 0.25, unit: 'yard' });
+    expect(estimateMaterial('pixel_quilt', 200, { quiltSquareIn: 2.5 })).toEqual({
+      quantity: 1.25,
+      unit: 'yard',
+    });
+  });
 });

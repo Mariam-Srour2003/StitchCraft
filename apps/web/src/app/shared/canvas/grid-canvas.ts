@@ -95,6 +95,8 @@ export class GridCanvas {
    * own cells and corners.
    */
   readonly mirror = input(false);
+  /** Tile mode: grout colour and gap (mosaics); defaults when null. */
+  readonly tileStyle = input<{ groutColor: string; groutFraction: number } | null>(null);
   /** False for read-only viewers: no pointer input, default cursor. */
   readonly interactive = input(true);
   /** Backstitch lines, drawn on an overlay above the cells. */
@@ -188,6 +190,7 @@ export class GridCanvas {
       const mirror = this.mirror();
       const lattice = this.lattice();
       const size = this.canvasSize();
+      const tile = this.tileStyle();
 
       const canvasEl = this.canvasRef().nativeElement;
       const ctx = canvasEl.getContext('2d');
@@ -217,6 +220,8 @@ export class GridCanvas {
         mirror,
         lattice.offset,
         lattice.cellAspect,
+        tile?.groutColor,
+        tile?.groutFraction,
       ].join(':');
       const params: GridRenderParams = {
         grid,
@@ -233,6 +238,7 @@ export class GridCanvas {
         mirror,
         cellAspect,
         lattice,
+        tile,
       };
 
       const needsFull =

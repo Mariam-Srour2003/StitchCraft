@@ -125,7 +125,7 @@ export class ExportService {
     paper: BoardPaper,
   ): Promise<{ filename: string; pdf: Buffer }> {
     const pattern = await this.getOwnedPattern(userId, patternId);
-    if (!craftProfile(pattern.type).boardGuides) {
+    if (craftProfile(pattern.type).boardGuides !== 'pegboard') {
       throw new BadRequestException('Board pages are only available for pegboard crafts');
     }
     const pdf = await buildBoardPagesPdf(pattern, { paper });

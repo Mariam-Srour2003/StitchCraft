@@ -30,7 +30,13 @@ import {
   craftLattice,
   craftProfile,
   DEFAULT_BEAD_CATALOGUE_ID,
+  DEFAULT_GROUT_MM,
+  DEFAULT_QUILT_SQUARE_IN,
+  DEFAULT_TILE_SIZE_MM,
   defaultColorCount,
+  formatInches,
+  MOSAIC_TILE_SIZES_MM,
+  QUILT_SQUARE_SIZES_IN,
 } from '@hobbygrid/color';
 import {
   AdviceFix,
@@ -50,7 +56,10 @@ import {
 
 import { encodeJpeg, encodePng, loadImageFile } from '@app/core/browser/image-io';
 import { ColorSetsApiService } from '@app/data-access/color-sets-api.service';
-import { ConversionsApiService } from '@app/data-access/conversions-api.service';
+import {
+  ConversionsApiService,
+  CreateConversionParams,
+} from '@app/data-access/conversions-api.service';
 import {
   applyEdits,
   applyPreview,
@@ -119,6 +128,15 @@ function defaultDither(type: PatternType): DitherMode {
 const BEAD_LINE_OPTIONS = BEAD_CATALOGUES.map((c) => ({
   id: c.id,
   label: `${c.line} (${c.beadSizeMm} mm)`,
+}));
+
+/** Tile sizes for a mosaic, e.g. "20 mm". */
+const TILE_SIZE_OPTIONS = MOSAIC_TILE_SIZES_MM.map((mm) => ({ value: mm, label: `${mm} mm` }));
+
+/** Finished square sizes for a pixel quilt, e.g. 2½" (cut 3"). */
+const QUILT_SQUARE_OPTIONS = QUILT_SQUARE_SIZES_IN.map((inches) => ({
+  value: inches,
+  label: `${formatInches(inches)}" finished (cut ${formatInches(inches + 0.5)}")`,
 }));
 
 type CropShape = 'free' | 'square' | 'landscape' | 'portrait';
@@ -211,6 +229,8 @@ export class ConverterComponent {
   protected readonly craftOptions = CRAFT_OPTIONS;
   protected readonly ditherOptions = DITHER_OPTIONS;
   protected readonly beadLineOptions = BEAD_LINE_OPTIONS;
+  protected readonly tileSizeOptions = TILE_SIZE_OPTIONS;
+  protected readonly quiltSquareOptions = QUILT_SQUARE_OPTIONS;
   protected readonly cropShapeOptions = CROP_SHAPE_OPTIONS;
   protected readonly previewOptions = PREVIEW_OPTIONS;
   protected readonly maxDimension = MAX_PATTERN_DIMENSION;
@@ -315,6 +335,13 @@ export class ConverterComponent {
   private readonly lattice = computed(() =>
     craftLattice(this.targetType(), this.chosenStitch() ?? undefined),
   );
+  /** Mosaics: tile side and grout gap in mm. */
+  protected readonly tileSizeMm = signal(DEFAULT_TILE_SIZE_MM);
+  protected readonly groutMm = signal(DEFAULT_GROUT_MM);
+  /** Pixel quilts: finished square side in inches. */
+  protected readonly quiltSquareIn = signal(DEFAULT_QUILT_SQUARE_IN);
+  /** How the chosen craft is sized: tile pickers for mosaics, square sizes for quilts. */
+  protected readonly sizing = computed(() => craftProfile(this.targetType()).sizing);
   /** What one cell is, for the size labels: stitches, drills or beads. */
   protected readonly cellWord = computed(() => cellNoun(this.targetType()).toLowerCase());
   /** The chosen craft matches against a bead line, so the bead-line picker shows. */
@@ -592,6 +619,18 @@ export class ConverterComponent {
     this.beadStitch.set(stitch);
     this.syncHeight();
     this.requestAnalysis();
+  }
+
+  setTileSize(mm: number): void {
+    this.tileSizeMm.set(mm);
+  }
+
+  setGrout(mm: number): void {
+    this.groutMm.set(Number.isFinite(mm) ? Math.max(0, Math.min(10, mm)) : DEFAULT_GROUT_MM);
+  }
+
+  setQuiltSquare(inches: number): void {
+    this.quiltSquareIn.set(inches);
   }
 
   setBeadCatalogue(id: string): void {
@@ -885,6 +924,22 @@ export class ConverterComponent {
     this.analysisRequests.next(++this.analysisGeneration);
   }
 
+  /** The conversion settings plus the size a mosaic or pixel quilt remembers. */
+  private createParams(): CreateConversionParams {
+    switch (this.sizing()) {
+      case 'tile-size':
+        return {
+          ...this.conversionParams(),
+          tileSizeMm: this.tileSizeMm(),
+          groutMm: this.groutMm(),
+        };
+      case 'quilt-square':
+        return { ...this.conversionParams(), quiltSquareIn: this.quiltSquareIn() };
+      default:
+        return this.conversionParams();
+    }
+  }
+
   private conversionParams(): AnalyzeImageParams {
     const focusFaces = this.focusFaces();
     const stitch = this.chosenStitch();
@@ -959,7 +1014,7 @@ export class ConverterComponent {
     }
 
     this.conversionsApi
-      .create(this.projectId(), photo, this.conversionParams(), file.name)
+      .create(this.projectId(), photo, this.createParams(), file.name)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ jobId }) => this.pollJob(jobId),

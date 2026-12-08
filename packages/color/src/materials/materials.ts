@@ -1,6 +1,8 @@
 import type { PatternType } from '@hobbygrid/types';
 
 import { canvasMesh, craftProfile, type MaterialColumnLabel } from '../crafts/craft-profiles';
+import { DEFAULT_QUILT_SQUARE_IN, quiltYardsNeeded } from '../crafts/pixel-quilt';
+import { DEFAULT_TILE_SIZE_MM, tileSheetsNeeded } from '../crafts/tile-mosaic';
 
 /**
  * Shopping-quantity estimates: how many skeins of floss (cross-stitch) or bags
@@ -43,6 +45,11 @@ import { canvasMesh, craftProfile, type MaterialColumnLabel } from '../crafts/cr
  * Seed-bead model (bead weaving): sold by weight. Beads per gram and the
  * spare share come from the craft profile (Delica 11/0: about 200 a gram,
  * 5% spare); the grams are rounded up.
+ *
+ * Tile mosaics: 10% spare tiles (cuts and breakage), in whole ~30 cm sheets
+ * for the tile size; pixel quilts: width-of-fabric strips of the cut square
+ * size, in yards rounded up to 1/8 yd. See crafts/tile-mosaic.ts and
+ * crafts/pixel-quilt.ts for the figures and their sources.
  */
 
 export const SKEIN_LENGTH_CM = 800;
@@ -123,8 +130,9 @@ export function seedBeadGrams(beadCount: number, beadsPerGram: number, spareFrac
 }
 
 export interface MaterialEstimate {
+  /** Whole units, except yards, which are multiples of 1/8. */
   quantity: number;
-  unit: 'skein' | 'bag' | 'pack' | 'yard' | 'gram';
+  unit: 'skein' | 'bag' | 'pack' | 'yard' | 'gram' | 'sheet';
 }
 
 /**
@@ -142,6 +150,10 @@ export function estimateMaterial(
     backstitchLength?: number;
     /** Half and quarter stitches, in full-stitch equivalents (see `partialThreadByIndex`). */
     partialStitches?: number;
+    /** Tile mosaics: tile side in mm, which sets tiles per sheet. */
+    tileSizeMm?: number;
+    /** Pixel quilts: finished square side in inches. */
+    quiltSquareIn?: number;
   } = {},
 ): MaterialEstimate | null {
   const { group, unit } = craftProfile(type).shopping;
@@ -159,6 +171,14 @@ export function estimateMaterial(
   }
   if (unit === 'bag') return { quantity: drillBagsNeeded(count), unit: 'bag' };
   if (unit === 'pack') return { quantity: beadPacksNeeded(count), unit: 'pack' };
+  if (unit === 'sheet') {
+    const tileSize = options.tileSizeMm ?? DEFAULT_TILE_SIZE_MM;
+    return { quantity: tileSheetsNeeded(count, tileSize), unit: 'sheet' };
+  }
+  if (unit === 'yard') {
+    const square = options.quiltSquareIn ?? DEFAULT_QUILT_SQUARE_IN;
+    return { quantity: quiltYardsNeeded(count, square), unit: 'yard' };
+  }
   if (unit === 'skein') {
     const fabricCount = options.fabricCount ?? 14;
     // Cross stitches and backstitch in the same color come off the same skeins,

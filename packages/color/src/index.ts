@@ -6,6 +6,8 @@ export * from './convert/subject-weights';
 export * from './crafts/craft-profiles';
 export * from './crafts/written-instructions';
 export * from './crafts/gauge';
+export * from './crafts/pixel-quilt';
+export * from './crafts/tile-mosaic';
 export * from './difference/ciede2000';
 export * from './dither/error-diffusion';
 export * from './beads';

@@ -10,12 +10,18 @@ import {
   defaultBoardPegs,
   DEFAULT_BEAD_CATALOGUE_ID,
   findBeadCatalogue,
+  GROUT_COLOR_HEX,
+  groutFraction,
+  mosaicSettings,
+  quiltSquareFor,
   seedBeadCellMm,
+  tilesPerSheetSide,
 } from '@hobbygrid/color';
 import type {
   BeadCatalogue,
   BeadStitch,
   CellLattice,
+  GroutColor,
   KnitMethod,
   PatternMeta,
   PatternType,
@@ -42,6 +48,8 @@ export type RenderMode =
   | 'pile'
   /** A seed bead seen from the side: a rounded rectangle, on its staggered lattice. */
   | 'seed-bead'
+  /** A square mosaic tile with grout showing around it. */
+  | 'tile'
   /** White canvas, outlined regions, one number per region - like a real paint-by-number board. */
   | 'paint-by-number'
   /** A filet crochet chart: painted cells are solid filled blocks, empty cells open mesh. */
@@ -85,16 +93,71 @@ export function boardPegsFor(meta: Pick<PatternMeta, 'beadCatalogueId' | 'boardP
   return meta.boardPegs ?? defaultBoardPegs(beadCatalogueFor(meta).beadSizeMm);
 }
 
+/** Tiles along one side of a mosaic pattern's tile sheet. */
+export function sheetSideFor(meta: Pick<PatternMeta, 'tileSizeMm'>): number {
+  return tilesPerSheetSide(mosaicSettings(meta).tileSizeMm);
+}
+
 /**
  * Every how many cells the grid draws a bold guide line: at each pegboard's
- * edge for fuse beads, so the chart shows where one board ends; every 10
- * cells otherwise, the usual counting aid.
+ * edge for fuse beads and each tile sheet's edge for mosaics, so the chart
+ * shows where one board or sheet ends; every 10 cells otherwise, the usual
+ * counting aid.
  */
 export function boldLineInterval(
   type: PatternType,
-  meta: Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs'>,
+  meta: Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs' | 'tileSizeMm'>,
 ): number {
-  return craftProfile(type).boardGuides ? boardPegsFor(meta) : 10;
+  switch (craftProfile(type).boardGuides) {
+    case 'pegboard':
+      return boardPegsFor(meta);
+    case 'tile-sheet':
+      return sheetSideFor(meta);
+    default:
+      return 10;
+  }
+}
+
+/**
+ * Cells per board or sheet side, for "2 x 2 boards" readouts: pegs for fuse
+ * beads, tiles per sheet for mosaics, null for crafts without boards.
+ */
+export function boardSideFor(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs' | 'tileSizeMm'>,
+): number | null {
+  return craftProfile(type).boardGuides ? boldLineInterval(type, meta) : null;
+}
+
+/** How the tile view draws a mosaic: grout colour and the grout's share of a cell. */
+export interface TileStyle {
+  groutColor: string;
+  groutFraction: number;
+}
+
+/**
+ * Tile view settings for a mosaic (its grout gap; the grout colour can be
+ * overridden by the viewer's choice). Null for crafts not sized by tile.
+ */
+export function tileStyleFor(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'tileSizeMm' | 'groutMm' | 'groutColor'>,
+  groutColor?: GroutColor,
+): TileStyle | null {
+  if (craftProfile(type).sizing !== 'tile-size') return null;
+  const settings = mosaicSettings(meta);
+  return {
+    groutColor: GROUT_COLOR_HEX[groutColor ?? settings.groutColor],
+    groutFraction: groutFraction(settings.tileSizeMm, settings.groutMm),
+  };
+}
+
+/** Grout gap in mm for the size readout (0 for crafts without grout). */
+export function groutMmFor(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'tileSizeMm' | 'groutMm'>,
+): number {
+  return craftProfile(type).sizing === 'tile-size' ? mosaicSettings(meta).groutMm : 0;
 }
 
 /**
@@ -206,7 +269,7 @@ export function patternStitch(
 
 /**
  * Shown wherever the palette's colours only stand in for the real material
- * (knitting yarn, seed beads).
+ * (knitting and crochet yarn, seed beads, mosaic tiles, quilt fabric).
  */
 export function paletteNote(type: PatternType): string | null {
   return craftProfile(type).paletteNote ?? null;
@@ -227,14 +290,21 @@ export function renderModesFor(
  * The physical unit a pattern is measured in: drill size (mm) for diamond,
  * bead size (mm, from the bead line) for fuse beads, stitches per 10 cm for
  * knitting (rows come from `gaugeFor`), canvas mesh (holes per inch) for
- * canvas crafts, a seed bead's width as charted (mm) for bead weaving,
- * fabric count otherwise.
+ * canvas crafts, a seed bead's width as charted (mm) for bead weaving, tile
+ * size (mm, without grout) for mosaics, finished square (inches) for pixel
+ * quilts, fabric count otherwise.
  */
 export function physicalUnit(
   type: PatternType,
   meta: Pick<
     PatternMeta,
-    'fabricCount' | 'drillSizeMm' | 'beadCatalogueId' | 'meshCount' | 'beadStitch'
+    | 'fabricCount'
+    | 'drillSizeMm'
+    | 'beadCatalogueId'
+    | 'meshCount'
+    | 'beadStitch'
+    | 'tileSizeMm'
+    | 'quiltSquareIn'
   > &
     Partial<Pick<PatternMeta, 'stitchGauge' | 'rowGauge'>>,
   defaults: SizingDefaults,
@@ -246,6 +316,10 @@ export function physicalUnit(
       return canvasMesh(type, meta.meshCount) ?? defaults.fabricCount;
     case 'seed-bead':
       return seedBeadCellMm(type, meta.beadStitch)?.width ?? 1;
+    case 'tile-size':
+      return mosaicSettings(meta).tileSizeMm;
+    case 'quilt-square':
+      return quiltSquareFor(meta);
     case 'drill-size':
       return meta.drillSizeMm ?? defaults.drillSizeMm;
     case 'bead-line':
@@ -255,13 +329,23 @@ export function physicalUnit(
   }
 }
 
-/** Fuse-bead choices (the mesh for canvas crafts, the stitch for bead weaving) for a new pattern. */
-export interface BeadSizing {
+/**
+ * Craft-specific choices for a new pattern: bead line and board, canvas mesh,
+ * bead-weaving stitch, tile and grout, quilt square size.
+ */
+export interface CraftSizing {
   beadCatalogueId?: string;
   boardPegs?: number;
   meshCount?: number;
   beadStitch?: BeadStitch;
+  tileSizeMm?: number;
+  groutMm?: number;
+  groutColor?: GroutColor;
+  quiltSquareIn?: number;
 }
+
+/** The old name for CraftSizing (fuse beads came first). */
+export type BeadSizing = CraftSizing;
 
 /** Knitting choices for a new pattern. */
 export interface KnitSizing {
@@ -274,7 +358,7 @@ export interface KnitSizing {
 export function sizingMeta(
   type: PatternType,
   sizing: SizingDefaults,
-  beads?: BeadSizing,
+  beads?: CraftSizing,
   knit?: KnitSizing,
 ): Pick<
   PatternMeta,
@@ -287,6 +371,10 @@ export function sizingMeta(
   | 'stitchGauge'
   | 'rowGauge'
   | 'knitMethod'
+  | 'tileSizeMm'
+  | 'groutMm'
+  | 'groutColor'
+  | 'quiltSquareIn'
 > {
   switch (craftProfile(type).sizing) {
     case 'gauge': {
@@ -302,6 +390,10 @@ export function sizingMeta(
       return { meshCount: canvasMesh(type, beads?.meshCount) ?? undefined };
     case 'seed-bead':
       return { beadStitch: craftStitch(type, beads?.beadStitch)?.id };
+    case 'tile-size':
+      return mosaicSettings(beads ?? {});
+    case 'quilt-square':
+      return { quiltSquareIn: quiltSquareFor(beads ?? {}) };
     case 'drill-size':
       return { drillSizeMm: sizing.drillSizeMm };
     case 'bead-line': {
@@ -346,7 +438,8 @@ export function hasMirrorView(type: PatternType): boolean {
  * pegboard (fuse beads): crafts that show board guides are built on boards.
  */
 export function printsBoardPages(type: PatternType): boolean {
-  return craftProfile(type).boardGuides;
+  // Mosaics (#40) also draw guides, at tile-sheet edges, but have no pegboards.
+  return craftProfile(type).boardGuides === 'pegboard';
 }
 
 /**

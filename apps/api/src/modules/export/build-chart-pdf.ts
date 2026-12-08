@@ -29,6 +29,7 @@ import {
   wordChart,
 } from '@hobbygrid/types';
 
+import { chartBoldEvery, drawCraftPages } from './build-craft-pages';
 import {
   type AxisSpan,
   type ChartPage,
@@ -167,7 +168,9 @@ export function symbolsMissingFromChartFont(symbols: readonly string[]): string[
 /**
  * Tiled, printable PDF chart on A4 or US Letter: one page per tile (grid +
  * row/col rulers, bold every 10 like the editor), then a colour key and
- * materials page. Each cell shows its palette symbol, drawn with an
+ * materials page, then any pages the craft adds (#40: a sheet map for
+ * mosaics; cutting list and piecing order for pixel quilts). Bold lines fall
+ * every 10 cells, or at each tile sheet's edge for mosaics. Each cell shows its palette symbol, drawn with an
  * embedded DejaVu Sans (pdfkit subsets it, so only the glyphs used are
  * stored), in black or white over the thread colour - the symbol carries the
  * meaning, so the chart still reads when printed in black and white. A
@@ -240,6 +243,12 @@ export async function buildChartPdf(
       addPage();
       drawRowInstructions(doc, spec, pattern, decoded, addPage);
     }
+
+    drawCraftPages(doc, pattern, decoded, counts, {
+      width: spec.width,
+      margin: spec.margin,
+      addPage,
+    });
 
     doc.end();
   });
@@ -369,12 +378,13 @@ function drawTilePage(
     }
   }
 
+  const boldEvery = chartBoldEvery(pattern);
   const tileWidthPt = (columns.end - columns.start) * cw;
   const tileHeightPt = (rows.end - rows.start) * ch;
   drawPartialStitches(doc, pattern, geometry);
   drawBackstitches(doc, pattern, geometry);
   for (let x = columns.start; x <= columns.end; x++) {
-    const bold = x % 10 === 0;
+    const bold = x % boldEvery === 0;
     const px = originX + (x - columns.start) * cw;
     doc
       .lineWidth(bold ? 0.75 : 0.25)
@@ -384,7 +394,7 @@ function drawTilePage(
       .stroke();
   }
   for (let y = rows.start; y <= rows.end; y++) {
-    const bold = y % 10 === 0;
+    const bold = y % boldEvery === 0;
     const py = originY + (y - rows.start) * ch;
     doc
       .lineWidth(bold ? 0.75 : 0.25)

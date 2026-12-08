@@ -178,6 +178,25 @@ describe('ConversionsService', () => {
       });
       expect(cross).not.toHaveProperty('filetThreshold');
     });
+
+    it('keeps tile and quilt sizes only for the craft they belong to', async () => {
+      const sizes = { tileSizeMm: 10, groutMm: 1, quiltSquareIn: 2.5 };
+      const paramsFor = async (targetType: 'mosaic' | 'pixel_quilt' | 'cross_stitch') => {
+        prisma.project.findUnique.mockResolvedValueOnce({ id: 'proj-1', userId: 'user-1' });
+        prisma.conversionJob.create.mockResolvedValueOnce({ id: 'job-1' });
+        await service.create('user-1', { ...dto, ...sizes, targetType }, file);
+        return prisma.conversionJob.create.mock.calls.at(-1)[0].data.params;
+      };
+      const mosaic = await paramsFor('mosaic');
+      expect(mosaic).toMatchObject({ tileSizeMm: 10, groutMm: 1 });
+      expect(mosaic.quiltSquareIn).toBeUndefined();
+      const quilt = await paramsFor('pixel_quilt');
+      expect(quilt.quiltSquareIn).toBe(2.5);
+      expect(quilt.tileSizeMm).toBeUndefined();
+      const stitch = await paramsFor('cross_stitch');
+      expect(stitch.tileSizeMm).toBeUndefined();
+      expect(stitch.quiltSquareIn).toBeUndefined();
+    });
   });
 
   describe('findOne', () => {

@@ -62,6 +62,12 @@ export class ConversionsService {
       ...(craftProfile(dto.targetType).converter.twoLevel && dto.filetThreshold !== undefined
         ? { filetThreshold: dto.filetThreshold }
         : {}),
+      ...(craftProfile(dto.targetType).sizing === 'tile-size'
+        ? { tileSizeMm: dto.tileSizeMm, groutMm: dto.groutMm }
+        : {}),
+      ...(craftProfile(dto.targetType).sizing === 'quilt-square'
+        ? { quiltSquareIn: dto.quiltSquareIn }
+        : {}),
     };
 
     const conversionJob = await this.prisma.conversionJob.create({

@@ -37,9 +37,18 @@ export interface CraftProfile {
    * by the drill's size in mm, by the bead line's bead size in mm, by the
    * knitter's gauge (stitches and rows per 10 cm), by the canvas mesh
    * (holes per inch, see `canvas`) or by the seed bead's width and height in
-   * mm (`seedBead`).
+   * mm (`seedBead`), by tile size plus grout gap in mm (mosaics), or by the
+   * finished fabric square in inches (pixel quilts).
    */
-  sizing: 'fabric-count' | 'drill-size' | 'bead-line' | 'gauge' | 'canvas-mesh' | 'seed-bead';
+  sizing:
+    | 'fabric-count'
+    | 'drill-size'
+    | 'bead-line'
+    | 'gauge'
+    | 'canvas-mesh'
+    | 'seed-bead'
+    | 'tile-size'
+    | 'quilt-square';
   /** Canvas crafts (sizing 'canvas-mesh'): the meshes sold and the usual one. */
   canvas?: CanvasSizing;
   /** Seed-bead crafts: the bead the chart is drawn for, as it sits in the default stitch. */
@@ -109,8 +118,17 @@ export interface CraftProfile {
   colourNote?: string;
   /** The view a pattern opens in; `edit` and `read` differ only for cross-stitch. */
   view: { edit: CraftView; read: CraftView };
-  /** Bold guide lines at each pegboard edge instead of every 10 cells. */
-  boardGuides: boolean;
+  /**
+   * Bold guide lines at each pegboard edge (fuse beads) or each tile sheet's
+   * edge (mosaics) instead of every 10 cells; false for the usual 10.
+   */
+  boardGuides: false | 'pegboard' | 'tile-sheet';
+  /**
+   * Extra sections the chart PDF and the pattern page add for this craft: a
+   * sheet map (which tiles go on which sheet), the fabric cutting list, and
+   * the row-by-row piecing order.
+   */
+  chartPages?: readonly ChartPage[];
   /** Half and quarter stitches can be drawn. */
   partialStitches: boolean;
   /**
@@ -138,8 +156,12 @@ export interface CraftProfile {
      * flat colours must make areas big enough to paint, not facial shading.
      */
     focusFacesByDefault: boolean;
-    /** Colours the converter starts with; 24 when not set. */
-    defaultColorCount?: number;
+    /**
+     * Colours the converter starts with. Few for crafts where every extra
+     * colour is another sheet of tiles or another fabric to buy (or, for
+     * latch hook, another colour of pre-cut yarn).
+     */
+    defaultColorCount: number;
     /**
      * Cleanup also repaints areas smaller than this many cells into a
      * neighbour (beyond removing lone cells), for crafts where small specks
@@ -165,7 +187,9 @@ export interface CraftProfile {
       | 'paints'
       | 'yarns'
       | 'canvas-yarn'
-      | 'rug-yarn';
+      | 'rug-yarn'
+      | 'tiles'
+      | 'fabric';
     /** What the counts in the yarn list are, e.g. "stitches", "tiles", "filled blocks". */
     countLabel: string;
     /**
@@ -173,7 +197,7 @@ export interface CraftProfile {
      * knitting yarn). Needlepoint yarn is estimated by length (yards);
      * latch-hook yarn is bought in packs of pre-cut pieces.
      */
-    unit: 'skein' | 'bag' | 'pack' | 'yard' | 'gram' | null;
+    unit: 'skein' | 'bag' | 'pack' | 'yard' | 'gram' | 'sheet' | null;
     columnLabel: MaterialColumnLabel | null;
     /** Sold by weight: pieces per unit (seed beads per gram). */
     perUnit?: number;
@@ -196,7 +220,14 @@ export interface CraftStitch {
 }
 
 export type MaterialColumnLabel =
-  'Skeins' | 'Drill bags' | 'Bead packs' | 'Yarn (yards)' | 'Yarn packs' | 'Grams';
+  | 'Skeins'
+  | 'Drill bags'
+  | 'Bead packs'
+  | 'Yarn (yards)'
+  | 'Yarn packs'
+  | 'Grams'
+  | 'Tile sheets'
+  | 'Yards';
 
 /** How a canvas craft is sized: holes per inch, and the bare canvas left around the design. */
 export interface CanvasSizing {
@@ -209,7 +240,15 @@ export interface CanvasSizing {
 
 /** Ways a grid can be drawn by default (a subset of the editor's render modes). */
 export type CraftView =
-  'block' | 'symbol' | 'diamond' | 'bead' | 'pile' | 'seed-bead' | 'paint-by-number' | 'filet';
+  | 'block'
+  | 'symbol'
+  | 'diamond'
+  | 'bead'
+  | 'pile'
+  | 'seed-bead'
+  | 'paint-by-number'
+  | 'filet'
+  | 'tile';
 
 /** Colours the converter starts with unless the craft says otherwise. */
 export const DEFAULT_COLOR_COUNT = 24;
@@ -229,7 +268,7 @@ const STRANDED_COTTON_REFERENCE =
  */
 export const DELICA_11 = { name: 'Delica 11/0', widthMm: 1.3, heightMm: 1.6, perGram: 200 };
 
-export type CellNoun = 'Stitches' | 'Drills' | 'Beads' | 'Knots' | 'Tiles' | 'Blocks';
+export type CellNoun = 'Stitches' | 'Drills' | 'Beads' | 'Knots' | 'Tiles' | 'Blocks' | 'Squares';
 
 /** See `CraftProfile.instructions`. */
 export interface CraftInstructions {
@@ -239,6 +278,11 @@ export interface CraftInstructions {
   /** Stitch named in each step ("4 sc in A"), or null to just count ("4 A"). */
   stitch: string | null;
 }
+
+export type ChartPage = 'sheet-map' | 'cutting-list' | 'piecing-order';
+
+const DMC_AS_REFERENCE = (material: string, pieces: string) =>
+  `Colours are DMC thread colours, used as a colour reference: there is no openly licensed ${material} colour chart. Match ${pieces} to the swatches by eye, or convert with your own colour set.`;
 
 const CROCHET_NOTE = 'DMC colours are a colour reference: choose any yarn in a similar shade.';
 
@@ -289,6 +333,7 @@ const CROCHET_PROFILES: Readonly<
       paintRegions: false,
       focusFacesByDefault: true,
       twoLevel: null,
+      defaultColorCount: 24,
     },
     shopping: { group: 'yarns', unit: null, columnLabel: null, countLabel: 'tiles' },
   },
@@ -336,6 +381,7 @@ const CROCHET_PROFILES: Readonly<
       paintRegions: false,
       focusFacesByDefault: true,
       twoLevel: null,
+      defaultColorCount: 24,
     },
     shopping: { group: 'yarns', unit: null, columnLabel: null, countLabel: 'stitches' },
   },
@@ -376,6 +422,7 @@ const CROCHET_PROFILES: Readonly<
       paintRegions: false,
       focusFacesByDefault: true,
       twoLevel: { threadCode: 'White' },
+      defaultColorCount: 24,
     },
     shopping: { group: 'yarns', unit: null, columnLabel: null, countLabel: 'filled blocks' },
   },
@@ -415,6 +462,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       paintRegions: false,
       focusFacesByDefault: true,
       twoLevel: null,
+      defaultColorCount: 24,
     },
     shopping: { group: 'threads', unit: 'skein', columnLabel: 'Skeins', countLabel: 'stitches' },
   },
@@ -447,6 +495,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       paintRegions: true,
       focusFacesByDefault: false,
       twoLevel: null,
+      defaultColorCount: 24,
     },
     shopping: { group: 'paints', unit: null, columnLabel: null, countLabel: 'cells' },
   },
@@ -479,6 +528,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       paintRegions: false,
       focusFacesByDefault: true,
       twoLevel: null,
+      defaultColorCount: 24,
     },
     shopping: { group: 'drills', unit: 'bag', columnLabel: 'Drill bags', countLabel: 'drills' },
   },
@@ -501,7 +551,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     tooManyColorsAdvice: null,
     colorLimit: null,
     view: { edit: 'bead', read: 'bead' },
-    boardGuides: true,
+    boardGuides: 'pegboard',
     partialStitches: false,
     mirrorView: true,
     converter: {
@@ -511,6 +561,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       paintRegions: false,
       focusFacesByDefault: true,
       twoLevel: null,
+      defaultColorCount: 24,
     },
     shopping: { group: 'beads', unit: 'pack', columnLabel: 'Bead packs', countLabel: 'beads' },
   },
@@ -558,6 +609,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       paintRegions: false,
       focusFacesByDefault: true,
       twoLevel: null,
+      defaultColorCount: 24,
     },
     shopping: { group: 'yarns', unit: null, columnLabel: null, countLabel: 'stitches' },
   },
@@ -596,6 +648,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       paintRegions: false,
       focusFacesByDefault: true,
       twoLevel: null,
+      defaultColorCount: 24,
     },
     shopping: {
       group: 'canvas-yarn',
@@ -687,6 +740,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       paintRegions: false,
       focusFacesByDefault: true,
       twoLevel: null,
+      defaultColorCount: 24,
     },
     shopping: {
       group: 'seedBeads',
@@ -698,6 +752,81 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     },
   },
   ...CROCHET_PROFILES,
+
+  mosaic: {
+    type: 'mosaic',
+    label: 'Mosaic',
+    shortLabel: 'Mosaic',
+    cellNoun: 'Tiles',
+    family: null,
+    verb: 'place',
+    sizing: 'tile-size',
+    palette: 'dmc',
+    paletteNote: DMC_AS_REFERENCE('tile', 'tiles'),
+    // Square tiles with the grout showing between them, both ways.
+    defaultGauge: null,
+    gaugeLabels: null,
+    cellAspect: 1,
+    instructions: null,
+    colorworkChecks: null,
+    tooManyColorsAdvice: null,
+    colorLimit: null,
+    allowsCustomColors: true,
+    view: { edit: 'tile', read: 'tile' },
+    boardGuides: 'tile-sheet',
+    chartPages: ['sheet-map'],
+    partialStitches: false,
+    mirrorView: false,
+    converter: {
+      // Solid areas: a blended tile is still one whole tile of one colour,
+      // and every lone colour is another sheet to buy, so blending starts
+      // off, cleanup stays on and few colours are used.
+      defaultDither: 'none',
+      allowsDither: true,
+      placedPieceByPiece: false,
+      paintRegions: false,
+      focusFacesByDefault: true,
+      twoLevel: null,
+      defaultColorCount: 12,
+    },
+    shopping: { group: 'tiles', unit: 'sheet', columnLabel: 'Tile sheets', countLabel: 'tiles' },
+  },
+  pixel_quilt: {
+    type: 'pixel_quilt',
+    label: 'Pixel quilt',
+    shortLabel: 'Pixel Quilt',
+    cellNoun: 'Squares',
+    family: null,
+    verb: 'stitch',
+    sizing: 'quilt-square',
+    palette: 'dmc',
+    paletteNote: DMC_AS_REFERENCE('fabric', 'fabrics'),
+    defaultGauge: null,
+    gaugeLabels: null,
+    cellAspect: 1,
+    instructions: null,
+    colorworkChecks: null,
+    tooManyColorsAdvice: null,
+    colorLimit: null,
+    allowsCustomColors: true,
+    view: { edit: 'block', read: 'block' },
+    boardGuides: false,
+    chartPages: ['cutting-list', 'piecing-order'],
+    partialStitches: false,
+    mirrorView: false,
+    converter: {
+      // Every colour is another fabric to buy and every lone square more
+      // seams, so: no blending, cleanup on, few colours.
+      defaultDither: 'none',
+      allowsDither: true,
+      placedPieceByPiece: false,
+      paintRegions: false,
+      focusFacesByDefault: true,
+      twoLevel: null,
+      defaultColorCount: 12,
+    },
+    shopping: { group: 'fabric', unit: 'yard', columnLabel: 'Yards', countLabel: 'squares' },
+  },
 };
 
 /** A craft family (crochet) and its styles, or a single craft, as offered on screens. */

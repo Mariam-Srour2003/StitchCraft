@@ -11,7 +11,7 @@ import {
   Min,
 } from 'class-validator';
 
-import { BEAD_CATALOGUE_IDS } from '@hobbygrid/color';
+import { BEAD_CATALOGUE_IDS, MOSAIC_TILE_SIZES_MM, QUILT_SQUARE_SIZES_IN } from '@hobbygrid/color';
 import {
   BEAD_STITCH_VALUES,
   BeadStitch,
@@ -125,4 +125,24 @@ export class CreateConversionDto {
   @Min(0)
   @Max(255)
   filetThreshold?: number;
+
+  /** Tile mosaics: tile side in mm. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn(MOSAIC_TILE_SIZES_MM)
+  tileSizeMm?: number;
+
+  /** Tile mosaics: grout gap in mm. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(10)
+  groutMm?: number;
+
+  /** Pixel quilts: finished square side in inches. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn(QUILT_SQUARE_SIZES_IN)
+  quiltSquareIn?: number;
 }

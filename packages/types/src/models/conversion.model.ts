@@ -54,6 +54,12 @@ export interface ConversionParams {
    * pixels darker than it become filled blocks. Unset means automatic (Otsu).
    */
   filetThreshold?: number;
+  /** Tile mosaics only: tile side in mm. */
+  tileSizeMm?: number;
+  /** Tile mosaics only: grout gap in mm. */
+  groutMm?: number;
+  /** Pixel quilts only: finished square side in inches. */
+  quiltSquareIn?: number;
 }
 
 export interface ConversionJob {

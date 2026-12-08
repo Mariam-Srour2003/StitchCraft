@@ -226,6 +226,50 @@ describe('GridRenderingService', () => {
     expect(thinStrokes.length).toBeGreaterThan(0);
   });
 
+  describe('tile mode (mosaics)', () => {
+    it('fills the cell with grout, then the tile inset by half the gap each side', () => {
+      const { ctx, fillRectCalls } = createMockCtx();
+      service.renderAll(
+        ctx,
+        baseParams({
+          mode: 'tile',
+          grid: [Int16Array.from([0])],
+          width: 1,
+          cellSize: 22,
+          tile: { groutColor: '#2b2927', groutFraction: 2 / 22 },
+        }),
+      );
+      // 20 mm tile + 2 mm grout at 22 px a cell: 1 px of grout each side.
+      expect(fillRectCalls).toContainEqual({ x: 0, y: 0, w: 22, h: 22, fillStyle: '#2b2927' });
+      const tile = fillRectCalls.find((c) => c.fillStyle === '#FF0000');
+      expect(tile?.x).toBeCloseTo(1);
+      expect(tile?.w).toBeCloseTo(20);
+    });
+
+    it('draws only the bold sheet edges, not thin lines over the grout', () => {
+      const { ctx, strokeCalls } = createMockCtx();
+      service.renderAll(
+        ctx,
+        baseParams({
+          mode: 'tile',
+          width: 16,
+          height: 1,
+          grid: [new Int16Array(16).fill(0)],
+          boldEvery: 15,
+        }),
+      );
+      expect(strokeCalls.filter((c) => c.strokeStyle === theme.gridLine)).toHaveLength(0);
+      // Columns 0 and 15, rows 0 (row 1 is not a multiple of 15).
+      expect(strokeCalls.filter((c) => c.strokeStyle === theme.gridLineBold)).toHaveLength(3);
+    });
+
+    it('falls back to mid-grey grout without settings', () => {
+      const { ctx, fillRectCalls } = createMockCtx();
+      service.renderAll(ctx, baseParams({ mode: 'tile', grid: [Int16Array.from([1])], width: 1 }));
+      expect(fillRectCalls[0].fillStyle).toBe('#9b9893');
+    });
+  });
+
   describe('stitching, highlight, centre and paint-by-number', () => {
     const base = (overrides: Partial<GridRenderParams> = {}): GridRenderParams => ({
       grid: [Int16Array.from([0, 1]), Int16Array.from([0, 0])],

@@ -134,4 +134,34 @@ describe('SizeReadout', () => {
 
     expect(fixture.nativeElement.textContent).not.toContain('margin');
   });
+
+  it('sizes mosaics by tile plus grout and counts tile sheets', () => {
+    fixture.componentRef.setInput('type', 'mosaic');
+    fixture.componentRef.setInput('width', 30);
+    fixture.componentRef.setInput('height', 20);
+    fixture.componentRef.setInput('unitSize', 20);
+    fixture.componentRef.setInput('groutMm', 2);
+    fixture.componentRef.setInput('boardPegs', 15);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('30 × 20 tiles');
+    expect(text).toContain('66.0 × 44.0 cm');
+    expect(text).toContain('20mm tiles + 2mm grout');
+    expect(text).toContain('2 × 2 sheets of 15 × 15 tiles');
+  });
+
+  it('sizes pixel quilts by the finished square and names the cut size', () => {
+    fixture.componentRef.setInput('type', 'pixel_quilt');
+    fixture.componentRef.setInput('width', 40);
+    fixture.componentRef.setInput('height', 30);
+    fixture.componentRef.setInput('unitSize', 2);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('40 × 30 squares');
+    expect(text).toContain('80.0" × 60.0"');
+    expect(text).toContain('2" finished squares (cut 2½")');
+    expect(text).not.toContain('sheet');
+  });
 });

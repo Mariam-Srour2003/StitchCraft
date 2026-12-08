@@ -14,10 +14,13 @@ import {
   c2cRowStarts,
   colorLetter,
   estimateMaterial,
+  GROUT_COLOR_HEX,
   materialColumnLabel,
+  mosaicSettings,
+  quiltSquareFor,
   writtenInstructions,
 } from '@hobbygrid/color';
-import type { KnitMethod, Pattern } from '@hobbygrid/types';
+import type { GroutColor, KnitMethod, Pattern } from '@hobbygrid/types';
 import {
   catalogueLabel,
   backstitchLengthByIndex,
@@ -29,9 +32,10 @@ import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { ColorSetsApiService } from '@app/data-access/color-sets-api.service';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
+import { quiltGuide, sheetGuide } from '@app/domain/pattern/craft-guides';
 import type { RenderMode } from '@app/domain/pattern/pattern-rules';
 import {
-  boardPegsFor,
+  boardSideFor,
   boldLineInterval,
   cellAspectFor,
   cellNoun,
@@ -39,6 +43,7 @@ import {
   gaugeFor,
   hasMirrorView,
   instructionsSpec,
+  groutMmFor,
   paletteNote,
   PATTERN_TYPE_LABELS,
   patternLattice,
@@ -46,7 +51,7 @@ import {
   physicalUnit,
   renderModesFor,
   stitchOptions,
-  usesBeads,
+  tileStyleFor,
 } from '@app/domain/pattern/pattern-rules';
 import { hoursRemaining, patternStats } from '@app/domain/pattern/pattern-stats';
 import { decodeProgress } from '@app/domain/pattern/progress';
@@ -71,6 +76,7 @@ const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
   { value: 'pile', label: 'Pile' },
   { value: 'seed-bead', label: 'Beads' },
   { value: 'number', label: 'Numbers' },
+  { value: 'tile', label: 'Tile' },
   { value: 'paint-by-number', label: 'Paint #' },
   { value: 'filet', label: 'Filet' },
 ];
@@ -78,6 +84,12 @@ const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
 const KNIT_METHOD_OPTIONS: SegmentedToggleOption<KnitMethod>[] = [
   { value: 'flat', label: 'Flat' },
   { value: 'round', label: 'In the round' },
+];
+
+const GROUT_OPTIONS: SegmentedToggleOption<GroutColor>[] = [
+  { value: 'white', label: 'White' },
+  { value: 'grey', label: 'Grey' },
+  { value: 'black', label: 'Black' },
 ];
 
 /**
@@ -122,6 +134,8 @@ export class PatternViewComponent {
       ? VIEW_MODES.filter((o) => allowed.includes(o.value))
       : VIEW_MODES.filter((o) => o.value !== 'seed-bead' && o.value !== 'number');
   });
+  protected readonly groutOptions = GROUT_OPTIONS;
+  protected readonly groutHex = GROUT_COLOR_HEX;
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
   protected readonly cellNoun = cellNoun;
 
@@ -158,6 +172,8 @@ export class PatternViewComponent {
     const p = this.pattern();
     return p ? paletteNote(p.type) : null;
   });
+  /** Mosaics: grout colour the tile view shows (starts from the pattern's own). */
+  protected readonly groutColor = signal<GroutColor>('grey');
 
   protected readonly grid = computed(() => {
     const p = this.pattern();
@@ -256,10 +272,35 @@ export class PatternViewComponent {
     return p ? hasMirrorView(p.type) : false;
   });
 
-  /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
+  /** Pegs along a pegboard (fuse beads) or tiles along a sheet (mosaics); null otherwise. */
   protected readonly boardPegs = computed(() => {
     const p = this.pattern();
-    return p && usesBeads(p.type) ? boardPegsFor(p.meta) : null;
+    return p ? boardSideFor(p.type, p.meta) : null;
+  });
+
+  /** Mosaics: grout gap for the size readout. */
+  protected readonly groutMm = computed(() => {
+    const p = this.pattern();
+    return p ? groutMmFor(p.type, p.meta) : 0;
+  });
+
+  /** Mosaics: how the tile view draws the grout, in the chosen colour; null otherwise. */
+  protected readonly tileStyle = computed(() => {
+    const p = this.pattern();
+    return p ? tileStyleFor(p.type, p.meta, this.groutColor()) : null;
+  });
+
+  /** Mosaics: the sheet map. */
+  protected readonly sheetGuide = computed(() => {
+    const p = this.pattern();
+    return p ? sheetGuide(p, this.grid()) : null;
+  });
+
+  /** Pixel quilts: cutting list and piecing order. */
+  protected readonly quiltGuide = computed(() => {
+    const p = this.pattern();
+    const stats = this.stats();
+    return p && stats ? quiltGuide(p, this.grid(), stats.perColor) : null;
   });
 
   protected readonly buyLabel = computed(() => {
@@ -285,6 +326,8 @@ export class PatternViewComponent {
             strands: this.settings.strands(),
             backstitchLength: lineLengths[i],
             partialStitches: partials[i],
+            tileSizeMm: mosaicSettings(p.meta).tileSizeMm,
+            quiltSquareIn: quiltSquareFor(p.meta),
           })?.quantity,
         }))
         // Colors used only for backstitch or partial stitches still belong in the legend.
@@ -311,6 +354,7 @@ export class PatternViewComponent {
       this.pattern.set(pattern);
       this.mode.set(defaultRenderMode(pattern.type, 'read'));
       this.knitMethod.set(pattern.meta.knitMethod ?? 'flat');
+      this.groutColor.set(mosaicSettings(pattern.meta).groutColor);
     } catch {
       this.notFound.set(true);
     } finally {

@@ -44,13 +44,14 @@ import { measureText, SUPPORTED_CHARACTERS } from '@app/domain/grid/pixel-font';
 import { Symmetry } from '@app/domain/grid/shapes';
 import {
   beadCatalogueFor,
-  boardPegsFor,
+  boardSideFor,
   boldLineInterval,
   cellAspectFor,
   cellNoun,
   colorworkChecks,
   countsConfetti,
   gaugeFor,
+  groutMmFor,
   hasPartialStitches,
   colorLimit,
   gaugeLabels,
@@ -61,6 +62,7 @@ import {
   physicalUnit,
   printsBoardPages,
   renderModesFor,
+  tileStyleFor,
   usesBeads,
 } from '@app/domain/pattern/pattern-rules';
 import {
@@ -132,6 +134,7 @@ const MODE_OPTIONS: SegmentedToggleOption<RenderMode>[] = [
   { value: 'bead', label: 'Bead' },
   { value: 'pile', label: 'Pile' },
   { value: 'seed-bead', label: 'Seed bead' },
+  { value: 'tile', label: 'Tile' },
   { value: 'symbol', label: 'Symbol' },
   { value: 'number', label: 'Number' },
   { value: 'paint-by-number', label: 'Paint #' },
@@ -305,10 +308,14 @@ export class EditorComponent {
     })),
   );
 
-  /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
-  protected readonly boardPegs = computed(() =>
-    usesBeads(this.store.type()) ? boardPegsFor(this.store.meta()) : null,
-  );
+  /** Pegs along a pegboard (fuse beads) or tiles along a sheet (mosaics); null otherwise. */
+  protected readonly boardPegs = computed(() => boardSideFor(this.store.type(), this.store.meta()));
+
+  /** Mosaics: grout gap for the size readout. */
+  protected readonly groutMm = computed(() => groutMmFor(this.store.type(), this.store.meta()));
+
+  /** Mosaics: how the tile view draws the grout. */
+  protected readonly tileStyle = computed(() => tileStyleFor(this.store.type(), this.store.meta()));
 
   /**
    * Fuse beads: will it hold together once ironed? Beads fuse only where

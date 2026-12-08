@@ -83,6 +83,18 @@
               ><span class="sc-stat__label">Bead packs</span>
             </div>
           }
+          @if (list().tiles.length > 0) {
+            <div class="sc-stat">
+              <span class="sc-stat__value">{{ totals().sheets }}</span
+              ><span class="sc-stat__label">Tile sheets</span>
+            </div>
+          }
+          @if (list().fabric.length > 0) {
+            <div class="sc-stat">
+              <span class="sc-stat__value">{{ totals().yards }}</span
+              ><span class="sc-stat__label">Quilt fabric</span>
+            </div>
+          }
         </section>
 
         <section class="sc-card">
@@ -386,6 +398,80 @@
             <p class="sc-muted">
               One pre-cut piece per knot, plus 5% spare. Pack sizes vary by brand; the knot counts
               are exact. Colours are the closest stranded-cotton reference.
+            </p>
+          </section>
+        }
+
+        @if (list().tiles.length > 0) {
+          <section class="sc-card">
+            <h2>Mosaic tiles</h2>
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Tile colour</th>
+                  <th scope="col">Size</th>
+                  <th scope="col" class="sc-num">Tiles</th>
+                  <th scope="col" class="sc-num">Sheets</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of list().tiles; track line.key) {
+                  <tr>
+                    <td>
+                      <span class="sc-chip" [style.background]="line.hex"></span>
+                      {{ colourCode(line) }} {{ line.label }}
+                      <div class="sc-muted">{{ line.detail }}</div>
+                    </td>
+                    <td>{{ line.sizeLabel }}</td>
+                    <td class="sc-num">{{ line.count }}</td>
+                    <td class="sc-num">
+                      <strong>{{ line.needed }}</strong>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="sc-muted">
+              Includes 10% spare for cuts and breakage, in ~30 cm sheets. Colours are DMC thread
+              colours used as a reference: pick tiles to match by eye, or convert with your own
+              colour set.
+            </p>
+          </section>
+        }
+
+        @if (list().fabric.length > 0) {
+          <section class="sc-card">
+            <h2>Quilt fabric</h2>
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Fabric colour</th>
+                  <th scope="col">Square</th>
+                  <th scope="col" class="sc-num">Squares</th>
+                  <th scope="col" class="sc-num">Fabric</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of list().fabric; track line.key) {
+                  <tr>
+                    <td>
+                      <span class="sc-chip" [style.background]="line.hex"></span>
+                      {{ colourCode(line) }} {{ line.label }}
+                      <div class="sc-muted">{{ line.detail }}</div>
+                    </td>
+                    <td>{{ line.sizeLabel }} finished</td>
+                    <td class="sc-num">{{ line.count }}</td>
+                    <td class="sc-num">
+                      <strong>{{ formatYards(line.needed) }}</strong>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="sc-muted">
+              Strips cut across a 42" usable width of fabric (WOF), squares with ¼" seam allowance,
+              rounded up to 1/8 yard. Colours are DMC thread colours used as a reference: match
+              fabrics by eye, or convert with your own colour set.
             </p>
           </section>
         }

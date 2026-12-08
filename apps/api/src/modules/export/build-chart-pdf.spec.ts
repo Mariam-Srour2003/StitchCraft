@@ -88,6 +88,8 @@ function makePattern(overrides: Partial<Pattern> = {}): Pattern {
   };
 }
 
+const pageCount = (pdf: Buffer) => (pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length;
+
 describe('buildChartPdf', () => {
   it('produces a buffer starting with the PDF file signature', async () => {
     const buffer = await buildChartPdf(makePattern());
@@ -460,5 +462,69 @@ describe('buildChartPdf', () => {
         ),
       ).toBeNull();
     });
+  });
+
+  describe('mosaic', () => {
+    const mosaic = (width: number, height: number) =>
+      makePattern({
+        type: 'mosaic',
+        width,
+        height,
+        grid: encodeGrid(Array.from({ length: height }, () => new Array(width).fill(0))),
+        meta: { createdFrom: 'blank', tileSizeMm: 20, groutMm: 2 },
+      });
+
+    it('adds a sheet map page after the legend', async () => {
+      const pdf = await buildChartPdf(mosaic(4, 4));
+      // chart + legend + sheet map
+      expect(pageCount(pdf)).toBe(3);
+      const text = pdfText(pdf);
+      expect(text).toContain('Sheet map');
+      expect(text).toContain('A1: columns 1-4, rows 1-4');
+      // 16 tiles -> 18 with spare -> one 225-tile sheet
+      expect(text).toContain('16 tiles, 18 with 10% spare = 1 sheet');
+      expect(text).toMatch(/DMC thread colours, used as a colour reference/);
+    });
+
+    it('numbers sheet sections A1, A2 ... B1 across a larger design', async () => {
+      const text = pdfText(await buildChartPdf(mosaic(20, 20)));
+      // 20 mm tiles: 15 x 15 per sheet -> 2 x 2 sections
+      for (const label of ['A1: columns 1-15, rows 1-15', 'A2: columns 16-20', 'B1', 'B2'])
+        expect(text).toContain(label);
+    });
+  });
+
+  describe('pixel quilt', () => {
+    it('adds a cutting list and a piecing order page', async () => {
+      const pattern = makePattern({
+        type: 'pixel_quilt',
+        width: 6,
+        height: 2,
+        palette: [
+          { index: 0, symbol: 'A', color: { hex: '#FF0000', rgb: { r: 255, g: 0, b: 0 } } },
+          { index: 1, symbol: 'B', color: { hex: '#0000FF', rgb: { r: 0, g: 0, b: 255 } } },
+        ],
+        grid: encodeGrid([
+          [0, 0, 1, 0, 0, 0],
+          [1, 1, 1, 1, 0, 0],
+        ]),
+        meta: { createdFrom: 'blank', quiltSquareIn: 2 },
+      });
+      const pdf = await buildChartPdf(pattern);
+      // chart + legend + cutting list + piecing order
+      expect(pageCount(pdf)).toBe(4);
+      const text = pdfText(pdf);
+      expect(text).toContain('Cutting list');
+      // 7 red squares at 2" finished: one 2½" strip (16 a strip) -> 1/8 yd
+      expect(text).toContain('cut 1 strip 2½" × WOF, subcut 7 squares - buy 1/8 yd');
+      expect(text).toContain('Piecing order');
+      expect(text).toContain('Row 1: #1 ×2, #2, #1 ×3');
+      expect(text).toContain('Row 2: #2 ×4, #1 ×2');
+      expect(text).toMatch(/Strip piecing: 4 runs/);
+    });
+  });
+
+  it('cross-stitch charts get no craft pages', async () => {
+    expect(pageCount(await buildChartPdf(makePattern()))).toBe(2);
   });
 });

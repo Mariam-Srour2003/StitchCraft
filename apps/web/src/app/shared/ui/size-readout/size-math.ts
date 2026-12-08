@@ -1,4 +1,4 @@
-import { craftProfile } from '@hobbygrid/color';
+import { craftProfile, tilePitchMm } from '@hobbygrid/color';
 import type { CellLattice, PatternType } from '@hobbygrid/types';
 import { latticeExtent, SQUARE_LATTICE } from '@hobbygrid/types';
 
@@ -19,6 +19,9 @@ const MM_PER_INCH = 25.4;
  * 10 cm, measured on the knitter's swatch. Seed beads size by the bead's
  * width as charted (`fabricCountOrDrillSizeMm`), with the lattice adding the
  * bead's height-to-width ratio and the half-bead stagger.
+ * Mosaics add the grout gap to every tile
+ * (cells x (tile + grout)); pixel quilts multiply by the finished square in
+ * inches (the cut squares are ½" bigger, but that goes into the seams).
  */
 export function computeFinishedSize(
   type: PatternType,
@@ -29,6 +32,8 @@ export function computeFinishedSize(
   rowsPer10cm?: number | null,
   /** Bead weaving: the staggered lattice and bead shape. */
   lattice: CellLattice = SQUARE_LATTICE,
+  /** Mosaics: grout gap in mm, added to every tile. */
+  groutMm = 0,
 ): FinishedSize | null {
   if (fabricCountOrDrillSizeMm <= 0) return null;
 
@@ -43,19 +48,29 @@ export function computeFinishedSize(
     return { cm, inches: { width: cm.width / 2.54, height: cm.height / 2.54 } };
   }
 
-  // Fabric and canvas are counted in cells per inch; drills and beads by their
-  // size in mm (seed beads: the lattice's extent, in bead widths).
+  // Fabric and canvas are counted in cells per inch; quilt squares are inches;
+  // drills, beads and tiles by their size in mm (seed beads: the lattice's
+  // extent, in bead widths; tiles: plus the grout gap).
   const perInch = sizing === 'fabric-count' || sizing === 'canvas-mesh';
   const extent = latticeExtent(lattice, gridWidth, gridHeight);
-  const inches = !perInch
+  const pitchMm =
+    sizing === 'tile-size'
+      ? tilePitchMm(fabricCountOrDrillSizeMm, groutMm)
+      : fabricCountOrDrillSizeMm;
+  const inches = perInch
     ? {
-        width: (extent.width * fabricCountOrDrillSizeMm) / MM_PER_INCH,
-        height: (extent.height * fabricCountOrDrillSizeMm) / MM_PER_INCH,
-      }
-    : {
         width: gridWidth / fabricCountOrDrillSizeMm,
         height: gridHeight / fabricCountOrDrillSizeMm,
-      };
+      }
+    : sizing === 'quilt-square'
+      ? {
+          width: gridWidth * fabricCountOrDrillSizeMm,
+          height: gridHeight * fabricCountOrDrillSizeMm,
+        }
+      : {
+          width: (extent.width * pitchMm) / MM_PER_INCH,
+          height: (extent.height * pitchMm) / MM_PER_INCH,
+        };
 
   return {
     inches,

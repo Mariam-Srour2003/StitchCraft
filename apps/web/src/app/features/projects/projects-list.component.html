@@ -159,6 +159,36 @@
               }
             </select>
           </label>
+        } @else if (newPatternSizing() === 'tile-size') {
+          <label>
+            Tile size
+            <select formControlName="tileSizeMm">
+              @for (size of tileSizes; track size) {
+                <option [ngValue]="size">{{ size }} mm</option>
+              }
+            </select>
+          </label>
+          <label>
+            Grout gap (mm)
+            <input type="number" min="0" max="10" step="0.5" formControlName="groutMm" />
+          </label>
+          <label>
+            Grout colour
+            <select formControlName="groutColor">
+              @for (colour of groutColors; track colour) {
+                <option [ngValue]="colour">{{ colour }}</option>
+              }
+            </select>
+          </label>
+        } @else if (newPatternSizing() === 'quilt-square') {
+          <label>
+            Square size
+            <select formControlName="quiltSquareIn">
+              @for (size of quiltSquares; track size.value) {
+                <option [ngValue]="size.value">{{ size.label }}</option>
+              }
+            </select>
+          </label>
         } @else {
           <label>
             Fabric count (Aida)

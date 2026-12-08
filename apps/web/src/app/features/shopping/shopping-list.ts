@@ -3,12 +3,21 @@ import {
   beadPacksNeeded,
   canvasMesh,
   craftProfile,
+  cuttingText,
   drillBagsNeeded,
   LATCH_HOOK_PIECES_PER_PACK,
   latchHookPacksNeeded,
   needlepointYarnYardsFraction,
   seedBeadGrams,
+  formatInches,
+  formatYards,
+  mosaicSettings,
+  quiltCutting,
+  quiltSquareFor,
   skeinFraction,
+  tileSheetsNeeded,
+  tilesPerSheet,
+  tilesWithSpare,
 } from '@hobbygrid/color';
 import type { DmcColor, Pattern } from '@hobbygrid/types';
 import { backstitchLengthByIndex, isDmcColor, partialThreadByIndex } from '@hobbygrid/types';
@@ -29,8 +38,15 @@ export interface ShoppingLine {
    * knit stitches, C2C tiles, filet filled blocks), largest first.
    */
   amounts: { label: string; count: number }[];
-  /** Skeins, bags, packs or (needlepoint) yards needed. */
+  /**
+   * Skeins, bags, packs, grams, tile sheets or needlepoint yards needed;
+   * yards (in 1/8s) of quilt fabric.
+   */
   needed: number;
+  /** Mosaics: tiles with spare and sheet size; quilts: how to cut the squares. */
+  detail?: string;
+  /** Mosaics and quilts: the tile or finished square size, e.g. "20 mm" or 2". */
+  sizeLabel?: string;
   owned: number;
   toBuy: number;
   /** Which selected patterns use it. */
@@ -62,6 +78,10 @@ export interface ShoppingList {
   canvasYarn: ShoppingLine[];
   /** Latch-hook yarn, in packs of pre-cut pieces (counts are knots). */
   rugYarn: ShoppingLine[];
+  /** Mosaic tiles, per tile size (a 10 mm and a 20 mm red are different tiles). */
+  tiles: ShoppingLine[];
+  /** Pixel-quilt fabric, per finished square size (they're cut into different strips). */
+  fabric: ShoppingLine[];
 }
 
 interface Accumulator {
@@ -76,6 +96,8 @@ interface Accumulator {
   /** Sold by weight: pieces per gram and spare share, from the craft profile. */
   perUnit?: number;
   spareFraction?: number;
+  /** Tile size (mm) for tiles, finished square (in) for fabric. */
+  size: number;
   patterns: Set<string>;
   beadCatalogueId: string | null;
 }
@@ -103,14 +125,30 @@ export function buildShoppingList(
     yarns: new Map<string, Accumulator>(),
     'canvas-yarn': new Map<string, Accumulator>(),
     'rug-yarn': new Map<string, Accumulator>(),
+    tiles: new Map<string, Accumulator>(),
+    fabric: new Map<string, Accumulator>(),
   };
 
   for (const pattern of patterns) {
     const stats = patternStats(pattern);
-    const shopping = craftProfile(pattern.type).shopping;
+    const profile = craftProfile(pattern.type);
+    const shopping = profile.shopping;
     const group = groups[shopping.group];
     const beadCatalogue = usesBeads(pattern.type) ? beadCatalogueFor(pattern.meta) : null;
     const beadLine = beadCatalogue?.line ?? null;
+    // Tiles and fabric squares of different sizes are bought (or cut) separately.
+    const size =
+      profile.sizing === 'tile-size'
+        ? mosaicSettings(pattern.meta).tileSizeMm
+        : profile.sizing === 'quilt-square'
+          ? quiltSquareFor(pattern.meta)
+          : 0;
+    const sizePrefix =
+      profile.sizing === 'tile-size'
+        ? `${size} mm `
+        : profile.sizing === 'quilt-square'
+          ? `${formatInches(size)}" `
+          : '';
     const fabricCount = pattern.meta.fabricCount ?? options.defaultFabricCount ?? 14;
     const mesh = canvasMesh(pattern.type, pattern.meta.meshCount);
     const lineLengths = backstitchLengthByIndex(pattern.meta.backstitches, pattern.palette.length);
@@ -124,13 +162,15 @@ export function buildShoppingList(
       const color = entry.color;
       const dmc = isDmcColor(color) ? color : null;
       // A colour from the user's own set is never the DMC thread or bead with the same code.
-      const key = dmc?.colorSet
-        ? `set:${dmc.colorSet.id} ${dmc.code || `${dmc.name} ${dmc.hex.toLowerCase()}`}`
-        : dmc
-          ? beadLine
-            ? `${beadLine} ${dmc.code}`
-            : dmc.code
-          : entry.color.hex.toLowerCase();
+      const key =
+        sizePrefix +
+        (dmc?.colorSet
+          ? `set:${dmc.colorSet.id} ${dmc.code || `${dmc.name} ${dmc.hex.toLowerCase()}`}`
+          : dmc
+            ? beadLine
+              ? `${beadLine} ${dmc.code}`
+              : dmc.code
+            : entry.color.hex.toLowerCase());
       const acc =
         group.get(key) ??
         ({
@@ -143,6 +183,7 @@ export function buildShoppingList(
           yards: 0,
           perUnit: shopping.perUnit,
           spareFraction: shopping.spareFraction,
+          size,
           patterns: new Set<string>(),
           beadCatalogueId: beadCatalogue?.id ?? null,
         } satisfies Accumulator);
@@ -159,26 +200,50 @@ export function buildShoppingList(
     });
   }
 
-  const toLines = (
-    map: Map<string, Accumulator>,
-    kind: 'thread' | 'drill' | 'bead' | 'seed-bead' | 'paint' | 'yarn' | 'canvas-yarn' | 'rug-yarn',
-  ) =>
+  type Kind =
+    | 'thread'
+    | 'drill'
+    | 'bead'
+    | 'seed-bead'
+    | 'paint'
+    | 'yarn'
+    | 'canvas-yarn'
+    | 'rug-yarn'
+    | 'tile'
+    | 'fabric';
+  const neededFor = (kind: Kind, acc: Accumulator): number => {
+    switch (kind) {
+      case 'thread':
+        return Math.ceil(acc.skeins);
+      case 'drill':
+        return drillBagsNeeded(acc.count);
+      case 'bead':
+        return beadPacksNeeded(acc.count);
+      case 'seed-bead':
+        return seedBeadGrams(acc.count, acc.perUnit ?? 1, acc.spareFraction);
+      case 'canvas-yarn':
+        return Math.ceil(acc.yards - 1e-9);
+      case 'rug-yarn':
+        return latchHookPacksNeeded(acc.count);
+      case 'tile':
+        return tileSheetsNeeded(acc.count, acc.size);
+      case 'fabric':
+        return quiltCutting(acc.count, acc.size).yards;
+      default:
+        return 0;
+    }
+  };
+  const detailFor = (kind: Kind, acc: Accumulator): string | undefined => {
+    if (kind === 'tile')
+      return `${tilesWithSpare(acc.count)} tiles with 10% spare; sheets of ${tilesPerSheet(acc.size)}`;
+    if (kind === 'fabric') return cuttingText(quiltCutting(acc.count, acc.size));
+    return undefined;
+  };
+  const toLines = (map: Map<string, Accumulator>, kind: Kind) =>
     [...map.entries()]
       .map(([key, acc]) => {
-        const needed =
-          kind === 'thread'
-            ? Math.ceil(acc.skeins)
-            : kind === 'drill'
-              ? drillBagsNeeded(acc.count)
-              : kind === 'bead'
-                ? beadPacksNeeded(acc.count)
-                : kind === 'seed-bead'
-                  ? seedBeadGrams(acc.count, acc.perUnit ?? 1, acc.spareFraction)
-                  : kind === 'canvas-yarn'
-                    ? Math.ceil(acc.yards - 1e-9)
-                    : kind === 'rug-yarn'
-                      ? latchHookPacksNeeded(acc.count)
-                      : 0;
+        const needed = neededFor(kind, acc);
+        const detail = detailFor(kind, acc);
         const have = kind === 'thread' && acc.dmc && !acc.dmc.colorSet ? owned(acc.dmc.code) : 0;
         return {
           key,
@@ -191,9 +256,12 @@ export function buildShoppingList(
             .sort((a, b) => b.count - a.count),
           needed,
           owned: have,
-          toBuy: Math.max(0, Math.ceil(needed - have)),
+          toBuy: kind === 'fabric' ? needed : Math.max(0, Math.ceil(needed - have)),
           patterns: [...acc.patterns],
           beadCatalogueId: acc.beadCatalogueId,
+          ...(detail ? { detail } : {}),
+          ...(kind === 'tile' ? { sizeLabel: `${acc.size} mm` } : {}),
+          ...(kind === 'fabric' ? { sizeLabel: `${formatInches(acc.size)}"` } : {}),
         };
       })
       .sort((a, b) => b.count - a.count);
@@ -207,6 +275,8 @@ export function buildShoppingList(
     yarns: toLines(groups.yarns, 'yarn'),
     canvasYarn: toLines(groups['canvas-yarn'], 'canvas-yarn'),
     rugYarn: toLines(groups['rug-yarn'], 'rug-yarn'),
+    tiles: toLines(groups.tiles, 'tile'),
+    fabric: toLines(groups.fabric, 'fabric'),
   };
 }
 
@@ -249,6 +319,21 @@ export function shoppingListText(list: ShoppingList): string {
     for (const l of list.seedBeads)
       lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label}: ${l.count} beads, ${l.needed} g`);
   }
+
+  if (list.tiles.length) {
+    lines.push('Mosaic tiles (DMC colours as a reference; 10% spare included):');
+    for (const l of list.tiles)
+      lines.push(
+        `- ${l.sizeLabel} ${colourCode(l)} ${l.label} × ${l.needed} ${l.needed === 1 ? 'sheet' : 'sheets'}`,
+      );
+  }
+  if (list.fabric.length) {
+    lines.push('Quilt fabric (DMC colours as a reference):');
+    for (const l of list.fabric)
+      lines.push(
+        `- ${colourCode(l)} ${l.label}, ${l.sizeLabel} squares: ${formatYards(l.needed)} - ${l.detail}`,
+      );
+  }
   return lines.length ? lines.join('\n') + '\n' : 'Nothing to buy.\n';
 }
 
@@ -264,4 +349,9 @@ export function amountsText(line: Pick<ShoppingLine, 'amounts' | 'count'>): stri
 function singular(label: string): string {
   if (label.endsWith('ches')) return label.slice(0, -2);
   return label.endsWith('s') ? label.slice(0, -1) : label;
+}
+
+/** "DMC 310", or the hex for a custom colour. */
+export function colourCode(line: Pick<ShoppingLine, 'dmc' | 'hex'>): string {
+  return line.dmc ? `DMC ${line.dmc.code}` : line.hex;
 }
