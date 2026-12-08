@@ -1,4 +1,4 @@
-import type { AnalyzeImageParams, PaletteEntry } from '@hobbygrid/types';
+import type { AnalyzeImageParams, DmcColor, PaletteEntry } from '@hobbygrid/types';
 
 /**
  * Messages between the converter and its preview worker. The worker keeps
@@ -21,6 +21,11 @@ export interface PreviewJobMessage {
   jobId: number;
   imageId: number;
   settings: AnalyzeImageParams;
+  /**
+   * The user's colour set (settings.colorSetId) resolved to colours: the
+   * worker can't look it up, so the converter sends the colours themselves.
+   */
+  colorSet?: readonly DmcColor[];
 }
 
 export type PreviewRequest = PreviewImageMessage | PreviewJobMessage;

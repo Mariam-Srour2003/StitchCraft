@@ -1,4 +1,4 @@
-import type { AnalyzeImageParams, PaletteEntry } from '@hobbygrid/types';
+import type { AnalyzeImageParams, DmcColor, PaletteEntry } from '@hobbygrid/types';
 
 import type { RgbaImage } from '@app/domain/image/image-ops';
 
@@ -51,8 +51,11 @@ export class LivePreviewClient {
     worker.onerror = () => this.listener.failed('The preview worker stopped.');
   }
 
-  /** Previews `image` (the photo as it will be converted) with these settings. */
-  request(image: RgbaImage, settings: AnalyzeImageParams): void {
+  /**
+   * Previews `image` (the photo as it will be converted) with these settings,
+   * matching against `colorSet` when the user picked one of their colour sets.
+   */
+  request(image: RgbaImage, settings: AnalyzeImageParams, colorSet?: readonly DmcColor[]): void {
     if (image !== this.sentImage) {
       this.sentImage = image;
       // A copy, transferred: the component keeps its own pixels.
@@ -64,7 +67,13 @@ export class LivePreviewClient {
     }
     this.sentAt = this.now();
     this.worker.postMessage(
-      { type: 'preview', jobId: ++this.latestJob, imageId: this.imageId, settings },
+      {
+        type: 'preview',
+        jobId: ++this.latestJob,
+        imageId: this.imageId,
+        settings,
+        ...(colorSet ? { colorSet } : {}),
+      },
       [],
     );
   }

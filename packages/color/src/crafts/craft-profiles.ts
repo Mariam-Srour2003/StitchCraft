@@ -216,6 +216,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     // a reference for matching photo colours; the knitter picks any yarn.
     palette: 'dmc',
     paletteNote: 'DMC colours are a colour reference: choose any yarn in a similar shade.',
+    allowsCustomColors: true,
     // A common stockinette gauge, "20 sts and 28 rows = 4in / 10cm"
     // (Ysolda, "Gauge 101"). Knit stitches are wider than they are tall, so
     // one stitch is 28/20 = 1.4 times as wide as a row is tall.

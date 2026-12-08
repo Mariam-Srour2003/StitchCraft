@@ -24,7 +24,12 @@ import {
   timer,
 } from 'rxjs';
 
-import { BEAD_CATALOGUES, craftProfile, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
+import {
+  BEAD_CATALOGUES,
+  colorSetCatalogue,
+  craftProfile,
+  DEFAULT_BEAD_CATALOGUE_ID,
+} from '@hobbygrid/color';
 import {
   AdviceFix,
   AnalyzeImageParams,
@@ -647,7 +652,12 @@ export class ConverterComponent {
       .subscribe(() => {
         const source = this.previewSource();
         if (source && this.livePreviewClient) {
-          this.livePreviewClient.request(source, this.conversionParams());
+          const set = this.chosenColorSet();
+          this.livePreviewClient.request(
+            source,
+            this.conversionParams(),
+            set ? colorSetCatalogue(set) : undefined,
+          );
         }
       });
   }

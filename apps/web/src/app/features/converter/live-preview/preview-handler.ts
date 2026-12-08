@@ -63,7 +63,11 @@ export function createPreviewHandler(env: PreviewEnvironment): (message: Preview
           size.width,
           size.height,
           settings.colorCount,
-          conversionOptions(settings, settings.width * settings.height, size.width * size.height),
+          conversionOptions(
+            { ...settings, colorSet: job.colorSet },
+            settings.width * settings.height,
+            size.width * size.height,
+          ),
         );
         const cells = new Int16Array(size.width * size.height);
         decodeGrid(result.grid, size.width).forEach((row, y) => cells.set(row, y * size.width));

@@ -1,20 +1,19 @@
+import { ForbiddenException } from '@nestjs/common';
 import type { Job } from 'bullmq';
+import sharp from 'sharp';
 
 import type { ConversionParams } from '@hobbygrid/types';
+import { catalogueLabel, type DmcColor, type PaletteEntry } from '@hobbygrid/types';
 
 import type { PrismaService } from '../../prisma/prisma.service';
-import type { ImagingService } from '../imaging/imaging.service';
-import type { StorageAdapter } from '../storage/storage-adapter';
-import type { ConversionsGateway } from './conversion.gateway';
-import type { ConversionJobData, ConversionJobResult } from './conversion-job-data';
-import { ConversionsProcessor } from './conversion.processor';
-import { ForbiddenException } from '@nestjs/common';
-import sharp from 'sharp';
-import { catalogueLabel, type DmcColor, type PaletteEntry } from '@hobbygrid/types';
 import { ColorSetsService } from '../color-sets/color-sets.service';
 import { fakeColorSetsPrisma } from '../color-sets/fake-color-sets-prisma.spec-helper';
 import type { AiProvider } from '../imaging/ai-provider';
 import { ImagingService } from '../imaging/imaging.service';
+import type { StorageAdapter } from '../storage/storage-adapter';
+import type { ConversionsGateway } from './conversion.gateway';
+import type { ConversionJobData, ConversionJobResult } from './conversion-job-data';
+import { ConversionsProcessor } from './conversion.processor';
 
 describe('ConversionsProcessor', () => {
   const params: ConversionParams = {

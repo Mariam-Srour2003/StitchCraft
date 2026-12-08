@@ -1,3 +1,4 @@
+import { colorSetCatalogue } from '@hobbygrid/color';
 import type { AnalyzeImageParams, Rgb } from '@hobbygrid/types';
 
 import type { PreviewEnvironment } from './preview-handler';
@@ -166,6 +167,29 @@ describe('createPreviewHandler', () => {
     });
     await flush();
     expect(posted[0].message.type).toBe('result');
+  });
+
+  it("matches against the user's colour set when the job carries one", async () => {
+    const { handle, posted, flush } = setup();
+    const colorSet = colorSetCatalogue({
+      id: 'set-1',
+      name: 'Shelf yarn',
+      colors: [
+        { code: 'Y1', name: 'Poppy', hex: '#D02020' },
+        { code: 'Y2', name: 'Lagoon', hex: '#2020D0' },
+      ],
+    });
+    handle(image());
+    handle({
+      type: 'preview',
+      jobId: 1,
+      imageId: 1,
+      settings: settings({ colorSetId: 'set-1' }),
+      colorSet,
+    });
+    await flush();
+    const result = posted[0].message as PreviewResultMessage;
+    expect(result.palette.map((entry) => entry.color.code).sort()).toEqual(['Y1', 'Y2']);
   });
 });
 
