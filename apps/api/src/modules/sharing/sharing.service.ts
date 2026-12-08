@@ -174,7 +174,7 @@ export class SharingService {
       data: {
         projectId,
         name: publicView.title,
-        type: source.type,
+        type: source.type as PatternType,
         width: source.width,
         height: source.height,
         palette: source.palette as object[],
@@ -185,17 +185,15 @@ export class SharingService {
     });
     // Owners copying their own pattern don't inflate "most copied".
     const isOwner = source.project.userId === userId;
-    const [copy] = await this.prisma.$transaction(
-      isOwner
-        ? [create]
-        : [
-            create,
-            this.prisma.pattern.update({
-              where: { id: source.id },
-              data: { copyCount: { increment: 1 } },
-            }),
-          ],
-    );
+    const [copy] = isOwner
+      ? [await create]
+      : await this.prisma.$transaction([
+          create,
+          this.prisma.pattern.update({
+            where: { id: source.id },
+            data: { copyCount: { increment: 1 } },
+          }),
+        ]);
     return toPatternDto(copy);
   }
 
