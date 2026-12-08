@@ -1,4 +1,5 @@
 import type { PaletteEntry } from '@hobbygrid/types';
+import { pegboardLattice } from '@hobbygrid/types';
 
 import {
   cellSizeForZoom,
@@ -122,5 +123,27 @@ describe('latticePixelToCell / latticeCanvasSize', () => {
     expect(latticePixelToCell(25, 20, 20, 4, 4, brick)).toEqual({ x: 0, y: 1 });
     expect(latticePixelToCell(25, 5, 20, 4, 4, brick)).toEqual({ x: 1, y: 0 });
     expect(latticeCanvasSize(20, 4, 4, brick)).toEqual({ width: 90, height: 64 });
+  });
+});
+
+describe('latticePixelToCell on a hexagon pegboard', () => {
+  const hex = pegboardLattice('hexagon');
+  const h = 20 * (Math.sqrt(3) / 2); // row pitch in px at 20 px per peg
+
+  it('hits the nearest peg, staggered rows included', () => {
+    expect(latticePixelToCell(30, h / 2, 20, 5, 5, hex)).toEqual({ x: 1, y: 0 });
+    // row 1 is half a peg right: x 20 px is the centre of its first peg
+    expect(latticePixelToCell(20, 1.5 * h, 20, 5, 5, hex)).toEqual({ x: 0, y: 1 });
+    expect(latticePixelToCell(50, 2.5 * h, 20, 5, 5, hex)).toEqual({ x: 2, y: 2 });
+  });
+
+  it('misses outside the board', () => {
+    expect(latticePixelToCell(10, h / 2, 20, 5, 5, hex)).toBeNull(); // no peg (0, 0)
+    expect(latticePixelToCell(105, 1.5 * h, 20, 5, 5, hex)).toBeNull(); // past the last peg
+  });
+
+  it('sizes the canvas to 5.5 pegs by 5 rows', () => {
+    expect(latticeCanvasSize(20, 5, 5, hex).width).toBe(110);
+    expect(latticeCanvasSize(20, 5, 5, hex).height).toBeCloseTo(5 * h);
   });
 });

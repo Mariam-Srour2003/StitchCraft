@@ -1,4 +1,5 @@
 import {
+  craftBoard,
   craftLattice,
   craftProfile,
   craftStitch,
@@ -11,11 +12,17 @@ import {
 import type {
   BeadCatalogue,
   BeadStitch,
+  BoardShape,
   CellLattice,
   PatternMeta,
   PatternType,
 } from '@hobbygrid/types';
-import { isOffsetLattice, PATTERN_TYPE_VALUES } from '@hobbygrid/types';
+import {
+  hasLatticeOutline,
+  isOffsetLattice,
+  PATTERN_TYPE_VALUES,
+  pegboardSize,
+} from '@hobbygrid/types';
 
 /**
  * Per-pattern-type rules for the web app. The facts about each craft live in
@@ -90,20 +97,21 @@ export interface SizingDefaults {
 }
 
 /**
- * How a pattern's cells are laid out: a square grid, or for bead weaving the
- * peyote/brick lattice of its stitch, with the bead's shape.
+ * How a pattern's cells are laid out: a square grid; for bead weaving the
+ * peyote/brick lattice of its stitch, with the bead's shape; for fuse beads
+ * on a hexagon or round pegboard, the board's hexagonal peg lattice.
  */
 export function patternLattice(
   type: PatternType,
-  meta: Pick<PatternMeta, 'beadStitch'> = {},
+  meta: Pick<PatternMeta, 'beadStitch' | 'boardShape'> = {},
 ): CellLattice {
-  return craftLattice(type, meta.beadStitch);
+  return craftLattice(type, meta);
 }
 
-/** Whether a pattern's beads are staggered (peyote or brick) rather than on a square grid. */
+/** Whether a pattern's beads are staggered (peyote, brick, hex pegboard) rather than on a square grid. */
 export function isStaggered(
   type: PatternType,
-  meta: Pick<PatternMeta, 'beadStitch'> = {},
+  meta: Pick<PatternMeta, 'beadStitch' | 'boardShape'> = {},
 ): boolean {
   return isOffsetLattice(patternLattice(type, meta));
 }
@@ -126,6 +134,46 @@ export function patternStitch(
   return craftStitch(type, meta.beadStitch)?.id ?? null;
 }
 
+/** The pegboard shapes a craft can use (square, hexagon, round); empty for other crafts. */
+export function boardShapeOptions(type: PatternType): { value: BoardShape; label: string }[] {
+  const boards = craftProfile(type).boards;
+  if (!boards) return [];
+  return (Object.keys(boards.options) as BoardShape[]).map((value) => ({
+    value,
+    label: boards.options[value].label,
+  }));
+}
+
+/** The pattern's pegboard shape, or null for crafts without pegboards. */
+export function patternBoardShape(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'boardShape'> = {},
+): BoardShape | null {
+  return craftBoard(type, meta.boardShape)?.id ?? null;
+}
+
+/** Whether the pattern fills one hexagon or round pegboard (rather than square boards). */
+export function isShapedBoard(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'boardShape'> = {},
+): boolean {
+  return hasLatticeOutline(patternLattice(type, meta));
+}
+
+/**
+ * A new hexagon or round board's grid size for `pegsAcross` (the board's
+ * default when omitted); null for square boards and other crafts.
+ */
+export function shapedBoardSize(
+  type: PatternType,
+  boardShape: BoardShape | undefined,
+  pegsAcross?: number,
+): { width: number; height: number } | null {
+  const board = craftBoard(type, boardShape);
+  if (!board?.outline) return null;
+  return pegboardSize(board.outline, pegsAcross ?? board.defaultPegsAcross ?? 29);
+}
+
 /** Shown wherever the palette's colours only stand in for the real material. */
 export function paletteNote(type: PatternType): string | null {
   return craftProfile(type).paletteNote ?? null;
@@ -137,9 +185,11 @@ export function paletteNote(type: PatternType): string | null {
  */
 export function renderModesFor(
   type: PatternType,
-  meta: Pick<PatternMeta, 'beadStitch'> = {},
+  meta: Pick<PatternMeta, 'beadStitch' | 'boardShape'> = {},
 ): readonly RenderMode[] | null {
-  return isStaggered(type, meta) ? ['seed-bead', 'symbol', 'number'] : null;
+  const lattice = patternLattice(type, meta);
+  if (hasLatticeOutline(lattice)) return ['bead', 'symbol', 'number'];
+  return isOffsetLattice(lattice) ? ['seed-bead', 'symbol', 'number'] : null;
 }
 
 /**
@@ -169,6 +219,7 @@ export interface BeadSizing {
   beadCatalogueId?: string;
   boardPegs?: number;
   beadStitch?: BeadStitch;
+  boardShape?: BoardShape;
 }
 
 /** The sizing fields a new pattern of this type should carry in its meta. */
@@ -178,7 +229,7 @@ export function sizingMeta(
   beads?: BeadSizing,
 ): Pick<
   PatternMeta,
-  'fabricCount' | 'drillSizeMm' | 'beadCatalogueId' | 'boardPegs' | 'beadStitch'
+  'fabricCount' | 'drillSizeMm' | 'beadCatalogueId' | 'boardPegs' | 'beadStitch' | 'boardShape'
 > {
   switch (craftProfile(type).sizing) {
     case 'seed-bead':
@@ -187,6 +238,12 @@ export function sizingMeta(
       return { drillSizeMm: sizing.drillSizeMm };
     case 'bead-line': {
       const meta = { beadCatalogueId: beads?.beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID };
+      const board = craftBoard(type, beads?.boardShape);
+      if (board?.outline) {
+        // pegs across the board; the grid is sized from it (shapedBoardSize)
+        const across = beads?.boardPegs ?? board.defaultPegsAcross ?? boardPegsFor(meta);
+        return { ...meta, boardPegs: across, boardShape: board.id };
+      }
       return { ...meta, boardPegs: beads?.boardPegs ?? boardPegsFor(meta) };
     }
     case 'fabric-count':

@@ -1,5 +1,7 @@
 import type { EncodedRow, Pattern } from '@hobbygrid/types';
-import { countCellsByIndex } from '@hobbygrid/types';
+import { countLatticeCellsByIndex } from '@hobbygrid/types';
+
+import { patternLattice } from './pattern-rules';
 
 export interface PatternStats {
   /** Painted cells (stitches / drills / painted squares). */
@@ -19,7 +21,14 @@ export interface PatternStats {
  * stays cheap.
  */
 export function patternStats(pattern: Pattern): PatternStats {
-  const perColor = countCellsByIndex(pattern.grid, pattern.palette.length);
+  // On a hexagon or round pegboard only real pegs count.
+  const perColor = countLatticeCellsByIndex(
+    pattern.grid,
+    pattern.width,
+    pattern.height,
+    pattern.palette.length,
+    patternLattice(pattern.type, pattern.meta),
+  );
   const total = perColor.reduce((sum, n) => sum + n, 0);
   const progress = pattern.meta.progress;
   let done = 0;

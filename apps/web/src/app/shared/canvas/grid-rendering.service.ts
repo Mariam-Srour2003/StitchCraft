@@ -7,8 +7,12 @@ import {
   isOffsetLattice,
   isRegionEdge,
   latticeCellBox,
+  latticeCellCentre,
+  latticeCellShape,
   latticeExtent,
   latticeGuideLines,
+  latticeHasCell,
+  latticeOutlinePolygon,
   PaletteEntry,
   PART_SEGMENT,
   PartialStitch,
@@ -42,7 +46,7 @@ export interface GridRenderParams {
   regions?: RegionMap;
   /** Every how many cells to draw a bold guide line (default 10; a pegboard's width for beads). */
   boldEvery?: number;
-  /** Staggered bead lattice (peyote/brick); a square grid when absent. */
+  /** Staggered bead lattice (peyote/brick, hexagon/round pegboard); a square grid when absent. */
   lattice?: CellLattice;
 }
 
@@ -107,9 +111,13 @@ export class GridRenderingService {
     if (params.showCenter) this.drawCenterLines(ctx, params, x, y);
   }
 
-  // ---- staggered bead lattices (peyote, brick) -------------------------------
+  // ---- staggered bead lattices (peyote, brick, hexagon/round pegboards) -------
 
-  /** Every bead as a rounded rectangle on its staggered lattice, then the guides. */
+  /**
+   * Every bead on its staggered lattice - a rounded rectangle for seed
+   * beads, a round fuse bead on each real peg of a shaped pegboard - then
+   * the guides (or the board's outline).
+   */
   private renderLattice(
     ctx: CanvasRenderingContext2D,
     params: GridRenderParams,
@@ -124,6 +132,7 @@ export class GridRenderingService {
       for (let x = 0; x < width; x++) this.paintBead(ctx, params, lattice, x, y);
     }
     this.drawLatticeGuides(ctx, params, lattice);
+    this.drawBoardOutline(ctx, params, lattice);
     if (params.showCenter) this.drawLatticeCenter(ctx, params, lattice);
   }
 
@@ -146,10 +155,14 @@ export class GridRenderingService {
     );
     this.paintBead(ctx, params, lattice, x, y);
     this.drawLatticeGuides(ctx, params, lattice);
+    this.drawBoardOutline(ctx, params, lattice);
     if (params.showCenter) this.drawLatticeCenter(ctx, params, lattice);
   }
 
-  /** The rounded rectangle a bead is drawn as, inset so neighbours show a gap. */
+  /**
+   * The shape a bead is drawn as, inset so neighbours show a gap: a rounded
+   * rectangle for seed beads, a circle for a fuse bead on a hexagonal peg.
+   */
   private beadPath(
     ctx: CanvasRenderingContext2D,
     cellSize: number,
@@ -157,6 +170,13 @@ export class GridRenderingService {
     x: number,
     y: number,
   ): void {
+    if (latticeCellShape(lattice) === 'round') {
+      const centre = latticeCellCentre(lattice, x, y);
+      ctx.beginPath();
+      ctx.arc(centre.x * cellSize, centre.y * cellSize, cellSize * 0.45, 0, Math.PI * 2);
+      ctx.closePath();
+      return;
+    }
     const box = latticeCellBox(lattice, x, y);
     const gap = Math.max(0.5, cellSize * 0.08);
     const left = box.left * cellSize + gap / 2;
@@ -181,6 +201,8 @@ export class GridRenderingService {
     y: number,
   ): void {
     const { cellSize, theme, palette, mode } = params;
+    // A shaped pegboard has no peg here: leave the board background.
+    if (!latticeHasCell(lattice, x, y, params.width, params.height)) return;
     const paletteIndex = params.grid[y][x];
     this.beadPath(ctx, cellSize, lattice, x, y);
     if (paletteIndex < 0 || !palette[paletteIndex]) {
@@ -201,6 +223,13 @@ export class GridRenderingService {
     const box = latticeCellBox(lattice, x, y);
     const cx = (box.left + box.width / 2) * cellSize;
     const cy = (box.top + box.height / 2) * cellSize;
+    if (!glyph && mode === 'bead') {
+      // the fuse bead's hole
+      ctx.fillStyle = theme.paintedCellFill;
+      ctx.beginPath();
+      ctx.arc(cx, cy, cellSize * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+    }
     if (glyph) {
       ctx.fillStyle = hex;
       ctx.font = `${Math.max(7, Math.min(box.width, box.height) * cellSize * 0.6)}px sans-serif`;
@@ -239,6 +268,27 @@ export class GridRenderingService {
       );
       ctx.stroke();
     }
+  }
+
+  /** A hexagon or round pegboard's edge, half a peg outside its outer pegs. */
+  private drawBoardOutline(
+    ctx: CanvasRenderingContext2D,
+    params: GridRenderParams,
+    lattice: CellLattice,
+  ): void {
+    const outline = latticeOutlinePolygon(lattice, params.width, params.height);
+    if (!outline) return;
+    const { cellSize, theme } = params;
+    ctx.strokeStyle = theme.gridLineBold;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    outline.forEach((p, i) =>
+      i === 0
+        ? ctx.moveTo(p.x * cellSize, p.y * cellSize)
+        : ctx.lineTo(p.x * cellSize, p.y * cellSize),
+    );
+    ctx.closePath();
+    ctx.stroke();
   }
 
   private drawLatticeCenter(

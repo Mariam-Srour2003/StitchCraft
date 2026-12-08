@@ -193,6 +193,69 @@ describe('EditorComponent', () => {
     });
   });
 
+  describe('fuse beads on a hexagon pegboard', () => {
+    async function openBoard(): Promise<HTMLElement> {
+      patternsApi.get.mockReturnValue(
+        of({
+          ...makePattern(),
+          type: 'fuse_bead',
+          width: 5,
+          height: 5,
+          grid: Array.from({ length: 5 }, () => [[null, 5]]),
+          meta: { createdFrom: 'blank', boardShape: 'hexagon', boardPegs: 5 },
+        } satisfies Pattern),
+      );
+      fixture = TestBed.createComponent(EditorComponent);
+      fixture.componentRef.setInput('id', 'pattern-1');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function canvas(): GridCanvas {
+      return fixture.debugElement.query(By.directive(GridCanvas)).componentInstance as GridCanvas;
+    }
+
+    it('draws round beads on the hex lattice with the board size, no resize or word chart', async () => {
+      const el = await openBoard();
+      expect(canvas().lattice()).toEqual({
+        offset: 'rows',
+        cellAspect: Math.sqrt(3) / 2,
+        outline: 'hexagon',
+      });
+      const views = fixture.componentInstance['modeOptions']().map((o) => o.value);
+      expect(views).toEqual(['bead', 'symbol', 'number']);
+      expect(fixture.componentInstance['store'].renderMode()).toBe('bead');
+      expect(el.textContent).toContain('1 hexagonal board, 5 pegs across (19 pegs)');
+      expect(el.querySelector('.editor-page__resize')).toBeNull();
+      expect(el.querySelector('.sc-word-chart__rows')).toBeNull();
+      expect(el.querySelector('[aria-label="Backstitch tool"]')).toBeNull();
+    });
+
+    it('paints the peg clicked on a shifted row, and nothing off the board', async () => {
+      const el = await openBoard();
+      const store = fixture.componentInstance['store'];
+      store.setSelectedPaletteIndex(0);
+      store.setTool('paint');
+      fixture.detectChanges();
+      const canvasEl: HTMLCanvasElement = el.querySelector('sc-grid-canvas canvas')!;
+      const width = 5.5 * 20;
+      const height = canvas()['canvasHeightPx']();
+      canvasEl.getBoundingClientRect = () => ({ left: 0, top: 0, width, height }) as DOMRect;
+      const row = 20 * (Math.sqrt(3) / 2);
+      // row 1 sits half a peg right: 20 px across is the centre of its first peg
+      canvas().onPointerDown({ clientX: 20, clientY: 1.5 * row, pointerId: 1 } as PointerEvent);
+      canvas().onPointerUp();
+      // the top-left corner has no peg
+      canvas().onPointerDown({ clientX: 8, clientY: row / 2, pointerId: 1 } as PointerEvent);
+      canvas().onPointerUp();
+      fixture.detectChanges();
+      expect(Array.from(store.grid()[1])).toEqual([0, -1, -1, -1, -1]);
+      expect(Array.from(store.grid()[0])).toEqual([-1, -1, -1, -1, -1]);
+    });
+  });
+
   it('does not show the bead check for cross-stitch', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Will it hold together?');
   });

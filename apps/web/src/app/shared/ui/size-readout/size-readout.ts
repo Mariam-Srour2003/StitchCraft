@@ -2,7 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { boardsNeeded, craftProfile } from '@hobbygrid/color';
-import { CellLattice, PatternType, SQUARE_LATTICE } from '@hobbygrid/types';
+import { CellLattice, latticeCellCount, PatternType, SQUARE_LATTICE } from '@hobbygrid/types';
 
 import { cellNoun } from '@app/domain/pattern/pattern-rules';
 
@@ -29,8 +29,20 @@ export class SizeReadout {
 
   protected readonly noun = computed(() => cellNoun(this.type()).toLowerCase());
 
+  /** A hexagon or round pegboard: one board, how wide, and how many pegs it really has. */
+  protected readonly shapedBoard = computed(() => {
+    const lattice = this.lattice();
+    if (!lattice.outline) return null;
+    return {
+      shape: lattice.outline === 'hexagon' ? 'hexagonal' : 'round',
+      across: this.width(),
+      pegs: latticeCellCount(lattice, this.width(), this.height()),
+    };
+  });
+
   protected readonly boards = computed(() => {
     const pegs = this.boardPegs();
+    if (this.shapedBoard()) return null;
     return craftProfile(this.type()).boardGuides && pegs
       ? boardsNeeded(this.width(), this.height(), pegs)
       : null;

@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map, startWith } from 'rxjs';
 
 import { BEAD_CATALOGUES, craftProfile, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
-import { BeadStitch, Pattern, PatternType, Project } from '@hobbygrid/types';
+import { BeadStitch, BoardShape, Pattern, PatternType, Project } from '@hobbygrid/types';
 
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
@@ -13,6 +13,8 @@ import { ProjectsApiService } from '@app/data-access/projects-api.service';
 import {
   PATTERN_TYPE_LABELS,
   PATTERN_TYPES,
+  boardShapeOptions,
+  shapedBoardSize,
   sizingMeta,
   stitchOptions,
 } from '@app/domain/pattern/pattern-rules';
@@ -85,9 +87,25 @@ export class ProjectsListComponent {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1), Validators.max(200)],
     }),
+    // Fuse beads: square boards (tiled) or one hexagon/round board, sized by pegs across.
+    boardShape: new FormControl<BoardShape>('square', { nonNullable: true }),
+    pegsAcross: new FormControl(31, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(3), Validators.max(199)],
+    }),
     // Bead weaving: peyote or brick.
     beadStitch: new FormControl<BeadStitch>('peyote', { nonNullable: true }),
   });
+
+  /** Pegboard shapes for fuse beads (square, hexagon, round). */
+  protected readonly boardShapes = boardShapeOptions('fuse_bead');
+  /** The chosen board shape: hexagon and round boards are sized by pegs across instead of W x H. */
+  protected readonly newPatternBoardShape = toSignal(
+    this.newPatternForm.controls.boardShape.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.boardShape.value),
+    ),
+    { requireSync: true },
+  );
 
   protected readonly beadLines = BEAD_CATALOGUES;
   /** Which sizing fields the new-pattern form shows: fabric count, drill size or bead line. */
@@ -170,14 +188,21 @@ export class ProjectsListComponent {
       beadCatalogueId,
       boardPegs,
       beadStitch,
+      boardShape,
+      pegsAcross,
     } = this.newPatternForm.getRawValue();
+    // One hexagon or round board: its grid follows from the pegs across.
+    const board = shapedBoardSize(type, boardShape, pegsAcross);
+    const size = board ?? { width, height };
     const meta = sizingMeta(
       type,
       { fabricCount, drillSizeMm },
-      { beadCatalogueId, boardPegs, beadStitch },
+      board
+        ? { beadCatalogueId, boardPegs: board.width, beadStitch, boardShape }
+        : { beadCatalogueId, boardPegs, beadStitch },
     );
     const pattern = await firstValueFrom(
-      this.patternsApi.create({ projectId, name, type, width, height, meta }),
+      this.patternsApi.create({ projectId, name, type, ...size, meta }),
     );
     this.closeNewPattern();
     await this.router.navigate(['/editor', pattern.id]);
