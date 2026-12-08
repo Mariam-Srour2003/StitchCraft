@@ -64,6 +64,29 @@
     }
   }
 
+  &__live {
+    position: relative;
+    border: 1px solid var(--sc-color-border);
+    border-radius: var(--sc-radius-md);
+    overflow: hidden;
+    transition: opacity var(--sc-motion-fast);
+  }
+
+  &__preview-badge {
+    position: absolute;
+    top: var(--sc-space-2);
+    left: var(--sc-space-2);
+    padding: 0 var(--sc-space-2);
+    border-radius: var(--sc-radius-sm);
+    background: rgb(255 255 255 / 80%);
+    color: #333;
+    font-size: 0.75rem;
+  }
+
+  &__live-stats {
+    font-variant-numeric: tabular-nums;
+  }
+
   &__stale {
     opacity: 0.55;
   }

@@ -25,13 +25,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import sharp from 'sharp';
 
+import { buildGridFromPixels, type BuildGridOptions, conversionCatalogue } from '@hobbygrid/color';
 import { decodeGrid, EMPTY_CELL } from '@hobbygrid/types';
 
-import {
-  buildGridFromPixels,
-  type BuildGridOptions,
-  conversionCatalogue,
-} from '../src/modules/imaging/build-grid-from-pixels';
 import { findSpriteSize } from '../src/modules/imaging/analyze-image';
 import { findFaces } from '../src/modules/imaging/faces/find-faces';
 import { stitchPixels } from '../src/modules/imaging/stitch-pixels';

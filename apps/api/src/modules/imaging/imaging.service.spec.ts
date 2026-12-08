@@ -1,9 +1,9 @@
 import sharp from 'sharp';
 
+import { buildGridFromPixels } from '@hobbygrid/color';
 import { decodeGrid, EMPTY_CELL } from '@hobbygrid/types';
 
 import type { AiProvider } from './ai-provider';
-import { buildGridFromPixels } from './build-grid-from-pixels';
 import { findFaces } from './faces/find-faces';
 import { ImagingService } from './imaging.service';
 
@@ -12,8 +12,8 @@ jest.mock('./faces/find-faces', () => {
   const actual = jest.requireActual('./faces/find-faces');
   return { ...actual, findFaces: jest.fn(actual.findFaces) };
 });
-jest.mock('./build-grid-from-pixels', () => {
-  const actual = jest.requireActual('./build-grid-from-pixels');
+jest.mock('@hobbygrid/color', () => {
+  const actual = jest.requireActual('@hobbygrid/color');
   return { ...actual, buildGridFromPixels: jest.fn(actual.buildGridFromPixels) };
 });
 const findFacesMock = findFaces as jest.Mock;

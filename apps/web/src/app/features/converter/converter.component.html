@@ -38,7 +38,7 @@
           <sc-segmented-toggle
             [options]="previewOptions"
             [value]="previewMode()"
-            (valueChange)="previewMode.set($event)"
+            (valueChange)="setPreviewMode($event)"
             ariaLabel="Show"
           />
 
@@ -57,23 +57,56 @@
             </p>
           } @else {
             <div class="converter-page__pattern-preview">
-              @if (analysis(); as result) {
-                <img
-                  [src]="result.preview.dataUrl"
-                  [class.converter-page__stale]="analysisState() === 'loading'"
-                  alt="Preview of the pattern in thread colours"
-                />
-                <p class="converter-page__hint">
-                  Thread colours, {{ result.metrics.colorsUsed }} used.
-                  @if (result.preview.width < width()) {
-                    Shown at {{ result.preview.width }}×{{ result.preview.height }}; the pattern is
-                    {{ width() }}×{{ height() }}.
-                  }
-                </p>
+              @if (livePreviewAvailable()) {
+                @if (livePreview(); as live) {
+                  <div
+                    class="converter-page__live"
+                    [class.converter-page__stale]="livePreviewState() === 'loading'"
+                  >
+                    <sc-pattern-thumbnail
+                      [width]="live.width"
+                      [height]="live.height"
+                      [grid]="live.rows"
+                      [palette]="live.palette"
+                      [fill]="true"
+                      label="Preview of the pattern in thread colours"
+                    />
+                    <span class="converter-page__preview-badge">Preview</span>
+                  </div>
+                  <p class="converter-page__hint converter-page__live-stats">
+                    {{ live.palette.length }} colours · {{ live.totalMs }} ms
+                    @if (live.width < width()) {
+                      · shown at {{ live.width }}×{{ live.height }} (the pattern is {{ width() }}×{{
+                        height()
+                      }})
+                    }
+                  </p>
+                  <p class="converter-page__hint">
+                    Drawn in your browser. The pattern itself is converted on our server and can
+                    differ very slightly.
+                  </p>
+                } @else {
+                  <p class="converter-page__hint">Drawing the preview…</p>
+                }
               } @else {
-                <p class="converter-page__hint">
-                  The preview appears once the photo check has run.
-                </p>
+                @if (analysis(); as result) {
+                  <img
+                    [src]="result.preview.dataUrl"
+                    [class.converter-page__stale]="analysisState() === 'loading'"
+                    alt="Preview of the pattern in thread colours"
+                  />
+                  <p class="converter-page__hint">
+                    Thread colours, {{ result.metrics.colorsUsed }} used.
+                    @if (result.preview.width < width()) {
+                      Shown at {{ result.preview.width }}×{{ result.preview.height }}; the pattern
+                      is {{ width() }}×{{ height() }}.
+                    }
+                  </p>
+                } @else {
+                  <p class="converter-page__hint">
+                    The preview appears once the photo check has run.
+                  </p>
+                }
               }
             </div>
           }

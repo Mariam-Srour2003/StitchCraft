@@ -1,6 +1,15 @@
 import sharp from 'sharp';
 
-import { craftProfile, detectSpriteSize } from '@hobbygrid/color';
+import {
+  buildGridFromPixels,
+  conversionCatalogue,
+  craftProfile,
+  detectSpriteSize,
+  effectiveCleanup,
+  effectiveDither,
+  minPaintAreaCells,
+  usesSubjectWeighting,
+} from '@hobbygrid/color';
 
 import type {
   AdviceFix,
@@ -21,14 +30,6 @@ import {
   removeStrayStitches,
 } from '@hobbygrid/types';
 
-import {
-  buildGridFromPixels,
-  conversionCatalogue,
-  effectiveCleanup,
-  effectiveDither,
-  minPaintAreaCells,
-  usesSubjectWeighting,
-} from './build-grid-from-pixels';
 import { findFacesInOriented } from './faces/find-faces';
 import type { GrayImage } from './faces/haar-cascade';
 import { toGray } from './faces/haar-cascade';
