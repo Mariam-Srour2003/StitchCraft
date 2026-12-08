@@ -384,7 +384,8 @@ describe('ConverterComponent', () => {
     expect(component['allowsBlending']()).toBe(true);
     expect(component['colorCount']()).toBe(24);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Width (stitches)');
-    const labels = component['targetTypeOptions'].map((o) => o.label);
+    // #38 groups the craft switch by family (crochet styles under one choice).
+    const labels = component['craftOptions'].map((o) => o.label);
     expect(labels).toContain('Needlepoint');
     expect(labels).toContain('Latch Hook');
   });

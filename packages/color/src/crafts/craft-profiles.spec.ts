@@ -123,9 +123,10 @@ describe('craft profiles', () => {
         gaugeLabels: null,
         instructions: null,
         colorworkChecks: null,
-        paletteNote: null,
         family: null,
       });
+      // Bead weaving's DMC shades are a reference too (#37); the rest have no note.
+      if (type !== 'bead_weaving') expect(craftProfile(type).paletteNote).toBeNull();
       expect(craftProfile(type).converter.twoLevel).toBeNull();
     }
     for (const type of yarnCrafts) {
@@ -134,9 +135,10 @@ describe('craft profiles', () => {
       expect(craftProfile(type).instructions).not.toBeNull();
       expect(craftProfile(type).shopping.group).toBe('yarns');
     }
-    // Only knitting and tapestry crochet have non-square cells.
+    // Only knitting, tapestry crochet and bead weaving (#37) have non-square cells.
     expect(PATTERN_TYPE_VALUES.filter((t) => craftProfile(t).cellAspect !== 1)).toEqual([
       'knit_colorwork',
+      'bead_weaving',
       'crochet_tapestry',
     ]);
   });
@@ -150,6 +152,9 @@ describe('craft profiles', () => {
         'Diamond',
         'Fuse Beads',
         'Knitting',
+        'Needlepoint',
+        'Latch Hook',
+        'Bead Weaving',
         'Crochet',
       ]);
       expect(choices.at(-1)).toEqual({
@@ -201,8 +206,14 @@ describe('craft profiles', () => {
     });
   });
 
-  it('only knitting and bead weaving have non-square cells and a palette note', () => {
-    const odd = ['knit_colorwork', 'bead_weaving'];
+  it('only yarn crafts and bead weaving have non-square cells and a palette note', () => {
+    const odd = [
+      'knit_colorwork',
+      'bead_weaving',
+      'crochet_c2c',
+      'crochet_tapestry',
+      'crochet_filet',
+    ];
     for (const type of PATTERN_TYPE_VALUES.filter((t) => !odd.includes(t))) {
       expect(craftProfile(type)).toMatchObject({ cellAspect: 1, paletteNote: null });
     }
@@ -228,7 +239,12 @@ describe('craft profiles', () => {
     });
     expect(p.canvas).toEqual({ meshes: [10, 12, 13, 14, 18], defaultMesh: 13, marginInches: 2 });
     expect(p.converter).toMatchObject({ defaultDither: 'none', allowsDither: true });
-    expect(p.shopping).toEqual({ group: 'canvas-yarn', unit: 'yard', columnLabel: 'Yarn (yards)' });
+    expect(p.shopping).toEqual({
+      group: 'canvas-yarn',
+      unit: 'yard',
+      columnLabel: 'Yarn (yards)',
+      countLabel: 'stitches',
+    });
     expect(p.colourNote).toContain('closest stranded-cotton');
   });
 
@@ -248,7 +264,12 @@ describe('craft profiles', () => {
       paintRegions: false,
     });
     expect(p.converter.cleanupMinRegion).toBeGreaterThan(1);
-    expect(p.shopping).toEqual({ group: 'rug-yarn', unit: 'pack', columnLabel: 'Yarn packs' });
+    expect(p.shopping).toEqual({
+      group: 'rug-yarn',
+      unit: 'pack',
+      columnLabel: 'Yarn packs',
+      countLabel: 'knots',
+    });
   });
 
   it('starts latch hook with 8-12 colours and everything else with the usual 24', () => {
@@ -287,6 +308,7 @@ describe('craft profiles', () => {
     expect(p.converter).toMatchObject({ placedPieceByPiece: true, paintRegions: false });
     expect(p.shopping).toEqual({
       group: 'seedBeads',
+      countLabel: 'beads',
       unit: 'gram',
       columnLabel: 'Grams',
       perUnit: 200,
@@ -304,10 +326,10 @@ describe('craft profiles', () => {
   it('only bead weaving has stitches; every other craft is unstaggered', () => {
     for (const type of PATTERN_TYPE_VALUES) {
       expect(craftProfile(type).stitches === undefined).toBe(type !== 'bead_weaving');
-      if (type === 'knit_colorwork') {
-        // Not staggered, but knit stitches are wider than tall: height / width = 20 / 28.
+      if (type === 'knit_colorwork' || type === 'crochet_tapestry') {
+        // Not staggered, but the stitches are wider than tall (height / width < 1).
         expect(craftLattice(type).offset).toBe('none');
-        expect(craftLattice(type).cellAspect).toBeCloseTo(20 / 28);
+        expect(craftLattice(type).cellAspect).toBeCloseTo(1 / craftProfile(type).cellAspect);
       } else if (type !== 'bead_weaving') {
         expect(craftProfile(type).cellAspect).toBe(1);
         expect(craftLattice(type)).toEqual({ offset: 'none', cellAspect: 1 });
