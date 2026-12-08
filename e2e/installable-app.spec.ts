@@ -16,12 +16,16 @@ import type { Pattern, User } from '@hobbygrid/types';
  *   npx nx run web:build
  *   E2E_BASE_URL=http://localhost:4521 npx playwright test e2e/installable-app.spec.ts
  *
- * Runs in Playwright's bundled Chromium (full browser, new headless mode;
- * `npx playwright install chromium`), which has service workers and the
- * same installability checks (read here through the DevTools protocol) as
- * Google Chrome. To run it in an installed Google Chrome instead:
+ * Runs in Playwright's bundled Chromium by default, or in an installed
+ * Google Chrome with E2E_BROWSER_CHANNEL=chrome (what CI does):
  *
- *   E2E_BROWSER_CHANNEL=chrome npx playwright test e2e/installable-app.spec.ts
+ *   E2E_BROWSER_CHANNEL=chrome E2E_BASE_URL=http://localhost:4521 \
+ *     npx playwright test e2e/installable-app.spec.ts
+ *
+ * Use Chrome for the offline test. In the Chromium 151 that ships with
+ * Playwright 1.62, navigator.onLine goes back to true after a page navigates
+ * while context.setOffline(true) is on (requests are still blocked), so the
+ * offline banner never shows. Chrome 153 and 158 keep it false.
  */
 
 const PORT = 4521;
@@ -76,10 +80,7 @@ function mockApi(req: IncomingMessage, res: ServerResponse): void {
 let server: Server;
 
 test.use({
-  // 'chromium' is Playwright's bundled full Chromium in new headless mode. The
-  // default headless shell doesn't report network emulation to the page
-  // (navigator.onLine stays true, no 'offline' event), so the offline test fails there.
-  channel: process.env.E2E_BROWSER_CHANNEL || 'chromium',
+  ...(process.env.E2E_BROWSER_CHANNEL ? { channel: process.env.E2E_BROWSER_CHANNEL } : {}),
   baseURL: ORIGIN,
   serviceWorkers: 'allow',
 });
@@ -198,14 +199,9 @@ test('works offline: app shell, a pattern opened before, and progress marked off
 
   // Offline.
   await context.setOffline(true);
-  console.log('DIAG before goto onLine=', await page.evaluate(() => navigator.onLine), 'ua=', await page.evaluate(() => navigator.userAgent));
 
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Hobbygrid' })).toBeVisible();
-  console.log('DIAG after goto onLine=', await page.evaluate(() => navigator.onLine), 'controller=', await page.evaluate(() => !!navigator.serviceWorker.controller));
-  await page.waitForTimeout(1000);
-  console.log('DIAG after 1s onLine=', await page.evaluate(() => navigator.onLine), 'banner html=', await page.locator('sc-offline-banner').innerHTML());
-  try { console.log('DIAG fetch=', await page.evaluate(() => fetch('/api/projects?x=' + Date.now()).then(r => 'status ' + r.status, e => 'error ' + e))); } catch (e) { console.log('DIAG fetch eval err', e); }
   await expect(page.getByText("You're offline — open patterns still work.")).toBeVisible();
 
   await page.reload();

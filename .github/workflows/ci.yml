@@ -50,8 +50,14 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Install Chromium and its system dependencies
+      # The browser's system libraries (plus bundled Chromium). The tests run in
+      # the runner's preinstalled Google Chrome: bundled Chromium 151 resets
+      # navigator.onLine after an offline navigation (see the spec's header).
+      - name: Install Playwright's browser dependencies
         run: npx playwright install --with-deps chromium
+
+      - name: Show the Google Chrome version used
+        run: google-chrome --version
 
       - name: Build the web app for production (writes sw.js)
         run: npx nx run web:build --outputStyle=static
@@ -59,15 +65,7 @@ jobs:
       # E2E_BASE_URL stops playwright.config.ts from starting the dev server;
       # E2E_REQUIRE_PWA_BUILD makes a missing build fail instead of skipping.
       - name: Run the offline-app tests
-        run: npx playwright test e2e/installable-app.spec.ts --reporter=list --retries=0
-        env:
-          E2E_BASE_URL: http://localhost:4521
-          E2E_REQUIRE_PWA_BUILD: '1'
-
-      - name: DIAG run in installed Chrome
-        if: always()
-        continue-on-error: true
-        run: google-chrome --version; npx playwright test e2e/installable-app.spec.ts --reporter=list --retries=0
+        run: npx playwright test e2e/installable-app.spec.ts --reporter=list
         env:
           E2E_BASE_URL: http://localhost:4521
           E2E_REQUIRE_PWA_BUILD: '1'
