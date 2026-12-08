@@ -8,6 +8,7 @@ export const NAV_LINKS: readonly { path: string; label: string }[] = [
   { path: '/', label: 'Home' },
   { path: '/projects', label: 'Projects' },
   { path: '/templates', label: 'Templates' },
+  { path: '/gallery', label: 'Gallery' },
   { path: '/threads', label: 'My threads' },
   { path: '/shopping', label: 'Shopping list' },
   { path: '/tools', label: 'Calculators' },

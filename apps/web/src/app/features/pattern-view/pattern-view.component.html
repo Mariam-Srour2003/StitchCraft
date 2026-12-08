@@ -36,6 +36,7 @@
           <sc-button variant="secondary" [disabled]="busy()" (pressed)="duplicate()"
             >Duplicate</sc-button
           >
+          <sc-button variant="secondary" (pressed)="sharing.set(true)">Share</sc-button>
           <sc-button variant="secondary" (pressed)="print()">Print chart</sc-button>
           <sc-button variant="ghost" [disabled]="busy()" (pressed)="remove()">Delete</sc-button>
         </div>
@@ -113,5 +114,13 @@
         </aside>
       </div>
     </div>
+    @if (sharing()) {
+      <sc-share-dialog
+        [patternId]="p.id"
+        [patternName]="p.name"
+        [patternType]="p.type"
+        (closed)="sharing.set(false)"
+      />
+    }
   }
 }
