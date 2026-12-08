@@ -1,5 +1,4 @@
-import type {
-  Backstitch} from './backstitch';
+import type { Backstitch } from './backstitch';
 import {
   backstitchLength,
   backstitchLengthByIndex,

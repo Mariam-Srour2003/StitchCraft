@@ -92,6 +92,21 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'gallery',
+    title: 'Gallery · Hobbygrid',
+    loadComponent: () =>
+      import('@app/features/gallery/gallery.component').then((m) => m.GalleryComponent),
+  },
+  {
+    // Public page for a pattern shared by link; the component sets its own title and description.
+    path: 'p/:token',
+    title: 'Shared pattern · Hobbygrid',
+    loadComponent: () =>
+      import('@app/features/shared-pattern/shared-pattern.component').then(
+        (m) => m.SharedPatternComponent,
+      ),
+  },
+  {
     path: 'help',
     title: 'Help · Hobbygrid',
     loadComponent: () => import('@app/features/help/help.component').then((m) => m.HelpComponent),

@@ -1,0 +1,94 @@
+<div class="sc-page gallery">
+  <header>
+    <h1>Gallery</h1>
+    <p class="sc-page__lede">
+      Patterns people have shared. Open one to see the chart and colour key, and make your own copy
+      when its licence allows.
+    </p>
+  </header>
+
+  <div class="gallery__toolbar">
+    <div class="gallery__chips" role="group" aria-label="Filter by craft">
+      <button
+        type="button"
+        class="gallery__chip"
+        [class.gallery__chip--active]="craft() === null"
+        [attr.aria-pressed]="craft() === null"
+        (click)="setCraft(null)"
+      >
+        All crafts
+      </button>
+      @for (c of crafts; track c.type) {
+        <button
+          type="button"
+          class="gallery__chip"
+          [class.gallery__chip--active]="craft() === c.type"
+          [attr.aria-pressed]="craft() === c.type"
+          (click)="setCraft(c.type)"
+        >
+          {{ c.label }}
+        </button>
+      }
+    </div>
+    <label class="sc-field gallery__sort">
+      <span>Sort</span>
+      <select (change)="setSort($any($event.target).value)">
+        @for (s of sorts; track s.value) {
+          <option [value]="s.value" [selected]="s.value === sort()">{{ s.label }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (failed()) {
+    <p role="alert">
+      Could not load the gallery.
+      <a href="" (click)="$event.preventDefault(); reload()">Try again</a>
+    </p>
+  }
+
+  @if (!loading() && !failed() && items().length === 0) {
+    <sc-empty-state
+      title="Nothing here yet"
+      description="No published patterns match this filter. Share one of yours from its pattern page."
+    />
+  }
+
+  <ul class="sc-card-grid">
+    @for (card of items(); track card.token) {
+      <li class="sc-card gallery__card">
+        <a class="gallery__link" [routerLink]="['/p', card.token]">
+          <div class="gallery__preview">
+            <sc-pattern-thumbnail
+              [width]="card.preview.width"
+              [height]="card.preview.height"
+              [grid]="card.preview.grid"
+              [palette]="previewPalette(card.preview)"
+              [size]="140"
+              [label]="card.title + ' preview'"
+            />
+          </div>
+          <h2 class="gallery__title">{{ card.title }}</h2>
+        </a>
+        <p class="sc-muted gallery__meta">
+          {{ typeLabels[card.type] }} · {{ card.width }}×{{ card.height }}
+          @if (card.creditName) {
+            · by {{ card.creditName }}
+          }
+        </p>
+        <p class="sc-muted gallery__meta">
+          {{ licenceLabel(card) }} · copied {{ card.copyCount }}×
+        </p>
+      </li>
+    }
+  </ul>
+
+  @if (nextCursor()) {
+    <sc-button variant="secondary" [disabled]="loading()" (pressed)="loadMore()"
+      >Load more</sc-button
+    >
+  }
+  @if (loading()) {
+    <p class="sc-muted">Loading…</p>
+  }
+</div>

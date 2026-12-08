@@ -29,6 +29,7 @@ import {
 } from '@app/domain/pattern/pattern-rules';
 import { hoursRemaining, patternStats } from '@app/domain/pattern/pattern-stats';
 import { decodeProgress } from '@app/domain/pattern/progress';
+import { ShareDialogComponent } from './share-dialog/share-dialog.component';
 import { GridCanvas } from '@app/shared/canvas/grid-canvas';
 import { Button } from '@app/shared/ui/button/button';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
@@ -66,6 +67,7 @@ const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
     SegmentedToggle,
     SizeReadout,
     Slider,
+    ShareDialogComponent,
   ],
   templateUrl: './pattern-view.component.html',
   styleUrl: './pattern-view.component.scss',
@@ -91,6 +93,7 @@ export class PatternViewComponent {
   protected readonly mode = signal<RenderMode>('symbol');
   protected readonly zoom = signal(100);
   protected readonly showProgress = signal(true);
+  protected readonly sharing = signal(false);
 
   protected readonly grid = computed(() => {
     const p = this.pattern();
