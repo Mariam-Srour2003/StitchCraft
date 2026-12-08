@@ -1,15 +1,20 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 
 import { Project } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
+import { StoredFilesService } from '../storage/stored-files.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { toProjectDto } from './projects.mapper';
 
 @Injectable()
 export class ProjectsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storedFiles: StoredFilesService,
+  ) {}
 
   async findAllForUser(userId: string): Promise<Project[]> {
     const projects = await this.prisma.project.findMany({
@@ -43,9 +48,21 @@ export class ProjectsService {
     return toProjectDto(project);
   }
 
+  /**
+   * Deletes the project and (by cascade) its patterns, then every pattern's
+   * exports and source photo and the project's own photo - photos only if
+   * nothing else still uses them. Rows first; storage failures afterwards
+   * are logged and never fail the request.
+   */
   async remove(userId: string, id: string): Promise<void> {
-    await this.getOwned(userId, id);
-    await this.prisma.project.delete({ where: { id } });
+    const project = await this.getOwned(userId, id);
+    const files = await this.storedFiles.filesOf(userId, project.patterns, [
+      project.sourceImageRef,
+    ]);
+    await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      await tx.project.delete({ where: { id } });
+    });
+    await this.storedFiles.remove(files);
   }
 
   /** Loads a project and throws unless it belongs to `userId`, so ownership checks can't be forgotten. */

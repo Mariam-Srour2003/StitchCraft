@@ -1,8 +1,9 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 
 import type { ConfigService } from '@nestjs/config';
 import * as os from 'os';
 
+import { allKeys, putAll, tempStorage } from '../../../test/fake-stored-records';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { LocalStorageAdapter } from '../storage/local-storage.adapter';
 import type { StorageAdapter } from '../storage/storage-adapter';
@@ -17,7 +18,13 @@ jest.mock('sharp', () =>
 describe('ExportService', () => {
   let service: ExportService;
   let prisma: { pattern: { findUnique: jest.Mock } };
-  let storage: { put: jest.Mock; exists: jest.Mock; signUrl: jest.Mock };
+  let storage: {
+    put: jest.Mock;
+    exists: jest.Mock;
+    signUrl: jest.Mock;
+    list: jest.Mock;
+    delete: jest.Mock;
+  };
   // Real signing (no files are written): responses must carry genuinely signed links.
   const realStorage = new LocalStorageAdapter({
     get: (key: string) =>
@@ -68,6 +75,8 @@ describe('ExportService', () => {
       put: jest.fn((key: string) => Promise.resolve(key)),
       exists: jest.fn(() => Promise.resolve(true)),
       signUrl: jest.fn((key: string, ttl?: number) => realStorage.signUrl(key, ttl)),
+      list: jest.fn(() => Promise.resolve([])),
+      delete: jest.fn(() => Promise.resolve()),
     };
     service = new ExportService(
       prisma as unknown as PrismaService,
@@ -225,6 +234,55 @@ describe('ExportService', () => {
       });
       await expect(service.links('user-1', 'pattern-1')).rejects.toBeInstanceOf(ForbiddenException);
       expect(storage.signUrl).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('regenerating (only the latest export is kept)', () => {
+    let files: Awaited<ReturnType<typeof tempStorage>>;
+
+    beforeEach(async () => {
+      files = await tempStorage();
+      service = new ExportService(prisma as unknown as PrismaService, files.storage);
+    });
+
+    afterEach(async () => {
+      jest.restoreAllMocks();
+      await files.cleanup();
+    });
+
+    it('overwrites the previous export and deletes files it no longer writes', async () => {
+      await putAll(files.storage, [
+        'exports/pattern-1/chart.pdf',
+        'exports/pattern-1/chart-2025.pdf', // left by an older export
+        'exports/pattern-1/old/legend.png',
+        'exports/pattern-2/chart.pdf', // another pattern's export: untouched
+      ]);
+      prisma.pattern.findUnique.mockResolvedValueOnce(ownedPattern);
+
+      await service.generate('user-1', 'pattern-1');
+
+      expect(await allKeys(files.storage)).toEqual([
+        'exports/pattern-1/chart.pdf',
+        'exports/pattern-1/chart.png',
+        'exports/pattern-1/chart.svg',
+        'exports/pattern-1/materials.csv',
+        'exports/pattern-1/paint-by-number.pdf',
+        'exports/pattern-2/chart.pdf',
+      ]);
+      expect((await files.storage.get('exports/pattern-1/chart.pdf')).toString()).not.toBe(
+        'exports/pattern-1/chart.pdf',
+      );
+    });
+
+    it('still returns the new export if removing old files fails', async () => {
+      jest.spyOn(files.storage, 'list').mockRejectedValueOnce(new Error('EIO'));
+      const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      prisma.pattern.findUnique.mockResolvedValueOnce(ownedPattern);
+
+      const result = await service.generate('user-1', 'pattern-1');
+
+      expect(result.pdfUrl).toContain('exports/pattern-1/chart.pdf');
+      expect(errors).toHaveBeenCalledWith(expect.stringContaining('EIO'));
     });
   });
 });
