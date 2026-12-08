@@ -42,6 +42,8 @@ export function buildMaterialsListCsv(pattern: Pattern): string {
 
   const buyHeader = materialColumnLabel(pattern.type);
   const unit = craftProfile(pattern.type).shopping.unit;
+  // Needlepoint yarn is in yards too (#36); only quilts (#40) get a cutting column.
+  const quilt = craftProfile(pattern.type).sizing === 'quilt-square';
   const { tileSizeMm } = mosaicSettings(pattern.meta);
   const quiltSquareIn = quiltSquareFor(pattern.meta);
 
@@ -71,7 +73,7 @@ export function buildMaterialsListCsv(pattern: Pattern): string {
       });
       if (unit === 'sheet') fields.push(String(tilesWithSpare(count)));
       if (estimate) fields.push(String(estimate.quantity));
-      if (unit === 'yard') {
+      if (quilt) {
         fields.push(cuttingInstruction(entry.symbol, quiltCutting(count, quiltSquareIn)));
       }
       return fields;
@@ -92,7 +94,6 @@ export function buildMaterialsListCsv(pattern: Pattern): string {
   if (hasBackstitch) headerFields.push('Backstitch (cm)');
   if (unit === 'sheet') headerFields.push('Tiles with 10% spare');
   if (buyHeader) headerFields.push(buyHeader);
-  if (unit === 'yard')
-    headerFields.push(`Cutting (${formatInches(quiltSquareIn)}" finished squares)`);
+  if (quilt) headerFields.push(`Cutting (${formatInches(quiltSquareIn)}" finished squares)`);
   return toCsv([headerFields, ...rows]);
 }

@@ -39,8 +39,9 @@ function pdfText(buffer: Buffer): string {
         const from = parseInt(lo, 16);
         const to = parseInt(hi, 16);
         if (dst.startsWith('[')) {
-          [...dst.matchAll(/<([0-9a-fA-F]+)>/g)].forEach((d, k) =>
-            glyphs.set(from + k, utf16(d[1])),
+          // Ligatures map to several code points, written with a space: <0066 0069>.
+          [...dst.matchAll(/<([0-9a-fA-F\s]+)>/g)].forEach((d, k) =>
+            glyphs.set(from + k, utf16(d[1].replace(/\s/g, ''))),
           );
         } else {
           const base = parseInt(dst.slice(1, -1), 16);

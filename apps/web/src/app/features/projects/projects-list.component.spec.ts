@@ -307,6 +307,13 @@ describe('ProjectsListComponent', () => {
       'Paint by number',
       'Diamond painting',
       'Fuse beads',
+      'Knitting colourwork',
+      'Needlepoint',
+      'Latch hook',
+      'Bead weaving',
+      'Crochet: Corner-to-corner',
+      'Crochet: Tapestry',
+      'Crochet: Filet',
       'Mosaic',
       'Pixel quilt',
     ]);

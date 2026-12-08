@@ -890,7 +890,10 @@ describe('ConverterComponent', () => {
     expect(el.textContent).toContain('Tile size');
     expect(el.textContent).toContain('Grout gap (mm)');
     expect(el.textContent).toContain('colour reference');
-    const select = el.querySelector('.converter-page__select') as HTMLSelectElement;
+    // The colour-set picker (#34) comes first now: find the tile-size select by its label.
+    const select = Array.from(el.querySelectorAll('label'))
+      .find((label) => label.textContent?.includes('Tile size'))
+      ?.querySelector('select') as HTMLSelectElement;
     expect(Array.from(select.options).map((o) => o.textContent?.trim())).toEqual([
       '10 mm',
       '12 mm',

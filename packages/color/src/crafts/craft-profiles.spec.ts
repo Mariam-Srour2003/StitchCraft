@@ -127,8 +127,9 @@ describe('craft profiles', () => {
         colorworkChecks: null,
         family: null,
       });
-      // Bead weaving's DMC shades are a reference too (#37); the rest have no note.
-      if (type !== 'bead_weaving') expect(craftProfile(type).paletteNote).toBeNull();
+      // Bead weaving (#37), mosaics and quilts (#40) note that DMC is only a reference.
+      if (!['bead_weaving', 'mosaic', 'pixel_quilt'].includes(type))
+        expect(craftProfile(type).paletteNote).toBeNull();
       expect(craftProfile(type).converter.twoLevel).toBeNull();
     }
     for (const type of yarnCrafts) {
@@ -158,8 +159,10 @@ describe('craft profiles', () => {
         'Latch Hook',
         'Bead Weaving',
         'Crochet',
+        'Mosaic',
+        'Pixel Quilt',
       ]);
-      expect(choices.at(-1)).toEqual({
+      expect(choices.find((c) => c.id === 'crochet')).toEqual({
         id: 'crochet',
         label: 'Crochet',
         types: ['crochet_c2c', 'crochet_tapestry', 'crochet_filet'],
@@ -216,8 +219,11 @@ describe('craft profiles', () => {
       'crochet_tapestry',
       'crochet_filet',
     ];
+    // Mosaics and quilts (#40) have square cells but a palette note.
+    const noted = ['mosaic', 'pixel_quilt'];
     for (const type of PATTERN_TYPE_VALUES.filter((t) => !odd.includes(t))) {
-      expect(craftProfile(type)).toMatchObject({ cellAspect: 1, paletteNote: null });
+      expect(craftProfile(type).cellAspect).toBe(1);
+      if (!noted.includes(type)) expect(craftProfile(type).paletteNote).toBeNull();
     }
     // cellAspect is width / height: knit stitches are wide, seed beads tall.
     expect(craftProfile('knit_colorwork').cellAspect).toBeGreaterThan(1);
@@ -274,11 +280,15 @@ describe('craft profiles', () => {
     });
   });
 
-  it('starts latch hook with 8-12 colours and everything else with the usual 24', () => {
+  it('starts latch hook with 8-12 colours, mosaics and quilts with 12, the rest with 24', () => {
     const latch = defaultColorCount('latch_hook');
     expect(latch).toBeGreaterThanOrEqual(8);
     expect(latch).toBeLessThanOrEqual(12);
-    for (const type of PATTERN_TYPE_VALUES.filter((t) => t !== 'latch_hook')) {
+    // Mosaics and quilts (#40) start low too: every colour is more tiles or fabric to buy.
+    expect(defaultColorCount('mosaic')).toBe(12);
+    expect(defaultColorCount('pixel_quilt')).toBe(12);
+    const fewer = ['latch_hook', 'mosaic', 'pixel_quilt'];
+    for (const type of PATTERN_TYPE_VALUES.filter((t) => !fewer.includes(t))) {
       expect(defaultColorCount(type)).toBe(DEFAULT_COLOR_COUNT);
     }
   });
@@ -370,7 +380,12 @@ describe('craft profiles', () => {
       placedPieceByPiece: false, // cleanup on by default
       defaultColorCount: 12,
     });
-    expect(p.shopping).toEqual({ group: 'tiles', unit: 'sheet', columnLabel: 'Tile sheets' });
+    expect(p.shopping).toEqual({
+      group: 'tiles',
+      unit: 'sheet',
+      columnLabel: 'Tile sheets',
+      countLabel: 'tiles',
+    });
     expect(p.paletteNote).toMatch(/DMC.*colour reference.*tile.*own colour set/);
     expect(p.chartPages).toEqual(['sheet-map']);
   });
@@ -389,7 +404,12 @@ describe('craft profiles', () => {
       placedPieceByPiece: false,
       defaultColorCount: 12,
     });
-    expect(p.shopping).toEqual({ group: 'fabric', unit: 'yard', columnLabel: 'Yards' });
+    expect(p.shopping).toEqual({
+      group: 'fabric',
+      unit: 'yard',
+      columnLabel: 'Yards',
+      countLabel: 'squares',
+    });
     expect(p.paletteNote).toMatch(/fabric/);
     expect(p.chartPages).toEqual(['cutting-list', 'piecing-order']);
   });
@@ -397,7 +417,8 @@ describe('craft profiles', () => {
   it('existing crafts keep 24 starting colours and no palette note', () => {
     for (const type of ['cross_stitch', 'color_by_number', 'diamond', 'fuse_bead'] as const) {
       expect(craftProfile(type).converter.defaultColorCount).toBe(24);
-      expect(craftProfile(type).paletteNote).toBeUndefined();
+      // paletteNote is string | null since #33.
+      expect(craftProfile(type).paletteNote).toBeNull();
     }
   });
 });

@@ -200,7 +200,10 @@ describe('buildMaterialsListCsv', () => {
     const grid = encodeGrid([[...new Array(204).fill(0), 1]]);
     const csv = buildMaterialsListCsv(makePattern({ type: 'mosaic', width: 205, grid }));
     const lines = csv.trim().split('\r\n');
-    expect(lines[0]).toBe('Symbol,DMC Code,Name,Hex,Count,Tiles with 10% spare,Tile sheets');
+    // DMC only stands in for tile colours (paletteNote), so the column says so (#33's rule).
+    expect(lines[0]).toBe(
+      'Symbol,DMC colour reference,Name,Hex,Count,Tiles with 10% spare,Tile sheets',
+    );
     expect(lines[1]).toBe('A,310,Black,#000000,204,225,1');
     expect(lines[2]).toBe('B,,"Sky, Custom",#123456,1,2,1');
     // 25 mm tiles come 144 to a sheet: 225 tiles need 2.
@@ -220,7 +223,9 @@ describe('buildMaterialsListCsv', () => {
     const grid = encodeGrid([[...new Array(46).fill(0), 1]]);
     const csv = buildMaterialsListCsv(makePattern({ type: 'pixel_quilt', width: 47, grid }));
     const lines = csv.trim().split('\r\n');
-    expect(lines[0]).toBe('Symbol,DMC Code,Name,Hex,Count,Yards,"Cutting (2"" finished squares)"');
+    expect(lines[0]).toBe(
+      'Symbol,DMC colour reference,Name,Hex,Count,Yards,"Cutting (2"" finished squares)"',
+    );
     expect(lines[1]).toBe(
       'A,310,Black,#000000,46,0.25,"A: cut 3 strips 2½"" × WOF, subcut 46 squares"',
     );
