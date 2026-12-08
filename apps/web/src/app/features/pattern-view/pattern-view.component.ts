@@ -10,12 +10,13 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { estimateMaterial, materialColumnLabel } from '@stitchcraft/color';
-import type { Pattern } from '@stitchcraft/types';
-import { backstitchLengthByIndex, decodeGrid, partialThreadByIndex } from '@stitchcraft/types';
+import { estimateMaterial, materialColumnLabel } from '@hobbygrid/color';
+import type { Pattern } from '@hobbygrid/types';
+import { backstitchLengthByIndex, decodeGrid, partialThreadByIndex } from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
+import { PatternSyncService } from '@app/data-access/pattern-sync.service';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import type { RenderMode } from '@app/domain/pattern/pattern-rules';
 import {
@@ -25,6 +26,7 @@ import {
   defaultRenderMode,
   PATTERN_TYPE_LABELS,
   physicalUnit,
+  usesBeads,
 } from '@app/domain/pattern/pattern-rules';
 import { hoursRemaining, patternStats } from '@app/domain/pattern/pattern-stats';
 import { decodeProgress } from '@app/domain/pattern/progress';
@@ -75,6 +77,7 @@ export class PatternViewComponent {
   readonly id = input.required<string>();
 
   private readonly patternsApi = inject(PatternsApiService);
+  private readonly patternSync = inject(PatternSyncService);
   private readonly confirmer = inject(ConfirmService);
   private readonly settings = inject(SettingsStore);
   private readonly router = inject(Router);
@@ -131,7 +134,7 @@ export class PatternViewComponent {
   /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
   protected readonly boardPegs = computed(() => {
     const p = this.pattern();
-    return p?.type === 'fuse_bead' ? boardPegsFor(p.meta) : null;
+    return p && usesBeads(p.type) ? boardPegsFor(p.meta) : null;
   });
 
   protected readonly buyLabel = computed(() => {
@@ -177,15 +180,20 @@ export class PatternViewComponent {
   async load(id: string): Promise<void> {
     this.loading.set(true);
     this.notFound.set(false);
+    let loaded: Pattern;
     try {
-      const pattern = await firstValueFrom(this.patternsApi.get(id));
-      this.pattern.set(pattern);
-      this.mode.set(defaultRenderMode(pattern.type, 'read'));
+      loaded = await firstValueFrom(this.patternsApi.get(id));
+      this.pattern.set(loaded);
+      this.mode.set(defaultRenderMode(loaded.type, 'read'));
     } catch {
       this.notFound.set(true);
+      return;
     } finally {
       this.loading.set(false);
     }
+    // Stitches marked offline and not sent yet are this pattern's latest progress.
+    const pending = await this.patternSync.withPendingChanges(loaded);
+    if (pending !== loaded && this.pattern()?.id === loaded.id) this.pattern.set(pending);
   }
 
   async duplicate(): Promise<void> {

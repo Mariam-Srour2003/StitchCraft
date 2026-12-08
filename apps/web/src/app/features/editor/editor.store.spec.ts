@@ -1,8 +1,9 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
-import type { Pattern } from '@stitchcraft/types';
-import { EMPTY_CELL, encodeGrid } from '@stitchcraft/types';
+import type { Pattern } from '@hobbygrid/types';
+import { EMPTY_CELL, encodeGrid } from '@hobbygrid/types';
 
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 
@@ -369,6 +370,52 @@ describe('EditorStore', () => {
         [null, 2],
         [1, 1],
       ]);
+    });
+  });
+
+  describe('saving offline', () => {
+    const offline = () => throwError(() => new HttpErrorResponse({ status: 0 }));
+
+    it('keeps stitches marked offline on the device and shows them on reopen', async () => {
+      api.get.mockReturnValue(of(makePattern()));
+      await store.load('pattern-1');
+      store.setSelectedPaletteIndex(0);
+      store.paintCell(0, 0);
+      store.endStroke();
+      store.setStitchMode(true);
+      store.applyTool(0, 0);
+      store.endStroke();
+
+      api.update.mockReturnValueOnce(offline());
+      await store.save();
+      expect(store.dirty()).toBe(false); // nothing to warn about when leaving
+      expect(store.savedOffline()).toBe(true);
+      expect(store.progressSummary().done).toBe(1); // local state kept as-is
+
+      // Reopened offline: the cached copy is older than the save on the device.
+      await store.load('pattern-1');
+      expect(store.grid()[0][0]).toBe(0);
+      expect(store.progress()[0][0]).toBe(1);
+      expect(store.savedOffline()).toBe(true);
+    });
+
+    it('a successful save clears the offline state', async () => {
+      api.get.mockReturnValue(of(makePattern()));
+      await store.load('pattern-1');
+      store.paintCell(0, 0);
+      api.update.mockReturnValueOnce(offline());
+      await store.save();
+      api.update.mockReturnValueOnce(of(makePattern()));
+      await store.save();
+      expect(store.savedOffline()).toBe(false);
+    });
+
+    it('still reports other save errors', async () => {
+      api.get.mockReturnValue(of(makePattern()));
+      await store.load('pattern-1');
+      api.update.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+      await expect(store.save()).rejects.toBeInstanceOf(HttpErrorResponse);
+      expect(store.savedOffline()).toBe(false);
     });
   });
 

@@ -2,9 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
-import type { Pattern } from '@stitchcraft/types';
-import { encodeGrid } from '@stitchcraft/types';
+import type { Pattern } from '@hobbygrid/types';
+import { encodeGrid } from '@hobbygrid/types';
 
+import { MemoryPendingSaveStore, PENDING_SAVE_STORE } from '@app/core/offline/pending-saves';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 
 import { PatternViewComponent } from './pattern-view.component';
@@ -83,5 +84,22 @@ describe('PatternViewComponent', () => {
     expect(fixture.componentInstance['progress']()).not.toBeNull();
     fixture.componentInstance['showProgress'].set(false);
     expect(fixture.componentInstance['progress']()).toBeNull();
+  });
+
+  it('shows stitches marked offline that have not been sent yet', async () => {
+    const pending = new MemoryPendingSaveStore();
+    await pending.put({
+      patternId: 'p1',
+      userId: null,
+      body: { meta: { progress: encodeGrid([[1, 1, null]]) } },
+      savedAt: 1,
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: PENDING_SAVE_STORE, useValue: pending }],
+    });
+    const fixture = await setup();
+    await fixture.componentInstance.load('p1');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('100%');
   });
 });

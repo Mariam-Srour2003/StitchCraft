@@ -7,7 +7,7 @@ import {
   materialColumnLabel,
   planRareColorMerge,
   srgbToLab,
-} from '@stitchcraft/color';
+} from '@hobbygrid/color';
 import {
   Backstitch,
   backstitchLengthByIndex,
@@ -25,9 +25,10 @@ import {
   Pattern,
   remapCells,
   removeStrayStitches,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { SettingsStore } from '@app/core/settings/settings.store';
+import { PatternSyncService } from '@app/data-access/pattern-sync.service';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import { EditorTool, isLineTool, isPartialTool, isShapeTool } from '@app/domain/editor/tools';
 import { UndoHistory } from '@app/domain/editor/undo-history';
@@ -76,7 +77,11 @@ import {
   rectPoints,
   Symmetry,
 } from '@app/domain/grid/shapes';
-import { defaultRenderMode, RenderMode } from '@app/domain/pattern/pattern-rules';
+import {
+  defaultRenderMode,
+  hasPartialStitches,
+  RenderMode,
+} from '@app/domain/pattern/pattern-rules';
 import {
   blankProgress,
   decodeProgress,
@@ -125,6 +130,7 @@ type HistoryStep =
 @Injectable()
 export class EditorStore {
   private readonly patternsApi = inject(PatternsApiService);
+  private readonly patternSync = inject(PatternSyncService);
   private readonly settings = inject(SettingsStore);
 
   private readonly patternIdSignal = signal<string | null>(null);
@@ -152,6 +158,8 @@ export class EditorStore {
   private readonly loadingSignal = signal(false);
   private readonly savingSignal = signal(false);
   private readonly dirtySignal = signal(false);
+  /** The last save was kept on this device (no connection) and will be sent when back online. */
+  private readonly savedOfflineSignal = signal(false);
 
   private readonly history = new UndoHistory<HistoryStep>();
   /** Bumped on every history change so canUndo/canRedo stay reactive. */
@@ -190,6 +198,7 @@ export class EditorStore {
   readonly loading = this.loadingSignal.asReadonly();
   readonly saving = this.savingSignal.asReadonly();
   readonly dirty = this.dirtySignal.asReadonly();
+  readonly savedOffline = this.savedOfflineSignal.asReadonly();
 
   readonly canUndo = computed(() => this.historyVersion() >= 0 && this.history.canUndo);
   readonly canRedo = computed(() => this.historyVersion() >= 0 && this.history.canRedo);
@@ -235,16 +244,25 @@ export class EditorStore {
 
   async load(patternId: string): Promise<void> {
     this.loadingSignal.set(true);
+    let loaded: Pattern;
     try {
-      const pattern = await firstValueFrom(this.patternsApi.get(patternId));
-      this.applyPattern(pattern);
+      loaded = await firstValueFrom(this.patternsApi.get(patternId));
+      this.applyPattern(loaded);
+      this.savedOfflineSignal.set(false);
       // Default the view to the mode that best represents this pattern type
       // on first open; save() re-applies the (possibly updated) pattern too,
       // but must never do this or it would reset the user's chosen view on
       // every save.
-      this.renderModeSignal.set(defaultRenderMode(pattern.type, 'edit'));
+      this.renderModeSignal.set(defaultRenderMode(loaded.type, 'edit'));
     } finally {
       this.loadingSignal.set(false);
+    }
+    // A save kept on this device (made offline, not sent yet) is newer than
+    // what the server or the offline cache returned: show that instead.
+    const pending = await this.patternSync.withPendingChanges(loaded);
+    if (pending !== loaded && this.patternIdSignal() === loaded.id && !this.dirtySignal()) {
+      this.applyPattern(pending);
+      this.savedOfflineSignal.set(true);
     }
   }
 
@@ -595,7 +613,7 @@ export class EditorStore {
     const tool = this.toolSignal();
     const paletteIndex = this.selectedPaletteIndexSignal();
     // Partial stitches are a cross-stitch technique; drills and paint have no halves.
-    if (!isPartialTool(tool) || paletteIndex === null || this.typeSignal() !== 'cross_stitch') {
+    if (!isPartialTool(tool) || paletteIndex === null || !hasPartialStitches(this.typeSignal())) {
       return;
     }
     const at = partAt(
@@ -869,20 +887,26 @@ export class EditorStore {
         this.gridSignal().map((row) => Array.from(row, (v) => (v === EMPTY_CELL ? null : v))),
       );
       const progress = encodeProgress(this.progressSignal());
-      const updated = await firstValueFrom(
-        this.patternsApi.update(id, {
-          width: this.widthSignal(),
-          height: this.heightSignal(),
-          palette: this.paletteSignal(),
-          grid,
-          meta: {
-            progress,
-            backstitches: this.backstitchesSignal(),
-            partialStitches: [...this.partialsSignal()],
-          },
-        }),
-      );
-      this.applyPattern(updated);
+      const result = await this.patternSync.save(id, {
+        width: this.widthSignal(),
+        height: this.heightSignal(),
+        palette: this.paletteSignal(),
+        grid,
+        meta: {
+          progress,
+          backstitches: this.backstitchesSignal(),
+          partialStitches: [...this.partialsSignal()],
+        },
+      });
+      if (result.queued) {
+        // Offline: the save is kept on this device and sent when the
+        // connection is back, so there's nothing unsaved to warn about.
+        this.dirtySignal.set(false);
+        this.savedOfflineSignal.set(true);
+      } else {
+        this.applyPattern(result.pattern);
+        this.savedOfflineSignal.set(false);
+      }
     } finally {
       this.savingSignal.set(false);
     }
