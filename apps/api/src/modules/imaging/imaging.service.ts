@@ -11,6 +11,7 @@ import sharp from 'sharp';
 import {
   AnalyzeImageParams,
   DitherMode,
+  DmcColor,
   ImageAnalysis,
   PatternType,
   VisionAdvice,
@@ -35,6 +36,11 @@ export interface ConvertImageOptions {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against. */
   beadCatalogueId?: string;
+  /**
+   * The user's own colour set, resolved to colours (the caller checks it
+   * is theirs). Used instead of DMC or the bead line when the craft allows.
+   */
+  colorSet?: readonly DmcColor[];
   /** Paint by number also merges areas too small to paint when cleaning up. */
   targetType?: PatternType;
   /** Pixel art: crisp nearest-neighbour resize, no blending, no cleanup. */
@@ -86,8 +92,12 @@ export class ImagingService {
    * and what would make it better? Runs the same pipeline as a conversion on
    * a small copy, plus face detection.
    */
-  analyze(imageBuffer: Buffer, params: AnalyzeImageParams): Promise<ImageAnalysis> {
-    return analyzeImage(imageBuffer, params);
+  analyze(
+    imageBuffer: Buffer,
+    params: AnalyzeImageParams,
+    colorSet?: readonly DmcColor[],
+  ): Promise<ImageAnalysis> {
+    return analyzeImage(imageBuffer, params, colorSet);
   }
 
   /** Whether the optional AI second opinion is switched on. */

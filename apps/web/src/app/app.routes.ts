@@ -68,6 +68,13 @@ export const routes: Routes = [
       import('@app/features/palettes/my-palettes.component').then((m) => m.MyPalettesComponent),
   },
   {
+    path: 'my-colours',
+    title: 'My colours · Hobbygrid',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('@app/features/color-sets/my-colours.component').then((m) => m.MyColoursComponent),
+  },
+  {
     path: 'editor/:id',
     title: 'Editor · Hobbygrid',
     canActivate: [authGuard],

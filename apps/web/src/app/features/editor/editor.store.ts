@@ -20,6 +20,7 @@ import {
   encodeGrid,
   countDecodedCells,
   isDmcColor,
+  sameCatalogueColor,
   mergeSmallRegions,
   PaletteEntry,
   PartialStitch,
@@ -901,7 +902,9 @@ export class EditorStore {
   addColorToPalette(color: DmcColor | CustomColor): PaletteEntry {
     const palette = this.paletteSignal();
     if (isDmcColor(color)) {
-      const existing = palette.find((e) => isDmcColor(e.color) && e.color.code === color.code);
+      const existing = palette.find(
+        (e) => isDmcColor(e.color) && sameCatalogueColor(e.color, color),
+      );
       if (existing) {
         this.selectedPaletteIndexSignal.set(existing.index);
         return existing;

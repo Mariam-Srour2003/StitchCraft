@@ -18,3 +18,6 @@ export * from './utils/stray-stitches';
 export * from './utils/confetti';
 export * from './utils/regions';
 export * from './models/partial-stitch';
+export * from './models/color-set.model';
+export * from './dto/color-set.dto';
+export * from './utils/color-set-text';

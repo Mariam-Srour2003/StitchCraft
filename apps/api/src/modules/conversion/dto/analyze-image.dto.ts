@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, Max, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsUUID, Max, Min } from 'class-validator';
 
 import { BEAD_CATALOGUE_IDS } from '@hobbygrid/color';
 import {
@@ -77,4 +77,9 @@ export class AnalyzeImageDto {
   @Min(1)
   @Max(100)
   rowGauge?: number;
+
+  /** One of the user's own colour sets, matched against instead of DMC or the bead line. */
+  @IsOptional()
+  @IsUUID()
+  colorSetId?: string;
 }

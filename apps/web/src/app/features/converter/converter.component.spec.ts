@@ -7,6 +7,7 @@ import { of, Subject, throwError } from 'rxjs';
 import type { ConversionJob, ImageAnalysis, PaletteEntry } from '@hobbygrid/types';
 
 import { encodeJpeg, encodePng, loadImageFile } from '@app/core/browser/image-io';
+import { ColorSetsApiService } from '@app/data-access/color-sets-api.service';
 import { ConversionsApiService } from '@app/data-access/conversions-api.service';
 import type { RgbaImage } from '@app/domain/image/image-ops';
 
@@ -116,6 +117,7 @@ describe('ConverterComponent', () => {
     visionAdvice: jest.Mock;
   };
   let router: { navigate: jest.Mock };
+  let colorSetsApi: { list: jest.Mock };
 
   beforeEach(async () => {
     loadImage.mockReset().mockResolvedValue(photo());
@@ -130,11 +132,13 @@ describe('ConverterComponent', () => {
       visionAdvice: jest.fn(),
     };
     router = { navigate: jest.fn() };
+    colorSetsApi = { list: jest.fn(() => of([])) };
 
     await TestBed.configureTestingModule({
       imports: [ConverterComponent],
       providers: [
         { provide: ConversionsApiService, useValue: conversionsApi },
+        { provide: ColorSetsApiService, useValue: colorSetsApi },
         { provide: Router, useValue: router },
         { provide: ANALYSIS_DEBOUNCE_MS, useValue: 0 },
       ],
@@ -793,6 +797,7 @@ describe('ConverterComponent', () => {
         imports: [ConverterComponent],
         providers: [
           { provide: ConversionsApiService, useValue: conversionsApi },
+          { provide: ColorSetsApiService, useValue: colorSetsApi },
           { provide: Router, useValue: router },
           { provide: ANALYSIS_DEBOUNCE_MS, useValue: 0 },
           { provide: ADVICE_DEBOUNCE_MS, useValue: adviceDebounceMs },
@@ -929,5 +934,80 @@ describe('ConverterComponent', () => {
     const img = fixture.nativeElement.querySelector('.converter-page__pattern-preview img');
     expect(img?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
     expect(fixture.nativeElement.textContent).toContain('Thread colours, 20 used.');
+  });
+
+  describe('colours: craft default or one of my sets', () => {
+    const shelf = {
+      id: 'set-1',
+      userId: 'user-1',
+      name: 'Shelf yarn',
+      colors: [
+        { code: 'Y1', name: 'Poppy', hex: '#D02020' },
+        { name: 'Cream', hex: '#F4EEDC' },
+      ],
+      createdAt: '',
+      updatedAt: '',
+    };
+
+    async function withSets(): Promise<HTMLSelectElement> {
+      colorSetsApi.list.mockReturnValue(of([shelf]));
+      fixture = TestBed.createComponent(ConverterComponent);
+      fixture.componentRef.setInput('projectId', 'proj-1');
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await selectPhoto();
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        'select[name="colorSet"]',
+      ) as HTMLSelectElement;
+    }
+
+    it('defaults to the craft colours and sends no colorSetId', async () => {
+      const select = await withSets();
+      expect(select.value).toBe('');
+      expect(select.options[0].textContent).toContain('DMC thread colours');
+      expect(component['conversionParams']()).not.toHaveProperty('colorSetId');
+    });
+
+    it('lists my sets and sends the chosen one to the advisor and the conversion', async () => {
+      const select = await withSets();
+      expect(Array.from(select.options).map((o) => o.textContent?.trim())).toEqual([
+        'DMC thread colours',
+        'Shelf yarn (2 colours)',
+      ]);
+
+      select.value = 'set-1';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      await settle();
+      expect(fixture.nativeElement.textContent).toContain('Only the 2 colours in "Shelf yarn"');
+      expect(conversionsApi.analyze).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ colorSetId: 'set-1' }),
+      );
+
+      conversionsApi.create.mockReturnValueOnce(new Subject());
+      await component.startConversion();
+      expect(conversionsApi.create).toHaveBeenCalledWith(
+        'proj-1',
+        expect.any(File),
+        expect.objectContaining({ colorSetId: 'set-1', targetType: 'cross_stitch' }),
+        'cat.png',
+      );
+    });
+
+    it('names the bead line as the default for fuse beads', async () => {
+      const select = await withSets();
+      component.setTargetType('fuse_bead');
+      fixture.detectChanges();
+      expect(select.options[0].textContent).toMatch(/Perler.*colours/);
+    });
+
+    it('still works when my sets cannot be loaded', async () => {
+      colorSetsApi.list.mockReturnValue(throwError(() => new Error('offline')));
+      fixture = TestBed.createComponent(ConverterComponent);
+      fixture.componentRef.setInput('projectId', 'proj-1');
+      fixture.detectChanges();
+      expect(fixture.componentInstance['colorSets']()).toEqual([]);
+    });
   });
 });

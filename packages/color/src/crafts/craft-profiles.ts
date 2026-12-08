@@ -50,6 +50,11 @@ export interface CraftProfile {
    * crafts without floats.
    */
   colorworkChecks: { maxFloat: number; maxColorsPerRow: number } | null;
+  /**
+   * Photos can be converted with the user's own colour set (the beads,
+   * yarn or paints they own) instead of the catalogue above.
+   */
+  allowsCustomColors: boolean;
   /** The view a pattern opens in; `edit` and `read` differ only for cross-stitch. */
   view: { edit: CraftView; read: CraftView };
   /** Bold guide lines at each pegboard edge instead of every 10 cells. */
@@ -102,13 +107,14 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellNoun: 'Stitches',
     sizing: 'fabric-count',
     palette: 'dmc',
-    // Editing uses solid blocks (easiest to draw on); reading uses the
-    // symbol chart (what you stitch from).
     paletteNote: null,
     defaultGauge: null,
     cellAspect: 1,
     rowInstructions: false,
     colorworkChecks: null,
+    allowsCustomColors: true,
+    // Editing uses solid blocks (easiest to draw on); reading uses the
+    // symbol chart (what you stitch from).
     view: { edit: 'block', read: 'symbol' },
     boardGuides: false,
     partialStitches: true,
@@ -134,6 +140,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellAspect: 1,
     rowInstructions: false,
     colorworkChecks: null,
+    allowsCustomColors: true,
     view: { edit: 'paint-by-number', read: 'paint-by-number' },
     boardGuides: false,
     partialStitches: false,
@@ -159,6 +166,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellAspect: 1,
     rowInstructions: false,
     colorworkChecks: null,
+    allowsCustomColors: true,
     view: { edit: 'diamond', read: 'diamond' },
     boardGuides: false,
     partialStitches: false,
@@ -184,6 +192,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellAspect: 1,
     rowInstructions: false,
     colorworkChecks: null,
+    allowsCustomColors: true,
     view: { edit: 'bead', read: 'bead' },
     boardGuides: true,
     partialStitches: false,

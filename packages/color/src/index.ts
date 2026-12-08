@@ -1,4 +1,5 @@
 export * from './cleanup/merge-rare-colors';
+export * from './color-sets/color-set-catalogue';
 export * from './contrast/contrast-text-color';
 export * from './convert/build-grid';
 export * from './convert/subject-weights';

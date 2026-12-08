@@ -1,5 +1,5 @@
 import type { Rgb } from '@hobbygrid/types';
-import { decodeGrid, EMPTY_CELL } from '@hobbygrid/types';
+import { catalogueLabel, decodeGrid, EMPTY_CELL, PATTERN_TYPE_VALUES } from '@hobbygrid/types';
 
 import {
   buildGridFromPixels,
@@ -12,6 +12,7 @@ import {
   minPaintAreaCells,
   usesSubjectWeighting,
 } from './build-grid';
+import { colorSetCatalogue } from '../color-sets/color-set-catalogue';
 import { DMC_COLORS } from '../dmc';
 import { nearestColorIndex } from '../match/nearest-color-index';
 import { srgbToLab } from '../space/srgb-lab';
@@ -156,6 +157,66 @@ describe('buildGridFromPixels', () => {
       expect(
         conversionCatalogue('cross_stitch', 'hama-midi').every((c) => c.brand === undefined),
       ).toBe(true);
+    });
+  });
+
+  describe("with the user's own colour set", () => {
+    const set = colorSetCatalogue({
+      id: 'set-1',
+      name: 'Shelf yarn',
+      colors: [
+        { code: 'Y1', name: 'Poppy', hex: '#D02020' },
+        { code: 'Y2', name: 'Lagoon', hex: '#2040C0' },
+        { name: 'Cream', hex: '#F4EEDC' },
+        { code: 'Y4', name: 'Fern', hex: '#3C8C3C' },
+      ],
+    });
+    // A photo-ish gradient with far more shades than the set has.
+    const width = 16;
+    const height = 8;
+    const photo: Rgb[] = Array.from({ length: width * height }, (_, i) => ({
+      r: (i * 37) % 256,
+      g: (i * 91) % 256,
+      b: (i * 53) % 256,
+    }));
+
+    it('matches against the set for every craft that allows it', () => {
+      for (const type of PATTERN_TYPE_VALUES) {
+        expect(conversionCatalogue(type, 'hama-midi', set)).toBe(set);
+      }
+    });
+
+    it('falls back to the craft default when no set (or an empty one) is given', () => {
+      expect(conversionCatalogue('cross_stitch', undefined, undefined)).toBe(DMC_COLORS);
+      expect(conversionCatalogue('cross_stitch', undefined, [])).toBe(DMC_COLORS);
+    });
+
+    it('puts only set colours in the palette, labelled with the set', () => {
+      const { palette, grid } = buildGridFromPixels(photo, width, height, 3, {
+        catalogue: conversionCatalogue('diamond', undefined, set),
+        dither: 'light',
+      });
+      expect(palette.length).toBeGreaterThan(0);
+      expect(palette.length).toBeLessThanOrEqual(3);
+      for (const entry of palette) expect(set).toContain(entry.color);
+      expect(catalogueLabel(palette[0].color)).toMatch(/^Shelf yarn /);
+      const used = new Set(decodeGrid(grid, width).flatMap((row) => [...row]));
+      for (const index of used) expect(index).toBeLessThan(palette.length);
+    });
+
+    it('delivers what the set has when more colours are asked for', () => {
+      const { palette } = buildGridFromPixels(photo, width, height, 40, {
+        catalogue: set,
+        cleanup: true,
+      });
+      expect(palette.length).toBeLessThanOrEqual(set.length);
+      for (const entry of palette) expect(set).toContain(entry.color);
+    });
+
+    it('works with a one-colour set', () => {
+      const one = set.slice(0, 1);
+      const { palette } = buildGridFromPixels(photo, width, height, 12, { catalogue: one });
+      expect(palette.map((e) => e.color)).toEqual(one);
     });
   });
 

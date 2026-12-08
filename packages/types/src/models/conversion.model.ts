@@ -42,6 +42,11 @@ export interface ConversionParams {
   stitchGauge?: number;
   /** Knitting only: rows per 10 cm. */
   rowGauge?: number;
+  /**
+   * One of the user's own colour sets (a ColorSet id): colours are matched
+   * against it instead of DMC or the bead line, for crafts that allow it.
+   */
+  colorSetId?: string;
 }
 
 export interface ConversionJob {

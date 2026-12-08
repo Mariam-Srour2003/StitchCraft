@@ -101,6 +101,8 @@ export interface AnalyzeImageParams {
   /** Knitting only: stitches and rows per 10 cm (the pattern's grid already accounts for them). */
   stitchGauge?: number;
   rowGauge?: number;
+  /** One of the user's own colour sets, matched against instead of DMC or the bead line. */
+  colorSetId?: string;
 }
 
 /**

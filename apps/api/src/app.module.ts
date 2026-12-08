@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import IORedis from 'ioredis';
 
 import { AuthModule } from './modules/auth/auth.module';
+import { ColorSetsModule } from './modules/color-sets/color-sets.module';
 import { ConversionModule } from './modules/conversion/conversion.module';
 import { ExportModule } from './modules/export/export.module';
 import { PalettesModule } from './modules/palettes/palettes.module';
@@ -36,6 +37,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ProjectsModule,
     PatternsModule,
     PalettesModule,
+    ColorSetsModule,
     ConversionModule,
     ExportModule,
   ],

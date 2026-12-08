@@ -99,4 +99,9 @@ describe('craft profiles', () => {
       });
     }
   });
+
+  it('every current craft can be converted with a user colour set', () => {
+    for (const type of PATTERN_TYPE_VALUES)
+      expect(craftProfile(type).allowsCustomColors).toBe(true);
+  });
 });

@@ -13,6 +13,7 @@ export const NAV_LINKS: readonly { path: string; label: string }[] = [
   { path: '/tools', label: 'Calculators' },
   { path: '/palettes', label: 'DMC colors' },
   { path: '/my-palettes', label: 'My palettes' },
+  { path: '/my-colours', label: 'My colours' },
   { path: '/help', label: 'Help' },
 ];
 

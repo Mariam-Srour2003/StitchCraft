@@ -89,6 +89,16 @@ describe('adviseFromMeasurements', () => {
       expect(result.advice.map((a) => a.code)).toContain('skin-needs-colors');
       expect(result.suggested.colorCount).toBe(24);
     });
+
+    it('does not suggest more colours than the chosen colour set has', () => {
+      const result = adviseFromMeasurements(
+        goodPhoto({ faces: [face(0.5)] }),
+        target({ colorCount: 10, colorSetId: 'set-1' }),
+        12,
+      );
+      expect(result.advice.map((a) => a.code)).not.toContain('skin-needs-colors');
+      expect(result.suggested.colorCount).toBe(10);
+    });
   });
 
   it('warns about stretching and suggests proportional dimensions', () => {
