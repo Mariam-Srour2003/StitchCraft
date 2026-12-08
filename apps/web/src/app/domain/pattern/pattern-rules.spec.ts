@@ -1,6 +1,7 @@
 import {
   boldLineInterval,
   cellNoun,
+  countsConfetti,
   defaultRenderMode,
   hasMirrorView,
   physicalUnit,
@@ -60,6 +61,13 @@ describe('pattern rules', () => {
     for (const type of ['cross_stitch', 'diamond', 'color_by_number'] as const) {
       expect(hasMirrorView(type)).toBe(false);
     }
+  });
+
+  it('counts confetti only for crafts that are not placed piece by piece', () => {
+    expect(countsConfetti('cross_stitch')).toBe(true);
+    expect(countsConfetti('color_by_number')).toBe(true);
+    expect(countsConfetti('diamond')).toBe(false);
+    expect(countsConfetti('fuse_bead')).toBe(false);
   });
 });
 

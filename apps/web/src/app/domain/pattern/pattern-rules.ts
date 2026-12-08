@@ -151,3 +151,13 @@ export function hasMirrorView(type: PatternType): boolean {
 export function printsBoardPages(type: PatternType): boolean {
   return craftProfile(type).boardGuides;
 }
+
+/**
+ * Whether lone stitches ("confetti") cost extra in this craft: true when
+ * each one means a thread change (cross-stitch, paint by number), false
+ * for crafts placed piece by piece (drills, beads), where a lone colour
+ * costs no more than any other piece.
+ */
+export function countsConfetti(type: PatternType): boolean {
+  return !craftProfile(type).converter.placedPieceByPiece;
+}

@@ -181,6 +181,33 @@
     }
   }
 
+  &__confetti {
+    display: grid;
+    gap: var(--sc-space-2);
+    font-size: var(--sc-font-size-sm);
+
+    h3,
+    ol {
+      margin: 0;
+      font-size: inherit;
+    }
+
+    ol button {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--sc-color-primary);
+      font: inherit;
+      text-align: left;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    [aria-current='true'] {
+      font-weight: 600;
+    }
+  }
+
   &__check {
     display: flex;
     align-items: center;
