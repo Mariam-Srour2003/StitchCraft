@@ -29,3 +29,52 @@ jobs:
 
       - name: Lint, test, and build affected projects
         run: pnpm exec nx affected -t lint test build --base=origin/main --head=HEAD
+
+  # The installable-app suite needs a production build (only it has sw.js) and
+  # serves dist/ itself with an in-process mock API: no API server, no database.
+  offline-app:
+    name: Offline app tests (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+
+      - run: pnpm install --frozen-lockfile
+
+      # The browser's system libraries (plus bundled Chromium). The tests run in
+      # the runner's preinstalled Google Chrome: bundled Chromium 151 resets
+      # navigator.onLine after an offline navigation (see the spec's header).
+      - name: Install Playwright's browser dependencies
+        run: npx playwright install --with-deps chromium
+
+      - name: Show the Google Chrome version used
+        run: google-chrome --version
+
+      - name: Build the web app for production (writes sw.js)
+        run: npx nx run web:build --outputStyle=static
+
+      # E2E_BASE_URL stops playwright.config.ts from starting the dev server;
+      # E2E_REQUIRE_PWA_BUILD makes a missing build fail instead of skipping.
+      - name: Run the offline-app tests
+        run: npx playwright test e2e/installable-app.spec.ts --reporter=list
+        env:
+          E2E_BASE_URL: http://localhost:4521
+          E2E_REQUIRE_PWA_BUILD: '1'
+          E2E_BROWSER_CHANNEL: chrome
+
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-app-test-results
+          path: test-results/
+          retention-days: 14

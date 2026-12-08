@@ -16,8 +16,16 @@ import type { Pattern, User } from '@hobbygrid/types';
  *   npx nx run web:build
  *   E2E_BASE_URL=http://localhost:4521 npx playwright test e2e/installable-app.spec.ts
  *
- * Runs in Google Chrome (channel: 'chrome'): installability is a Chrome
- * feature, checked here through the DevTools protocol.
+ * Runs in Playwright's bundled Chromium by default, or in an installed
+ * Google Chrome with E2E_BROWSER_CHANNEL=chrome (what CI does):
+ *
+ *   E2E_BROWSER_CHANNEL=chrome E2E_BASE_URL=http://localhost:4521 \
+ *     npx playwright test e2e/installable-app.spec.ts
+ *
+ * Use Chrome for the offline test. In the Chromium 151 that ships with
+ * Playwright 1.62, navigator.onLine goes back to true after a page navigates
+ * while context.setOffline(true) is on (requests are still blocked), so the
+ * offline banner never shows. Chrome 153 and 158 keep it false.
  */
 
 const PORT = 4521;
@@ -71,11 +79,22 @@ function mockApi(req: IncomingMessage, res: ServerResponse): void {
 
 let server: Server;
 
-test.use({ channel: 'chrome', baseURL: ORIGIN, serviceWorkers: 'allow' });
+test.use({
+  ...(process.env.E2E_BROWSER_CHANNEL ? { channel: process.env.E2E_BROWSER_CHANNEL } : {}),
+  baseURL: ORIGIN,
+  serviceWorkers: 'allow',
+});
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
-  test.skip(!existsSync(path.join(DIST, 'sw.js')), 'Run `npx nx run web:build` first.');
+  const built = existsSync(path.join(DIST, 'sw.js'));
+  // CI's offline-app job builds first and sets this, so a missing build fails there instead of skipping.
+  if (!built && process.env.E2E_REQUIRE_PWA_BUILD) {
+    throw new Error(
+      `No production build at ${DIST} (sw.js missing). Run \`npx nx run web:build\` first.`,
+    );
+  }
+  test.skip(!built, 'Run `npx nx run web:build` first.');
   // The static server shared with `nx run web:serve-static` is an ES module;
   // a real dynamic import keeps Playwright's CommonJS transform away from it.
   const importEsm = new Function('url', 'return import(url)') as (url: string) => Promise<{
@@ -91,7 +110,11 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await new Promise((resolve) => server?.close(resolve));
+  // Nothing to close when beforeAll skipped (no build). server?.close(resolve)
+  // would then never call resolve and the hook would time out.
+  if (!server) return;
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
 });
 
 test.beforeEach(async ({ context }) => {
