@@ -1,5 +1,9 @@
 import {
   boardSideFor,
+  boardShapeOptions,
+  isShapedBoard,
+  patternBoardShape,
+  shapedBoardSize,
   boldLineInterval,
   canvasMeshOptions,
   cellAspectFor,
@@ -338,5 +342,43 @@ describe('printsBoardPages', () => {
     expect(paletteNote('mosaic')).toContain('colour reference');
     expect(paletteNote('pixel_quilt')).toContain('fabric');
     expect(paletteNote('cross_stitch')).toBeNull();
+  });
+
+  describe('fuse-bead pegboard shapes', () => {
+    it('square by default; hexagon and round are one board on a hex lattice', () => {
+      expect(boardShapeOptions('fuse_bead').map((o) => o.value)).toEqual([
+        'square',
+        'hexagon',
+        'round',
+      ]);
+      expect(boardShapeOptions('cross_stitch')).toEqual([]);
+      expect(patternBoardShape('fuse_bead', {})).toBe('square');
+      expect(isShapedBoard('fuse_bead', {})).toBe(false);
+      expect(isShapedBoard('fuse_bead', { boardShape: 'round' })).toBe(true);
+      expect(renderModesFor('fuse_bead', {})).toBeNull();
+      expect(renderModesFor('fuse_bead', { boardShape: 'hexagon' })).toEqual([
+        'bead',
+        'symbol',
+        'number',
+      ]);
+    });
+
+    it('sizes a new board from pegs across and remembers the shape', () => {
+      expect(shapedBoardSize('fuse_bead', 'hexagon')).toEqual({ width: 31, height: 31 });
+      expect(shapedBoardSize('fuse_bead', 'round', 7)).toEqual({ width: 7, height: 9 });
+      expect(shapedBoardSize('fuse_bead', 'square', 7)).toBeNull();
+      expect(shapedBoardSize('diamond', 'hexagon', 7)).toBeNull();
+      const sizing = { fabricCount: 14, drillSizeMm: 2.5 };
+      expect(sizingMeta('fuse_bead', sizing, { boardShape: 'hexagon', boardPegs: 25 })).toEqual({
+        beadCatalogueId: 'perler',
+        boardPegs: 25,
+        boardShape: 'hexagon',
+      });
+      // square boards: exactly as before
+      expect(sizingMeta('fuse_bead', sizing, { boardPegs: 29 })).toEqual({
+        beadCatalogueId: 'perler',
+        boardPegs: 29,
+      });
+    });
   });
 });

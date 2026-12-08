@@ -53,6 +53,15 @@ export const BEAD_STITCH_VALUES: readonly BeadStitch[] = ['peyote', 'brick'];
 export type GroutColor = 'white' | 'grey' | 'black';
 export const GROUT_COLOR_VALUES: readonly GroutColor[] = ['white', 'grey', 'black'];
 
+/**
+ * Fuse-bead pegboard shapes. Square boards have pegs on a square grid and
+ * tile into bigger designs; hexagon and round boards have their pegs on a
+ * hexagonal (triangular) lattice - every other row half a peg along, rows
+ * sqrt(3)/2 of a peg apart - and a design fills one board.
+ */
+export type BoardShape = 'square' | 'hexagon' | 'round';
+export const BOARD_SHAPE_VALUES: readonly BoardShape[] = ['square', 'hexagon', 'round'];
+
 /** Pegs along one side of a standard square pegboard for 5 mm beads (29 x 29). */
 export const DEFAULT_BOARD_PEGS = 29;
 
@@ -63,7 +72,10 @@ export interface PatternMeta {
   drillSizeMm?: number;
   /** Fuse beads only: which bead line the palette comes from (a BeadCatalogue id, e.g. 'hama-midi'). */
   beadCatalogueId?: string;
-  /** Fuse beads only: pegs along one side of the square pegboard the design is split across. */
+  /**
+   * Fuse beads only: pegs along one side of the square pegboard the design
+   * is split across; on a hexagon or round board, pegs across its widest row.
+   */
   boardPegs?: number;
   /** Crafts sized by gauge (knitting, crochet): stitches (or tiles, blocks) per 10 cm in the swatch. */
   stitchGauge?: number;
@@ -78,6 +90,8 @@ export interface PatternMeta {
   maxFloat?: number;
   /** Canvas crafts (needlepoint, latch hook) only: canvas mesh in holes per inch. */
   meshCount?: number;
+  /** Fuse beads only: the pegboard's shape. Square when absent. */
+  boardShape?: BoardShape;
   /** Bead weaving only: the stitch, which sets how beads are offset. Peyote when absent. */
   beadStitch?: BeadStitch;
   /** Tile mosaics only: side of one square tile in mm (10, 12, 20 or 25). */

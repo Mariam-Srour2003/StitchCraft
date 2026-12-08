@@ -3,6 +3,7 @@ import { Inject, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 
 import {
+  craftBoard,
   craftProfile,
   craftStitch,
   DEFAULT_BEAD_CATALOGUE_ID,
@@ -65,6 +66,7 @@ export class ConversionsProcessor extends WorkerHost {
       beadCatalogueId: params.beadCatalogueId,
       colorSet,
       beadStitch: params.beadStitch,
+      boardShape: params.boardShape,
       targetType: params.targetType,
       pixelArt: params.pixelArt,
       subjectWeighting: params.subjectWeighting,
@@ -157,13 +159,22 @@ export class ConversionsProcessor extends WorkerHost {
   }
 }
 
-/** Fuse-bead patterns remember their bead line and pegboard size. */
-function beadMeta(params: ConversionParams): Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs'> {
+/**
+ * Fuse-bead patterns remember their bead line and pegboard: a square
+ * board's size, or a hexagon/round board's shape and pegs across.
+ */
+export function beadMeta(
+  params: ConversionParams,
+): Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs' | 'boardShape'> {
   if (craftProfile(params.targetType).palette !== 'beads') return {};
   const catalogue =
     findBeadCatalogue(params.beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID) ??
     findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);
   if (!catalogue) return {};
+  const board = craftBoard(params.targetType, params.boardShape);
+  if (board?.outline) {
+    return { beadCatalogueId: catalogue.id, boardPegs: params.width, boardShape: board.id };
+  }
   return { beadCatalogueId: catalogue.id, boardPegs: defaultBoardPegs(catalogue.beadSizeMm) };
 }
 

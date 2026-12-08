@@ -1,4 +1,5 @@
 import type { Rgb } from '@hobbygrid/types';
+import { latticeHasCell, pegboardLattice, SQUARE_LATTICE } from '@hobbygrid/types';
 
 import { srgbToLab } from '../space/srgb-lab';
 import { ditherToPalette } from './error-diffusion';
@@ -121,5 +122,44 @@ describe('ditherToPalette', () => {
       );
       expect(masked).toEqual(plain);
     });
+  });
+});
+
+describe('ditherToPalette on a staggered lattice', () => {
+  const HEX = pegboardLattice('hexagon');
+  const PEYOTE = { offset: 'columns' as const, cellAspect: 1.6 / 1.3 };
+  const grey = flat({ r: 128, g: 128, b: 128 }, 21, 21);
+
+  function shareOf(rows: Int16Array[], index: number): number {
+    let hits = 0;
+    let total = 0;
+    for (const row of rows) for (const v of row) if (v >= 0) (total++, v === index && hits++);
+    return hits / total;
+  }
+
+  it('leaves cells off a hexagon board empty', () => {
+    const rows = ditherToPalette(grey, 21, 21, [BLACK, WHITE], 1, srgbToLab, null, HEX);
+    for (let y = 0; y < 21; y++) {
+      for (let x = 0; x < 21; x++) {
+        expect(rows[y][x] >= 0).toBe(latticeHasCell(HEX, x, y, 21, 21));
+      }
+    }
+  });
+
+  it('still mixes grey into black and white about half and half on hex and peyote', () => {
+    for (const lattice of [HEX, PEYOTE]) {
+      const black = shareOf(
+        ditherToPalette(grey, 21, 21, [BLACK, WHITE], 1, srgbToLab, null, lattice),
+        0,
+      );
+      expect(black).toBeGreaterThan(0.35);
+      expect(black).toBeLessThan(0.65);
+    }
+  });
+
+  it('a square lattice dithers exactly as before', () => {
+    expect(
+      ditherToPalette(grey, 21, 21, [BLACK, WHITE], 1, srgbToLab, null, SQUARE_LATTICE),
+    ).toEqual(ditherToPalette(grey, 21, 21, [BLACK, WHITE], 1, srgbToLab));
   });
 });

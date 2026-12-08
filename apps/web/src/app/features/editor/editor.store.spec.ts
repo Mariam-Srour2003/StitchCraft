@@ -1029,4 +1029,102 @@ describe('EditorStore', () => {
       expect(store.canUndo()).toBe(false);
     });
   });
+  describe('hexagon pegboard (5 pegs across)', () => {
+    // Pegs: row 0 x1-3, rows 1 and 3 x0-3 (shifted half a peg right), row 2 x0-4.
+    const text = () =>
+      store.grid().map((row) => [...row].map((v) => (v === E ? '.' : String(v))).join(''));
+
+    beforeEach(async () => {
+      api.get.mockReturnValueOnce(
+        of(
+          makePattern({
+            type: 'fuse_bead',
+            width: 5,
+            height: 5,
+            // the stored grid has a bead off the board at (0, 0): it is dropped on load
+            grid: encodeGrid([
+              [0, null, null, null, null],
+              [null, null, null, null, null],
+              [null, null, null, null, null],
+              [null, null, null, null, null],
+              [null, null, null, null, null],
+            ]),
+            meta: { createdFrom: 'blank', boardShape: 'hexagon', boardPegs: 5 },
+          }),
+        ),
+      );
+      await store.load('pattern-1');
+      store.setSelectedPaletteIndex(1);
+    });
+
+    it('drops beads stored off the board and counts real pegs only', () => {
+      expect(store.lattice().outline).toBe('hexagon');
+      expect(text()[0]).toBe('.....');
+      expect(store.legendRows()[0].count).toBe(0);
+    });
+
+    it('never paints where there is no peg', () => {
+      store.setTool('paint');
+      store.paintCell(0, 0);
+      store.paintCell(4, 1);
+      store.endStroke();
+      expect(text()).toEqual(['.....', '.....', '.....', '.....', '.....']);
+      expect(store.canUndo()).toBe(false);
+      store.paintCell(1, 0);
+      expect(text()[0]).toBe('.1...');
+    });
+
+    it('fills every peg of the board and nothing off it', () => {
+      store.setTool('fill');
+      store.applyTool(2, 2);
+      expect(text()).toEqual(['.111.', '1111.', '11111', '1111.', '.111.']);
+      expect(store.legendRows()[1].count).toBe(19);
+    });
+
+    it('fills across the stagger: pegs that touch diagonally are one area', () => {
+      // (1,1) sits half a peg right, so it touches (2,2) below it - not
+      // edge-adjacent on a square grid, but neighbours on the pegboard.
+      store.setTool('paint');
+      store.paintCell(1, 1);
+      store.paintCell(2, 2);
+      store.endStroke();
+      store.setSelectedPaletteIndex(0);
+      store.setTool('fill');
+      store.applyTool(1, 1);
+      expect(text()[1]).toBe('.0...');
+      expect(text()[2]).toBe('..0..');
+    });
+
+    it('mirrors a peg onto its mirror peg across the staggered rows', () => {
+      store.setSymmetry('vertical');
+      store.setTool('paint');
+      store.paintCell(0, 1);
+      store.endStroke();
+      // row 1 is shifted: peg 0 mirrors to peg 3 (x=4 has no peg)
+      expect(text()[1]).toBe('1..1.');
+    });
+
+    it('flips the whole board peg for peg', () => {
+      store.setTool('paint');
+      store.paintCell(0, 1);
+      store.paintCell(1, 0);
+      store.endStroke();
+      store.flipHorizontal();
+      expect(text()[0]).toBe('...1.');
+      expect(text()[1]).toBe('...1.');
+    });
+
+    it('cleans up lone beads with the 6 pegs around them', () => {
+      // a single 1 among 0s, recoloured from its 6 neighbouring pegs
+      store.setSelectedPaletteIndex(0);
+      store.setTool('fill');
+      store.applyTool(2, 2);
+      store.setSelectedPaletteIndex(1);
+      store.setTool('paint');
+      store.paintCell(3, 1);
+      store.endStroke();
+      expect(store.removeStrayStitches()).toBe(1);
+      expect(text()[1]).toBe('0000.');
+    });
+  });
 });

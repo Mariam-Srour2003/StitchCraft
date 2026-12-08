@@ -88,5 +88,6 @@ function imageForm(file: Blob, fileName: string, params: AnalyzeImageParams): Fo
   if (params.filetThreshold !== undefined) {
     formData.append('filetThreshold', String(params.filetThreshold));
   }
+  if (params.boardShape !== undefined) formData.append('boardShape', params.boardShape);
   return formData;
 }

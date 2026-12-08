@@ -11,6 +11,7 @@ import { kMeansQuantize } from '../quantize/k-means';
 import { srgbToLab } from '../space/srgb-lab';
 import { assignSymbols } from '../symbols/symbol-assign';
 import type {
+  CellLattice,
   DitherMode,
   DmcColor,
   EncodedRow,
@@ -23,6 +24,7 @@ import {
   countDecodedCells,
   EMPTY_CELL,
   encodeRow,
+  latticeMask,
   mergeSmallRegions,
   remapCells,
   removeStrayStitches,
@@ -52,6 +54,14 @@ export interface BuildGridOptions {
    * Replaces colour choice; `colorCount`, `dither` and `catalogue` are ignored.
    */
   twoLevel?: { thread: DmcColor; cutoff?: number };
+  /**
+   * The lattice the pixels were sampled on (#42). Staggered lattices
+   * (peyote, brick, hexagon/round pegboards) blend and clean up with the 6
+   * beads each bead touches; on a shaped pegboard the cells outside the
+   * board stay empty and their pixels don't take part in choosing colours.
+   * A square grid when absent.
+   */
+  lattice?: CellLattice;
   /**
    * One entry per pixel, non-zero where the image is transparent (see
    * stitchPixels). Those pixels become empty cells: they take no part in
@@ -307,11 +317,20 @@ export function buildGridFromPixels(
   const weights = options.subjects?.length
     ? subjectWeights(width, height, options.subjects, options.subjectWeighting)
     : undefined;
-  // Transparent pixels are background, not colours to stitch: leave them
-  // out of the palette choice entirely (and their weights with them).
-  const opaquePixels = transparent ? pixels.filter((_, i) => !transparent[i]) : pixels;
+  // Transparent pixels (#22) and cells off a shaped pegboard (#42) are not
+  // colours to stitch: leave them out of the palette choice entirely (and
+  // their weights with them). Both become empty cells.
+  const lattice = options.lattice;
+  const boardMask = lattice ? latticeMask(lattice, width, height) : null;
+  const excluded: Uint8Array | null =
+    transparent || boardMask
+      ? Uint8Array.from(pixels, (_, i) =>
+          transparent?.[i] || (boardMask && !boardMask[i]) ? 1 : 0,
+        )
+      : null;
+  const opaquePixels = excluded ? pixels.filter((_, i) => !excluded[i]) : pixels;
   const opaqueWeights =
-    transparent && weights ? Array.from(weights).filter((_, i) => !transparent[i]) : weights;
+    excluded && weights ? Array.from(weights).filter((_, i) => !excluded[i]) : weights;
   let colors = opaquePixels.length
     ? chooseThreads(opaquePixels, colorCount, options.catalogue, opaqueWeights)
     : [];
@@ -327,14 +346,23 @@ export function buildGridFromPixels(
     // Nothing opaque at all: an empty pattern.
     for (let y = 0; y < height; y++) rows.push(new Int16Array(width).fill(EMPTY_CELL));
   } else if (strength > 0) {
-    rows = ditherToPalette(pixels, width, height, threadLabs, strength, srgbToLab, transparent);
+    rows = ditherToPalette(
+      pixels,
+      width,
+      height,
+      threadLabs,
+      strength,
+      srgbToLab,
+      excluded,
+      lattice,
+    );
   } else {
     const nearestThread = createNearestColorMatcher(threadLabs, srgbToLab);
     for (let y = 0; y < height; y++) {
       const row = new Int16Array(width);
       for (let x = 0; x < width; x++) {
         const i = y * width + x;
-        row[x] = transparent?.[i] ? EMPTY_CELL : nearestThread(pixels[i]);
+        row[x] = excluded?.[i] ? EMPTY_CELL : nearestThread(pixels[i]);
       }
       rows.push(row);
     }
@@ -342,7 +370,7 @@ export function buildGridFromPixels(
 
   let cleanup: CleanupReport | undefined;
   if (options.cleanup) {
-    const stray = removeStrayStitches(rows);
+    const stray = removeStrayStitches(rows, lattice);
     rows = stray.rows;
     let regionsMerged: number | undefined;
     if (options.minRegionSize) {

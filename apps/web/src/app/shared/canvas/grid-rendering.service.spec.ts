@@ -1,5 +1,5 @@
 import type { PaletteEntry } from '@hobbygrid/types';
-import { confettiMap } from '@hobbygrid/types';
+import { confettiMap, pegboardLattice } from '@hobbygrid/types';
 
 import type { GridTheme } from './grid-render-math';
 import type { GridRenderParams } from './grid-rendering.service';
@@ -663,6 +663,59 @@ describe('GridRenderingService', () => {
       expect(fillPathCalls.map((f) => f.fillStyle)).toEqual(['#00FF00']);
       // background behind bead (1, 0): 20 px in, half a 25 px bead down
       expect(ctx.fillRect).toHaveBeenCalledWith(20, 12.5, 20, 25);
+    });
+  });
+
+  describe('hexagon pegboard', () => {
+    const hex = pegboardLattice('hexagon');
+    /** 5 across, every cell painted with colour 0 (the off-board ones too). */
+    const full = () => Array.from({ length: 5 }, () => Int16Array.from([0, 0, 0, 0, 0]));
+
+    /** Bead circles: arc calls with the bead radius (0.45 x 20 px). */
+    function beadCentres(ctx: CanvasRenderingContext2D) {
+      return (ctx.arc as jest.Mock).mock.calls
+        .filter((call) => call[2] === 9)
+        .map((call) => ({ x: call[0] as number, y: call[1] as number }));
+    }
+
+    it('draws a round bead on each of the 19 pegs, rows sqrt(3)/2 apart', () => {
+      const { ctx } = createMockCtx();
+      service.renderAll(
+        ctx,
+        baseParams({ mode: 'bead', grid: full(), width: 5, height: 5, lattice: hex }),
+      );
+      const centres = beadCentres(ctx);
+      expect(centres).toHaveLength(19);
+      // first peg of row 0 is x=1: centre (30, 8.66); first of row 1 is x=0, half a peg right
+      expect(centres[0].x).toBeCloseTo(30);
+      expect(centres[0].y).toBeCloseTo((10 * Math.sqrt(3)) / 2);
+      expect(centres[3].x).toBeCloseTo(20);
+      expect(centres[3].y - centres[0].y).toBeCloseTo((20 * Math.sqrt(3)) / 2);
+      // a fuse bead's hole in every bead
+      expect((ctx.arc as jest.Mock).mock.calls.filter((c) => c[2] === 20 * 0.16)).toHaveLength(19);
+    });
+
+    it('draws the board outline as a closed hexagon', () => {
+      const { ctx, strokeCalls } = createMockCtx();
+      service.renderAll(
+        ctx,
+        baseParams({ mode: 'bead', grid: full(), width: 5, height: 5, lattice: hex }),
+      );
+      expect(ctx.closePath).toHaveBeenCalled();
+      // six corners: one moveTo, six lineTo for the outline (beads use arc only)
+      expect((ctx.lineTo as jest.Mock).mock.calls).toHaveLength(6);
+      expect(strokeCalls.some((c) => c.strokeStyle === theme.gridLineBold)).toBe(true);
+    });
+
+    it('renderCell on a missing peg draws no bead', () => {
+      const { ctx } = createMockCtx();
+      service.renderCell(
+        ctx,
+        baseParams({ mode: 'bead', grid: full(), width: 5, height: 5, lattice: hex }),
+        0,
+        0,
+      );
+      expect(beadCentres(ctx)).toHaveLength(0);
     });
   });
 });

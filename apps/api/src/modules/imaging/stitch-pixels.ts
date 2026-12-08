@@ -1,7 +1,13 @@
 import sharp from 'sharp';
 
 import type { CellLattice, Rgb } from '@hobbygrid/types';
-import { isOffsetLattice, latticeSampleSize, sampleLattice } from '@hobbygrid/types';
+import {
+  hasLatticeOutline,
+  isOffsetLattice,
+  latticeExtent,
+  latticeSampleSize,
+  sampleLattice,
+} from '@hobbygrid/types';
 
 export interface StitchPixelsOptions {
   /** Stretch contrast, lift saturation and denoise before shrinking. */
@@ -136,6 +142,8 @@ async function resizeWithAlpha(
  * lattice's sampling raster (one pixel per half bead along the offset, cell
  * shape included) and each bead then takes the colour at its own centre; a
  * bead is transparent (empty) when both raster pixels it straddles are.
+ * A hexagon or round pegboard has a fixed shape, so the photo is first
+ * cropped (centred) to the board's proportions rather than stretched.
  */
 export async function latticePixels(
   buffer: Buffer,
@@ -145,6 +153,10 @@ export async function latticePixels(
   options: StitchPixelsOptions = {},
 ): Promise<StitchPixels> {
   if (!isOffsetLattice(lattice)) return stitchPixels(buffer, width, height, options);
+  if (hasLatticeOutline(lattice)) {
+    const extent = latticeExtent(lattice, width, height);
+    buffer = await cropToAspect(buffer, extent.width / extent.height);
+  }
   const raster = latticeSampleSize(lattice, width, height);
   const sampled = await stitchPixels(buffer, raster.width, raster.height, options);
   const pixels = sampleLattice(sampled.pixels, lattice, width, height);
@@ -156,4 +168,30 @@ export async function latticePixels(
     if (!transparent.includes(1)) transparent = null;
   }
   return { pixels, transparent };
+}
+
+/** The photo, upright, cropped about its centre to `aspect` (width / height). */
+export async function cropToAspect(buffer: Buffer, aspect: number): Promise<Buffer> {
+  const meta = await sharp(buffer).metadata();
+  const sideways = (meta.orientation ?? 1) >= 5;
+  const sourceWidth = (sideways ? meta.height : meta.width) ?? 1;
+  const sourceHeight = (sideways ? meta.width : meta.height) ?? 1;
+  let width = sourceWidth;
+  let height = Math.round(sourceWidth / aspect);
+  if (height > sourceHeight) {
+    height = sourceHeight;
+    width = Math.round(sourceHeight * aspect);
+  }
+  width = Math.max(1, Math.min(sourceWidth, width));
+  height = Math.max(1, Math.min(sourceHeight, height));
+  return sharp(buffer)
+    .rotate()
+    .extract({
+      left: Math.floor((sourceWidth - width) / 2),
+      top: Math.floor((sourceHeight - height) / 2),
+      width,
+      height,
+    })
+    .png()
+    .toBuffer();
 }

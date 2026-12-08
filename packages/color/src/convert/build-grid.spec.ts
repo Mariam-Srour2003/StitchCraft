@@ -1,5 +1,13 @@
 import type { Rgb } from '@hobbygrid/types';
-import { catalogueLabel, decodeGrid, EMPTY_CELL, PATTERN_TYPE_VALUES } from '@hobbygrid/types';
+import {
+  catalogueLabel,
+  countDecodedCells,
+  decodeGrid,
+  EMPTY_CELL,
+  latticeHasCell,
+  PATTERN_TYPE_VALUES,
+  pegboardLattice,
+} from '@hobbygrid/types';
 
 import {
   buildGridFromPixels,
@@ -550,6 +558,46 @@ describe('buildGridFromPixels', () => {
       expect(needlepoint[4][2]).toBe(needlepoint[0][9]); // speck kept (blue)
       const latch = convert('latch_hook');
       expect(latch[4][2]).toBe(latch[0][0]); // speck now red
+    });
+  });
+
+  describe('on a hexagon pegboard', () => {
+    const HEX = pegboardLattice('hexagon');
+    const red = { r: 220, g: 20, b: 20 };
+    const green = { r: 20, g: 200, b: 40 };
+    const blue = { r: 20, g: 20, b: 220 };
+
+    /** Red where the 5-across hexagon has pegs, green everywhere else. */
+    function board(): Rgb[] {
+      return Array.from({ length: 25 }, (_, i) =>
+        latticeHasCell(HEX, i % 5, Math.floor(i / 5), 5, 5) ? red : green,
+      );
+    }
+
+    it('leaves the cells off the board empty and ignores their colours', () => {
+      for (const dither of ['none', 'full'] as const) {
+        const { grid, palette } = buildGridFromPixels(board(), 5, 5, 4, { lattice: HEX, dither });
+        // no green: the off-board pixels never compete for a colour
+        expect(palette.every((p) => p.color.rgb.r > p.color.rgb.g)).toBe(true);
+        const rows = decodeGrid(grid, 5);
+        const text = rows.map((row) => [...row].map((v) => (v < 0 ? '.' : '#')).join(''));
+        expect(text).toEqual(['.###.', '####.', '#####', '####.', '.###.']);
+        expect(countDecodedCells(rows, palette.length).reduce((a, b) => a + b, 0)).toBe(19);
+      }
+    });
+
+    it('cleans up with the 6 pegs a peg touches', () => {
+      // Two blue beads at (2,3) and (1,2): square neighbours (diagonal) but not
+      // touching on the hex lattice, where row 3 sits half a peg right, so
+      // (2,3) touches (2,2) and (3,2) above it.
+      const pixels = Array.from({ length: 49 }, () => red);
+      pixels[3 * 7 + 2] = blue;
+      pixels[2 * 7 + 1] = blue;
+      const square = buildGridFromPixels(pixels, 7, 7, 2, { cleanup: true });
+      expect(square.cleanup?.strayStitchesRemoved).toBe(0);
+      const hex = buildGridFromPixels(pixels, 7, 7, 2, { cleanup: true, lattice: HEX });
+      expect(hex.cleanup?.strayStitchesRemoved).toBe(2);
+      expect(hex.palette).toHaveLength(1);
     });
   });
 });

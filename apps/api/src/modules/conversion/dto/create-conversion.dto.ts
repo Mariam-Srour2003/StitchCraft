@@ -15,6 +15,8 @@ import { BEAD_CATALOGUE_IDS, MOSAIC_TILE_SIZES_MM, QUILT_SQUARE_SIZES_IN } from 
 import {
   BEAD_STITCH_VALUES,
   BeadStitch,
+  BOARD_SHAPE_VALUES,
+  BoardShape,
   DITHER_MODES,
   DitherMode,
   MAX_PATTERN_DIMENSION,
@@ -145,4 +147,8 @@ export class CreateConversionDto {
   @Type(() => Number)
   @IsIn(QUILT_SQUARE_SIZES_IN)
   quiltSquareIn?: number;
+
+  @IsOptional()
+  @IsIn(BOARD_SHAPE_VALUES)
+  boardShape?: BoardShape;
 }

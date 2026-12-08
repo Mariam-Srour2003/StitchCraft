@@ -12,6 +12,7 @@ import sharp from 'sharp';
 import {
   AnalyzeImageParams,
   BeadStitch,
+  BoardShape,
   DitherMode,
   DmcColor,
   ImageAnalysis,
@@ -46,6 +47,8 @@ export interface ConvertImageOptions {
   colorSet?: readonly DmcColor[];
   /** Bead weaving only: peyote or brick, which sets the lattice the photo is sampled on. */
   beadStitch?: BeadStitch;
+  /** Fuse beads only: a hexagon or round board samples the photo on its hex lattice. */
+  boardShape?: BoardShape;
   /** Paint by number also merges areas too small to paint when cleaning up. */
   targetType?: PatternType;
   /** Pixel art: crisp nearest-neighbour resize, no blending, no cleanup. */
@@ -76,9 +79,7 @@ export class ImagingService {
       working = await this.aiProvider.upscale(working);
     }
 
-    const lattice = opts.targetType
-      ? craftLattice(opts.targetType, opts.beadStitch)
-      : SQUARE_LATTICE;
+    const lattice = opts.targetType ? craftLattice(opts.targetType, opts) : SQUARE_LATTICE;
     const [{ pixels, transparent }, subjects] = await Promise.all([
       latticePixels(working, opts.width, opts.height, lattice, {
         enhance: opts.enhance,
@@ -94,6 +95,7 @@ export class ImagingService {
       ...conversionOptions(opts, opts.width * opts.height),
       transparent,
       subjects,
+      lattice,
     });
   }
 

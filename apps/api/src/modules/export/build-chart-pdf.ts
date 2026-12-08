@@ -6,10 +6,13 @@ import PDFDocument from 'pdfkit';
 import {
   cellAspectFor,
   colorLetter,
+  craftBoard,
   craftLattice,
   craftProfile,
   craftStitch,
+  DEFAULT_BEAD_CATALOGUE_ID,
   estimateMaterial,
+  findBeadCatalogue,
   finishedSizeCm,
   storedGauge,
   writtenInstructions,
@@ -21,9 +24,15 @@ import {
   decodeGrid,
   catalogueLabel,
   formatWordChartRow,
+  hasLatticeOutline,
   isOffsetLattice,
   latticeCellBox,
+  latticeCellCentre,
+  latticeCellCount,
+  latticeExtent,
   latticeGuideLines,
+  latticeHasCell,
+  latticeOutlinePolygon,
   PART_SEGMENT,
   partialCountByIndex,
   wordChart,
@@ -192,7 +201,8 @@ export async function buildChartPdf(
   const decoded = decodeGrid(pattern.grid, pattern.width);
   const counts = countPaletteUsage(pattern);
   const font = chartFont();
-  const lattice = craftLattice(pattern.type, pattern.meta.beadStitch);
+  // pattern.meta carries both the bead stitch and a pegboard's shape (#42).
+  const lattice = craftLattice(pattern.type, pattern.meta);
 
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
@@ -216,6 +226,16 @@ export async function buildChartPdf(
     const labels = pattern.palette.map((entry, index) =>
       fontCovers(doc, entry.symbol) ? entry.symbol : String(index + 1),
     );
+
+    if (hasLatticeOutline(lattice)) {
+      // Hexagon / round pegboard (#42): the whole board, at real size when
+      // it fits, then the legend.
+      drawPegboardPages(doc, spec, pattern, decoded, lattice, labels, addPage);
+      addPage();
+      drawLegendPage(doc, spec, pattern, counts, labels, addPage);
+      doc.end();
+      return;
+    }
 
     if (isOffsetLattice(lattice)) {
       // Seed-bead weaving: staggered bead pages, the legend, then the word chart.
@@ -879,6 +899,125 @@ function drawBeadTilePage(
     doc.stroke();
   }
   doc.restore();
+}
+
+/** Points per millimetre. */
+const PT_PER_MM = 72 / 25.4;
+/** Largest peg pitch the numbered chart page is drawn at. */
+const MAX_CHART_PITCH_PT = 20;
+
+/**
+ * A hexagon or round pegboard is one board: a numbered chart of the whole
+ * board on one page, then - when it fits on the paper - the board at real
+ * size (peg pitch = the bead line's bead size) to lay under a clear
+ * pegboard. The caller adds the legend.
+ */
+function drawPegboardPages(
+  doc: PdfDoc,
+  spec: PaperSpec,
+  pattern: Pattern,
+  decoded: Int16Array[],
+  lattice: CellLattice,
+  labels: string[],
+  addPage: () => void,
+): void {
+  const extent = latticeExtent(lattice, pattern.width, pattern.height);
+  const chartWidth = spec.width - 2 * spec.margin;
+  const chartHeight = spec.height - 2 * spec.margin - HEADER_HEIGHT - RULER_TOP;
+  const fitPitch = Math.min(chartWidth / extent.width, chartHeight / extent.height);
+  const catalogue =
+    findBeadCatalogue(pattern.meta.beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID) ??
+    findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);
+  const beadSizeMm = catalogue?.beadSizeMm ?? 5;
+  const realPitch = beadSizeMm * PT_PER_MM;
+  const board = craftBoard(pattern.type, pattern.meta.boardShape);
+  const pegs = latticeCellCount(lattice, pattern.width, pattern.height);
+  const boardLabel = `${board?.label ?? ''} pegboard, ${pattern.width} pegs across, ${pegs} pegs`;
+
+  drawPegboard(
+    doc,
+    spec,
+    pattern,
+    decoded,
+    lattice,
+    labels,
+    Math.min(fitPitch, MAX_CHART_PITCH_PT),
+    {
+      title: `${pattern.name} - ${boardLabel}`,
+      symbols: true,
+    },
+  );
+  if (realPitch <= fitPitch) {
+    addPage();
+    drawPegboard(doc, spec, pattern, decoded, lattice, labels, realPitch, {
+      title:
+        `${pattern.name} - actual size (${beadSizeMm} mm pegs). Print at 100% ` +
+        '("actual size", no scaling) and lay it under a clear pegboard.',
+      symbols: realPitch >= 10,
+    });
+  }
+}
+
+/** Every peg of a shaped board, centred on the page at `pitch` points per peg, and its outline. */
+function drawPegboard(
+  doc: PdfDoc,
+  spec: PaperSpec,
+  pattern: Pattern,
+  decoded: Int16Array[],
+  lattice: CellLattice,
+  labels: string[],
+  pitch: number,
+  options: { title: string; symbols: boolean },
+): void {
+  doc
+    .fontSize(10)
+    .fillColor('#000000')
+    .text(options.title, spec.margin, spec.margin, { width: spec.width - 2 * spec.margin });
+  const extent = latticeExtent(lattice, pattern.width, pattern.height);
+  const originX = (spec.width - extent.width * pitch) / 2;
+  const originY = spec.margin + HEADER_HEIGHT + RULER_TOP;
+  const radius = pitch * 0.45;
+  for (let y = 0; y < pattern.height; y++) {
+    for (let x = 0; x < pattern.width; x++) {
+      if (!latticeHasCell(lattice, x, y, pattern.width, pattern.height)) continue;
+      const centre = latticeCellCentre(lattice, x, y);
+      const cx = originX + centre.x * pitch;
+      const cy = originY + centre.y * pitch;
+      const paletteIndex = decoded[y][x];
+      const entry = pattern.palette[paletteIndex];
+      if (paletteIndex < 0 || !entry) {
+        doc.circle(cx, cy, radius * 0.35).fill('#d8d2c8');
+        continue;
+      }
+      doc.circle(cx, cy, radius).fillAndStroke(entry.color.hex, '#888888');
+      if (options.symbols) {
+        doc
+          .fontSize(Math.min(7, pitch * 0.45))
+          .fillColor(symbolInk(entry.color.rgb))
+          .text(
+            labels[paletteIndex] ?? String(paletteIndex + 1),
+            cx - pitch / 2,
+            cy - pitch * 0.18,
+            {
+              width: pitch,
+              align: 'center',
+              lineBreak: false,
+            },
+          );
+      }
+    }
+  }
+  const outline = latticeOutlinePolygon(lattice, pattern.width, pattern.height);
+  if (outline) {
+    doc.lineWidth(0.9).strokeColor('#6b645b');
+    outline.forEach((point, i) => {
+      const px = originX + point.x * pitch;
+      const py = originY + point.y * pitch;
+      if (i === 0) doc.moveTo(px, py);
+      else doc.lineTo(px, py);
+    });
+    doc.closePath().stroke();
+  }
 }
 
 /** The word chart: a colour key, then every row in working order. */

@@ -1,5 +1,5 @@
 import type { DitherMode } from '../models/conversion.model';
-import type { BeadStitch, PatternType } from '../models/pattern.model';
+import type { BeadStitch, BoardShape, PatternType } from '../models/pattern.model';
 
 /** How much one finding matters for the finished piece. */
 export type AdviceSeverity = 'good' | 'info' | 'warning' | 'problem';
@@ -110,6 +110,8 @@ export interface AnalyzeImageParams {
    * pixels darker than it become filled blocks. Unset means automatic (Otsu).
    */
   filetThreshold?: number;
+  /** Fuse beads only: square, hexagon or round pegboard. */
+  boardShape?: BoardShape;
 }
 
 /**

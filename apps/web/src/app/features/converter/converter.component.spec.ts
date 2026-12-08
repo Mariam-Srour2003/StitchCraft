@@ -499,6 +499,43 @@ describe('ConverterComponent', () => {
     });
   });
 
+  it('fuse beads: a hexagon or round pegboard is one board sized by pegs across', async () => {
+    await selectPhoto(); // a 3:2 photo, 60 wide
+    component.setTargetType('fuse_bead');
+    fixture.detectChanges();
+    // square boards: as before, and no board shape is sent
+    expect(component['conversionParams']()).not.toHaveProperty('boardShape');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[aria-label="Pegboard shape"]')).not.toBeNull();
+
+    component.setBoardShape('hexagon');
+    fixture.detectChanges();
+    // Hama's large hexagonal board: 31 pegs across, 31 rows, 721 pegs
+    expect([component['width'](), component['height']()]).toEqual([31, 31]);
+    expect(el.querySelector('[data-testid="board-pegs"]')?.textContent).toContain('721 pegs');
+    expect(el.querySelector('[aria-label="Pegs across"]')).not.toBeNull();
+    expect(component['conversionParams']()).toMatchObject({
+      targetType: 'fuse_bead',
+      boardShape: 'hexagon',
+      width: 31,
+      height: 31,
+    });
+
+    // a hexagon has an odd number of pegs across; the photo's shape doesn't change it
+    component.setWidth(20);
+    expect([component['width'](), component['height']()]).toEqual([21, 21]);
+    component.setHeight(5);
+    expect(component['height']()).toBe(21);
+
+    component.setBoardShape('round');
+    expect(component['width']()).toBe(27);
+    expect(component['conversionParams']()).toMatchObject({ boardShape: 'round' });
+
+    component.setBoardShape('square');
+    expect(component['conversionParams']()).not.toHaveProperty('boardShape');
+    expect(component['height']()).toBe(18); // 27 wide, 3:2 again
+  });
+
   it('offers colour blending for every craft but paint by number', async () => {
     await selectPhoto();
     const blendingShown = () =>

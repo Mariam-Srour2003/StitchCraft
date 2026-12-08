@@ -1,11 +1,14 @@
 import type {
   BeadStitch,
+  BoardShape,
   CellLattice,
   DitherMode,
   LatticeOffset,
+  LatticeOutline,
+  PatternMeta,
   PatternType,
 } from '@hobbygrid/types';
-import { SQUARE_LATTICE } from '@hobbygrid/types';
+import { pegboardLattice, SQUARE_LATTICE } from '@hobbygrid/types';
 
 /**
  * Everything that differs between crafts, in one definition per craft.
@@ -59,6 +62,11 @@ export interface CraftProfile {
    * a square grid.
    */
   stitches?: { default: BeadStitch; options: Readonly<Record<BeadStitch, CraftStitch>> };
+  /**
+   * Crafts placed on pegboards that come in several shapes (fuse beads):
+   * the shapes to choose from and the one a new pattern starts with.
+   */
+  boards?: { default: BoardShape; options: Readonly<Record<BoardShape, CraftBoard>> };
   /** Which colours conversion matches against. */
   palette: 'dmc' | 'beads';
   /**
@@ -237,6 +245,34 @@ export interface CanvasSizing {
   /** Unworked canvas to leave on each side for blocking and finishing, in inches. */
   marginInches: number;
 }
+
+/** One pegboard shape of a pegboard craft. */
+export interface CraftBoard {
+  label: string;
+  /**
+   * Null for square boards (pegs on a square grid; designs tile across as
+   * many boards as they need). Otherwise the board's outline: its pegs are
+   * hexagonally packed and a design fills one board.
+   */
+  outline: LatticeOutline | null;
+  /** Shaped boards: pegs across the widest row a new design starts with. */
+  defaultPegsAcross?: number;
+}
+
+/**
+ * Hama Midi's large hexagonal pegboard (SKU 276) has 721 pegs: a centred
+ * hexagonal number, 3 x 16 x 15 + 1, so 16 pegs along each side and 31
+ * across the middle row. Hama's mini hexagonal board (SKU 594) also has 721.
+ */
+export const HEXAGON_BOARD_PEGS_ACROSS = 31;
+
+/**
+ * Pegs across a new round board. Hama's large round midi board (SKU 221) is
+ * listed with 631 pegs, but its exact layout isn't published, so this is a
+ * labelled estimate of similar size: a circle 27 pegs across holds 613
+ * hexagonally packed pegs. Users pick the size they have.
+ */
+export const ROUND_BOARD_PEGS_ACROSS = 27;
 
 /** Ways a grid can be drawn by default (a subset of the editor's render modes). */
 export type CraftView =
@@ -552,6 +588,18 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     colorLimit: null,
     view: { edit: 'bead', read: 'bead' },
     boardGuides: 'pegboard',
+    boards: {
+      default: 'square',
+      options: {
+        square: { label: 'Square', outline: null },
+        hexagon: {
+          label: 'Hexagon',
+          outline: 'hexagon',
+          defaultPegsAcross: HEXAGON_BOARD_PEGS_ACROSS,
+        },
+        round: { label: 'Round', outline: 'round', defaultPegsAcross: ROUND_BOARD_PEGS_ACROSS },
+      },
+    },
     partialStitches: false,
     mirrorView: true,
     converter: {
@@ -883,12 +931,38 @@ export function craftStitch(
 }
 
 /**
- * How a pattern's cells are laid out: square for most crafts; staggered
- * with tall (peyote) or, turned, wide (brick) cells for bead weaving.
+ * The pegboard shape a pattern is placed on (its own, else the craft's
+ * default), or null for crafts without shaped boards.
  */
-export function craftLattice(type: PatternType, stitch?: BeadStitch): CellLattice {
+export function craftBoard(
+  type: PatternType,
+  shape?: BoardShape,
+): (CraftBoard & { id: BoardShape }) | null {
+  const boards = craftProfile(type).boards;
+  if (!boards) return null;
+  const id = shape && boards.options[shape] ? shape : boards.default;
+  return { id, ...boards.options[id] };
+}
+
+/** A pattern's own layout choices: its bead-weaving stitch and its pegboard shape. */
+export type LatticeChoice = Pick<PatternMeta, 'beadStitch' | 'boardShape'>;
+
+/**
+ * How a pattern's cells are laid out: square for most crafts; staggered
+ * with tall (peyote) or, turned, wide (brick) cells for bead weaving; round
+ * pegs packed hexagonally inside the outline of a hexagon or round
+ * pegboard. Takes the pattern's meta (or just a bead-weaving stitch).
+ */
+export function craftLattice(
+  type: PatternType,
+  choice: BeadStitch | LatticeChoice = {},
+): CellLattice {
+  const { beadStitch, boardShape }: LatticeChoice =
+    typeof choice === 'string' ? { beadStitch: choice } : choice;
   const profile = craftProfile(type);
-  const chosen = craftStitch(type, stitch);
+  const outline = craftBoard(type, boardShape)?.outline;
+  if (outline) return pegboardLattice(outline);
+  const chosen = craftStitch(type, beadStitch);
   if (!chosen) {
     // The lattice's cellAspect is height / width; the profile's is width / height.
     return profile.cellAspect === 1

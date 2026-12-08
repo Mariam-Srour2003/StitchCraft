@@ -338,36 +338,68 @@
             </label>
           }
 
-          <div class="converter-page__dimensions">
+          @if (boardChoices().length > 0) {
+            <div class="converter-page__field">
+              <span>Pegboard</span>
+              <sc-segmented-toggle
+                [options]="boardChoices()"
+                [value]="boardShape()"
+                (valueChange)="setBoardShape($event)"
+                ariaLabel="Pegboard shape"
+              />
+            </div>
+          }
+
+          @if (shapedBoard()) {
             <label class="converter-page__field">
-              <span>Width ({{ cellWord() }})</span>
+              <span>Board size (pegs across)</span>
               <input
                 type="number"
-                min="1"
+                min="3"
                 [max]="maxDimension"
                 [value]="width()"
                 (change)="setWidth(+$any($event.target).value)"
+                aria-label="Pegs across"
               />
+              <small class="converter-page__hint" data-testid="board-pegs"
+                >One {{ boardShape() === 'hexagon' ? 'hexagonal' : 'round' }} board:
+                {{ boardPegCount() }} pegs in {{ height() }} rows. Pegs sit on a hexagonal grid,
+                every other row half a peg along; the photo is cropped to the board, not
+                stretched.</small
+              >
             </label>
-            <label class="converter-page__field">
-              <span>Height ({{ cellWord() }})</span>
+          } @else {
+            <div class="converter-page__dimensions">
+              <label class="converter-page__field">
+                <span>Width ({{ cellWord() }})</span>
+                <input
+                  type="number"
+                  min="1"
+                  [max]="maxDimension"
+                  [value]="width()"
+                  (change)="setWidth(+$any($event.target).value)"
+                />
+              </label>
+              <label class="converter-page__field">
+                <span>Height ({{ cellWord() }})</span>
+                <input
+                  type="number"
+                  min="1"
+                  [max]="maxDimension"
+                  [value]="height()"
+                  (change)="setHeight(+$any($event.target).value)"
+                />
+              </label>
+            </div>
+            <label class="converter-page__check">
               <input
-                type="number"
-                min="1"
-                [max]="maxDimension"
-                [value]="height()"
-                (change)="setHeight(+$any($event.target).value)"
+                type="checkbox"
+                [checked]="keepProportions()"
+                (change)="setKeepProportions($any($event.target).checked)"
               />
+              Keep the photo's proportions
             </label>
-          </div>
-          <label class="converter-page__check">
-            <input
-              type="checkbox"
-              [checked]="keepProportions()"
-              (change)="setKeepProportions($any($event.target).checked)"
-            />
-            Keep the photo's proportions
-          </label>
+          }
           @if (gauge(); as g) {
             <sc-size-readout
               [type]="targetType()"

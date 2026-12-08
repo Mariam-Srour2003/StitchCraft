@@ -18,6 +18,7 @@ import {
 } from '@hobbygrid/color';
 import {
   BeadStitch,
+  BoardShape,
   GroutColor,
   GROUT_COLOR_VALUES,
   KnitMethod,
@@ -34,6 +35,8 @@ import {
   CRAFT_CHOICES,
   gaugeLabels,
   PATTERN_TYPE_LABELS,
+  boardShapeOptions,
+  shapedBoardSize,
   sizingMeta,
   stitchOptions,
   styleLabel,
@@ -124,6 +127,12 @@ export class ProjectsListComponent {
     knitMethod: new FormControl<KnitMethod>('flat', { nonNullable: true }),
     // Canvas crafts: holes per inch; reset to the craft's usual mesh when the type changes.
     meshCount: new FormControl<number | null>(null),
+    // Fuse beads: square boards (tiled) or one hexagon/round board, sized by pegs across.
+    boardShape: new FormControl<BoardShape>('square', { nonNullable: true }),
+    pegsAcross: new FormControl(31, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(3), Validators.max(199)],
+    }),
     // Bead weaving: peyote or brick.
     beadStitch: new FormControl<BeadStitch>('peyote', { nonNullable: true }),
     // Mosaics: tile size, grout gap and grout colour.
@@ -143,6 +152,15 @@ export class ProjectsListComponent {
     value: inches,
     label: `${formatInches(inches)}" finished (cut ${formatInches(inches + 0.5)}")`,
   }));
+  /** Pegboard shapes for fuse beads (square, hexagon, round). */
+  protected readonly boardShapes = boardShapeOptions('fuse_bead');
+  /** The chosen board shape: hexagon and round boards are sized by pegs across instead of W x H. */
+  protected readonly newPatternBoardShape = toSignal(
+    this.newPatternForm.controls.boardShape.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.boardShape.value),
+    ),
+    { requireSync: true },
+  );
 
   protected readonly beadLines = BEAD_CATALOGUES;
   /** Which sizing fields the new-pattern form shows: fabric count, drill size or bead line. */
@@ -262,16 +280,22 @@ export class ProjectsListComponent {
       rowGauge,
       knitMethod,
       meshCount,
+      pegsAcross,
       ...craft
     } = this.newPatternForm.getRawValue();
+    // One hexagon or round board: its grid follows from the pegs across.
+    const board = shapedBoardSize(type, craft.boardShape, pegsAcross);
+    const size = board ?? { width, height };
     const meta = sizingMeta(
       type,
       { fabricCount, drillSizeMm },
-      { ...craft, meshCount: meshCount ?? undefined },
+      board
+        ? { ...craft, meshCount: meshCount ?? undefined, boardPegs: board.width }
+        : { ...craft, meshCount: meshCount ?? undefined },
       { stitchGauge, rowGauge, knitMethod },
     );
     const pattern = await firstValueFrom(
-      this.patternsApi.create({ projectId, name, type, width, height, meta }),
+      this.patternsApi.create({ projectId, name, type, ...size, meta }),
     );
     this.closeNewPattern();
     await this.router.navigate(['/editor', pattern.id]);

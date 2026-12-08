@@ -89,16 +89,18 @@
             }
           </select>
         </label>
-        <div class="projects-page__dimensions">
-          <label>
-            Width
-            <input type="number" min="1" max="500" formControlName="width" />
-          </label>
-          <label>
-            Height
-            <input type="number" min="1" max="500" formControlName="height" />
-          </label>
-        </div>
+        @if (newPatternSizing() !== 'bead-line' || newPatternBoardShape() === 'square') {
+          <div class="projects-page__dimensions">
+            <label>
+              Width
+              <input type="number" min="1" max="500" formControlName="width" />
+            </label>
+            <label>
+              Height
+              <input type="number" min="1" max="500" formControlName="height" />
+            </label>
+          </div>
+        }
         @if (newPatternSizing() === 'drill-size') {
           <label>
             Drill size (mm)
@@ -114,13 +116,28 @@
             </select>
           </label>
           <label>
-            Pegboard
-            <select formControlName="boardPegs">
-              @for (board of boardPresets; track board.pegs) {
-                <option [ngValue]="board.pegs">{{ board.label }}</option>
+            Pegboard shape
+            <select formControlName="boardShape">
+              @for (shape of boardShapes; track shape.value) {
+                <option [value]="shape.value">{{ shape.label }}</option>
               }
             </select>
           </label>
+          @if (newPatternBoardShape() === 'square') {
+            <label>
+              Pegboard
+              <select formControlName="boardPegs">
+                @for (board of boardPresets; track board.pegs) {
+                  <option [ngValue]="board.pegs">{{ board.label }}</option>
+                }
+              </select>
+            </label>
+          } @else {
+            <label>
+              Pegs across
+              <input type="number" min="3" max="199" formControlName="pegsAcross" />
+            </label>
+          }
         } @else if (newPatternSizing() === 'gauge') {
           <div class="projects-page__dimensions">
             <label>

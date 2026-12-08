@@ -1,4 +1,4 @@
-import type { BeadStitch, PatternType } from './pattern.model';
+import type { BeadStitch, BoardShape, PatternType } from './pattern.model';
 
 export type ConversionJobStatus = 'queued' | 'processing' | 'completed' | 'failed';
 
@@ -60,6 +60,11 @@ export interface ConversionParams {
   groutMm?: number;
   /** Pixel quilts only: finished square side in inches. */
   quiltSquareIn?: number;
+  /**
+   * Fuse beads only: the pegboard's shape. On a hexagon or round board the
+   * photo is sampled on its hex lattice and `width` is pegs across.
+   */
+  boardShape?: BoardShape;
 }
 
 export interface ConversionJob {

@@ -25,6 +25,12 @@ export function floodFill(
   x: number,
   y: number,
   target: number,
+  /**
+   * The cells next to a cell, for lattices other than the square grid
+   * (the 6 pegs around a peg on a hexagon or round pegboard); the 4
+   * edge-sharing cells when omitted.
+   */
+  neighboursOf?: (x: number, y: number) => readonly { x: number; y: number }[],
 ): CellChange[] {
   const height = grid.length;
   if (y < 0 || y >= height) return [];
@@ -45,12 +51,14 @@ export function floodFill(
     const cy = (key - cx) / width;
     changes.push({ x: cx, y: cy, before: source, after: target });
 
-    const neighbours: [number, number][] = [
-      [cx + 1, cy],
-      [cx - 1, cy],
-      [cx, cy + 1],
-      [cx, cy - 1],
-    ];
+    const neighbours: [number, number][] = neighboursOf
+      ? neighboursOf(cx, cy).map((n) => [n.x, n.y])
+      : [
+          [cx + 1, cy],
+          [cx - 1, cy],
+          [cx, cy + 1],
+          [cx, cy - 1],
+        ];
     for (const [nx, ny] of neighbours) {
       if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
       const nKey = ny * width + nx;
@@ -105,6 +113,26 @@ export function resizeGrid(
 /** Mirror the whole pattern left-to-right. */
 export function flipHorizontal(grid: readonly Int16Array[]): Int16Array[] {
   return grid.map((row) => row.slice().reverse());
+}
+
+/**
+ * Mirror the whole pattern left-to-right with a custom column mapping
+ * (a hexagon or round pegboard's rows are staggered, so a peg's mirror image
+ * depends on its row). Cells mapped off the grid are dropped.
+ */
+export function flipHorizontalBy(
+  grid: readonly Int16Array[],
+  mirrorColumn: (x: number, y: number) => number,
+  empty: number,
+): Int16Array[] {
+  return grid.map((row, y) => {
+    const out = new Int16Array(row.length).fill(empty);
+    row.forEach((value, x) => {
+      const mx = mirrorColumn(x, y);
+      if (mx >= 0 && mx < row.length) out[mx] = value;
+    });
+    return out;
+  });
 }
 
 /** Mirror the whole pattern top-to-bottom. */
