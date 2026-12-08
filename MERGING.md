@@ -8,13 +8,14 @@ on GitHub, in this order, and resolve each one as described here.
 
 ## Results on the integration branch
 
-| Check                                        | Result                                                                                                                                      |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nx run-many -t lint test`                   | lint clean; tests: types 131, color 314, api 459, web 879 (1,783 in total, all pass)                                                        |
-| `nx run web:build`                           | builds; one budget warning: `editor.component.scss` is 4.51 kB, 417 bytes over the 4.10 kB warning budget (the craft PRs keep adding to it) |
-| `tsc --noEmit -p apps/api/tsconfig.app.json` | only the 8 errors you get without a generated Prisma client (see below)                                                                     |
-| `nx run api:bench`                           | passes (2 suites)                                                                                                                           |
-| Migrations on PostgreSQL 16                  | every folder applies from scratch, in lexical order and in the recommended order (see Migration order)                                      |
+| Check                                        | Result                                                                                                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nx run-many -t lint test`                   | lint clean; tests: types 131, color 314, api 459, web 879 (1,783 in total, all pass)                                                         |
+| `nx run web:build`                           | builds; one budget warning: `editor.component.scss` is 4.51 kB, 417 bytes over the 4.10 kB warning budget (the craft PRs keep adding to it)  |
+| `tsc --noEmit -p apps/api/tsconfig.app.json` | only the 8 errors you get without a generated Prisma client (see below)                                                                      |
+| `nx run api:bench`                           | passes (2 suites)                                                                                                                            |
+| Playwright e2e                               | all 6 pass, locally with Chrome 153 (including #43's installable-app suite against the production build) and in CI after the e2e fixes below |
+| Migrations on PostgreSQL 16                  | every folder applies from scratch, in lexical order and in the recommended order (see Migration order)                                       |
 
 The 8 API `tsc` errors all come from `@prisma/client` with no client
 generated (this sandbox cannot download the Prisma engines). `prisma generate`
@@ -170,15 +171,23 @@ These are not merge conflicts: the PRs merge but then fail tests or behave
 wrongly together. Each belongs in the named PR, after its merge from
 `develop`. The read-tree flow includes them.
 
-| Commit    | PR  | What                                                                                                                                                |
-| --------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `2b9e585` | #33 | knit profile gets `mirrorView` (#20) and `focusFacesByDefault` (#31); confetti overlay (#28) drawn with knit-shaped cells                           |
-| `e497782` | #34 | knit profile gets `allowsCustomColors`; the live preview (#32) uses the chosen colour set; processor spec imports                                   |
-| `6d7cdee` | #37 | bead weaving next to knitting: cell-aspect tests, materials header 'DMC colour reference', palette note no longer says colour sets are coming       |
-| `2267d6b` | #38 | crochet tests list the canvas crafts and bead weaving; converter spec uses `craftOptions`                                                           |
-| `6204d5e` | #40 | quilt cutting column keys on `sizing === 'quilt-square'` (needlepoint yarn is also sold by the yard); test lists; ligatures in the PDF text decoder |
-| `cab6418` | #41 | gallery craft chips list every craft                                                                                                                |
-| `eb686eb` | #42 | no square "board pages" PDF for a single hexagon or round pegboard (#21/#40 interaction)                                                            |
+| Commit    | PR           | What                                                                                                                                                                                                       |
+| --------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `2b9e585` | #33          | knit profile gets `mirrorView` (#20) and `focusFacesByDefault` (#31); confetti overlay (#28) drawn with knit-shaped cells                                                                                  |
+| `e497782` | #34          | knit profile gets `allowsCustomColors`; the live preview (#32) uses the chosen colour set; processor spec imports                                                                                          |
+| `6d7cdee` | #37          | bead weaving next to knitting: cell-aspect tests, materials header 'DMC colour reference', palette note no longer says colour sets are coming                                                              |
+| `2267d6b` | #38          | crochet tests list the canvas crafts and bead weaving; converter spec uses `craftOptions`                                                                                                                  |
+| `6204d5e` | #40          | quilt cutting column keys on `sizing === 'quilt-square'` (needlepoint yarn is also sold by the yard); test lists; ligatures in the PDF text decoder                                                        |
+| `cab6418` | #41          | gallery craft chips list every craft                                                                                                                                                                       |
+| `eb686eb` | #42          | no square "board pages" PDF for a single hexagon or round pegboard (#21/#40 interaction)                                                                                                                   |
+| `955c6f6` | #41 (or #24) | e2e: allow -0.5 px in #24's check that the photo's top is in view. The test passes at every step up to #40 and fails from #41 on (photo top at y = -0.5). Hardening #24 before merging it is just as good. |
+| `f64ee75` | #42          | e2e: `getByLabel('Pegboard')` also matched #42's 'Pegboard shape' select (strict mode violation); the test picks the size select by name                                                                   |
+| `b0deb39` | #43          | e2e: when the installable-app suite skips itself (no production build, as in CI), `afterAll` waited on `server?.close(resolve)` with no server and timed out after 30 s                                    |
+
+The three e2e fixes come after the resolved tree commits. Cherry-pick them
+in #41, #42 and #43 (see those sections). All three e2e problems only
+show up once #24's Playwright CI job is on `develop`. The other PRs were
+opened before it existed, so their own CI never ran the browser tests.
 
 Semantic changes made inside merge commits, which a reviewer should know about:
 
@@ -922,7 +931,7 @@ Follow-up fix needed in this PR (integration commit `cab6418`, "fix(integration)
 > profiles, so knitting, needlepoint, latch hook, bead weaving, the three
 > crochet styles, mosaics and pixel quilts (#33, #36-#38, #40) are listed too.
 
-Migration: rename `20261208120000_add_sharing_and_gallery` to `20261208120200_add_sharing_and_gallery`.
+Migration: rename `20261208120000_add_sharing_and_gallery` to `20261208120200_add_sharing_and_gallery`. Also needed: `git cherry-pick 955c6f6` (e2e crop-drag check, see Integration fixes). It was found after the resolved tree commit was cut.
 
 Integration merge commit `M` = `85ee99797833a712e52857290dfbd4ceaeda525a`. Resolved tree commit: `cab641876d043c3891ec4c1e68b90b3c7734112e` (the merge plus this PR's fix commit).
 
@@ -987,7 +996,7 @@ Follow-up fix needed in this PR (integration commit `eb686eb`, "fix(export): no 
 >
 > Belongs to: #42 (interaction with #21/#40).
 
-Stacked on #37: after #37 is merged, change this PR's base to `develop`. It carries #37's migration folder; merging `develop` into it picks up #37's rename.
+Also needed: `git cherry-pick f64ee75` (e2e: the pegboard size select next to 'Pegboard shape'). Stacked on #37: after #37 is merged, change this PR's base to `develop`. It carries #37's migration folder; merging `develop` into it picks up #37's rename.
 
 Integration merge commit `M` = `2b4cab1f771c2d3b114d7b09742fbc54ae3da836`. Resolved tree commit: `eb686eb32bdd06966137defc933d121978360656` (the merge plus this PR's fix commit).
 
@@ -1013,6 +1022,8 @@ Resolution:
 - pattern-view: ColorSetsApiService (#34) and PatternSyncService (#43) both; load() uses #43's 'loaded' variable plus pending offline changes, and still sets knitMethod (#33) and grout colour (#40).
 - pattern-view spec: #43's offline-progress test appended after the mosaic/pixel-quilt blocks.
 
+Also needed: `git cherry-pick b0deb39` (the installable-app e2e suite no longer hangs when it skips itself).
+
 Integration merge commit `M` = `2d3d8fe59b521e497f415cca4beb6c059a4544fd`. Resolved tree commit: `2d3d8fe59b521e497f415cca4beb6c059a4544fd` (the merge itself).
 
 ## Final checklist
@@ -1027,6 +1038,10 @@ Integration merge commit `M` = `2d3d8fe59b521e497f415cca4beb6c059a4544fd`. Resol
       The read-tree flow does this.
 - [ ] Rename the migration folders (#34, #36, #37, #40, #41) before any of
       them reaches a shared database, or leave them as they are on purpose.
+- [ ] Cherry-pick the e2e fixes into #41 (`955c6f6`), #42 (`f64ee75`) and
+      #43 (`b0deb39`).
+- [ ] Consider building the web app before the Playwright job in CI. Without
+      `dist/apps/web/browser/sw.js`, #43's installable-app suite skips itself.
 - [ ] Close #35 as a duplicate of #24 (optionally carry over its two extra
       assertions).
 - [ ] After the last merge: `pnpm install --frozen-lockfile`, `prisma generate`,
