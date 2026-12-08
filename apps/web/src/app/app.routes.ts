@@ -1,6 +1,7 @@
 import type { Routes } from '@angular/router';
 
 import { authGuard } from '@app/core/auth/auth.guard';
+import { moderatorGuard } from '@app/core/auth/moderator.guard';
 import { unsavedChangesGuard } from '@app/features/editor/unsaved-changes.guard';
 
 export const routes: Routes = [
@@ -105,6 +106,13 @@ export const routes: Routes = [
       import('@app/features/shared-pattern/shared-pattern.component').then(
         (m) => m.SharedPatternComponent,
       ),
+  },
+  {
+    path: 'moderation',
+    title: 'Moderation · Hobbygrid',
+    canActivate: [moderatorGuard],
+    loadComponent: () =>
+      import('@app/features/moderation/moderation.component').then((m) => m.ModerationComponent),
   },
   {
     path: 'help',

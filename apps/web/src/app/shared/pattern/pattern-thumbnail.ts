@@ -8,7 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import type { EncodedRow, PaletteEntry } from '@hobbygrid/types';
+import type { EncodedRow, PaletteEntry, PatternPreview } from '@hobbygrid/types';
 import { decodeGrid } from '@hobbygrid/types';
 
 /**
@@ -89,4 +89,13 @@ function toDecoded(
   const first = grid[0] as unknown;
   const isEncoded = Array.isArray(first) && first.length > 0 && Array.isArray(first[0]);
   return isEncoded ? decodeGrid(grid as EncodedRow[], width) : (grid as (Int16Array | number[])[]);
+}
+
+/** A downsampled preview's hex list in the palette shape the thumbnail draws from. */
+export function previewPalette(preview: PatternPreview): PaletteEntry[] {
+  return preview.colors.map((hex, index) => ({
+    index,
+    symbol: '',
+    color: { hex, rgb: { r: 0, g: 0, b: 0 } },
+  }));
 }

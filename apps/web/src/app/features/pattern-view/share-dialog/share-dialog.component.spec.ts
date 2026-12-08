@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import type { ShareStatus } from '@hobbygrid/types';
 
@@ -114,5 +114,20 @@ describe('ShareDialogComponent', () => {
     });
     expect(el.textContent).toContain('Published as');
     expect(el.textContent).toContain('Unpublish');
+  });
+
+  it('explains why publishing was refused after a moderator removed the pattern', async () => {
+    const fixture = await setup(shared);
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLInputElement>('[data-testid="rights-confirmed"]')?.click();
+    api['publish'].mockReturnValue(
+      throwError(() => ({
+        status: 403,
+        error: { message: 'A moderator removed this pattern from the gallery' },
+      })),
+    );
+    await fixture.componentInstance.publish();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('A moderator removed this pattern from the gallery');
   });
 });
