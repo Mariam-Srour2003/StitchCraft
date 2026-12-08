@@ -69,5 +69,8 @@ function imageForm(file: Blob, fileName: string, params: AnalyzeImageParams): Fo
     formData.append('beadCatalogueId', params.beadCatalogueId);
   }
   if (params.pixelArt !== undefined) formData.append('pixelArt', String(params.pixelArt));
+  if (params.subjectWeighting !== undefined) {
+    formData.append('subjectWeighting', String(params.subjectWeighting));
+  }
   return formData;
 }

@@ -27,20 +27,12 @@ import {
   effectiveCleanup,
   effectiveDither,
   minPaintAreaCells,
+  usesSubjectWeighting,
 } from './build-grid-from-pixels';
-import cascadeJson from './faces/frontalface-alt2.json';
-import type { Box, GrayImage, HaarCascade } from './faces/haar-cascade';
-import { detectMultiScale, toGray } from './faces/haar-cascade';
+import { findFacesInOriented } from './faces/find-faces';
+import type { GrayImage } from './faces/haar-cascade';
+import { toGray } from './faces/haar-cascade';
 import { stitchPixels } from './stitch-pixels';
-
-const FACE_CASCADE = cascadeJson as unknown as HaarCascade;
-
-/**
- * Faces are searched for on a copy this big (long side). The detector's
- * smallest window is 20 px, so faces under ~3% of the photo's long side are
- * missed - by then they'd be a stitch or two in any pattern anyway.
- */
-const FACE_SEARCH_SIZE = 640;
 /** The test conversion is capped at this many cells; metrics are proportions so they carry over. */
 const SIMULATION_CELLS = 120 * 120;
 
@@ -79,13 +71,21 @@ export async function measureImage(
   const oriented = await sharp(buffer).rotate().flatten({ background: '#ffffff' }).toBuffer();
   const { width: sourceWidth = 1, height: sourceHeight = 1 } = await sharp(oriented).metadata();
 
+  const finding = findFacesInOriented(oriented, sourceWidth, sourceHeight);
   const [faces, tone, sharpness, simulation, spriteSize] = await Promise.all([
-    findFaces(oriented, sourceWidth, sourceHeight),
+    finding,
     measureTone(oriented),
     measureSharpness(oriented, target),
     // The conversion itself reads the original (stitchPixels orients it), so
-    // transparency survives into the preview as empty cells.
-    simulateConversion(buffer, target),
+    // transparency survives into the preview as empty cells. The trial
+    // conversion focuses on the faces just as the real one will.
+    finding.then((found) =>
+      simulateConversion(
+        buffer,
+        target,
+        usesSubjectWeighting(target.targetType, target.subjectWeighting) ? found : [],
+      ),
+    ),
     target.pixelArt ? findSpriteSize(buffer) : Promise.resolve(null),
   ]);
 
@@ -121,29 +121,6 @@ async function rawRgb(
 ): Promise<{ data: Buffer; width: number; height: number; channels: number }> {
   const { data, info } = await image.removeAlpha().raw().toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height, channels: info.channels };
-}
-
-async function findFaces(
-  oriented: Buffer,
-  sourceWidth: number,
-  sourceHeight: number,
-): Promise<RelativeBox[]> {
-  const scale = Math.min(1, FACE_SEARCH_SIZE / Math.max(sourceWidth, sourceHeight));
-  const { data, width, height, channels } = await rawRgb(
-    sharp(oriented).resize(
-      Math.max(1, Math.round(sourceWidth * scale)),
-      Math.max(1, Math.round(sourceHeight * scale)),
-      { fit: 'fill' },
-    ),
-  );
-  if (width < 24 || height < 24) return [];
-  const gray = toGray(data, width, height, channels);
-  return detectMultiScale(FACE_CASCADE, gray, { minNeighbors: 3 }).map((box: Box) => ({
-    x: box.x / width,
-    y: box.y / height,
-    width: box.width / width,
-    height: box.height / height,
-  }));
 }
 
 async function measureTone(
@@ -209,6 +186,7 @@ export function laplacianVariance(img: GrayImage): number {
 async function simulateConversion(
   source: Buffer,
   target: AnalyzeImageParams,
+  subjects: readonly RelativeBox[],
 ): Promise<Pick<ImageMeasurements, 'confetti' | 'colorsUsed' | 'averageRegionSize' | 'preview'>> {
   const shrink = Math.min(1, Math.sqrt(SIMULATION_CELLS / (target.width * target.height)));
   const width = Math.max(1, Math.round(target.width * shrink));
@@ -219,6 +197,7 @@ async function simulateConversion(
   });
   const result = buildGridFromPixels(pixels, width, height, target.colorCount, {
     transparent,
+    subjects,
     cleanup: effectiveCleanup(target.cleanup, target.pixelArt),
     dither: effectiveDither(target.targetType, target.dither, target.pixelArt),
     catalogue: conversionCatalogue(target.targetType, target.beadCatalogueId),

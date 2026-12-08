@@ -49,6 +49,12 @@ export interface CraftProfile {
     placedPieceByPiece: boolean;
     /** Merges small areas into paintable regions and reports their size. */
     paintRegions: boolean;
+    /**
+     * Subject weighting starts on when a face is found: the palette spends
+     * more of its colours on the face. Off for paint by number, whose few
+     * flat colours must make areas big enough to paint, not facial shading.
+     */
+    focusFacesByDefault: boolean;
   };
   /** How the shopping list groups and counts what to buy. */
   shopping: {
@@ -81,6 +87,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       allowsDither: true,
       placedPieceByPiece: false,
       paintRegions: false,
+      focusFacesByDefault: true,
     },
     shopping: { group: 'threads', unit: 'skein', columnLabel: 'Skeins' },
   },
@@ -100,6 +107,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       allowsDither: false,
       placedPieceByPiece: false,
       paintRegions: true,
+      focusFacesByDefault: false,
     },
     shopping: { group: 'paints', unit: null, columnLabel: null },
   },
@@ -119,6 +127,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       allowsDither: true,
       placedPieceByPiece: true,
       paintRegions: false,
+      focusFacesByDefault: true,
     },
     shopping: { group: 'drills', unit: 'bag', columnLabel: 'Drill bags' },
   },
@@ -138,6 +147,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       allowsDither: true,
       placedPieceByPiece: true,
       paintRegions: false,
+      focusFacesByDefault: true,
     },
     shopping: { group: 'beads', unit: 'pack', columnLabel: 'Bead packs' },
   },

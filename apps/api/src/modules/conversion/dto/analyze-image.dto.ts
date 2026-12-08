@@ -55,4 +55,10 @@ export class AnalyzeImageDto {
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   pixelArt?: boolean;
+
+  /** Give detected faces more of the palette's colours; absent = the craft's default. */
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  subjectWeighting?: boolean;
 }

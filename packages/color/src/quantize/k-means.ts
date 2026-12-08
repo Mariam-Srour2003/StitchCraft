@@ -7,6 +7,11 @@ export interface KMeansOptions {
   maxIterations?: number;
   /** Convergence threshold: stop early once no centroid moves more than this (in Lab units). */
   tolerance?: number;
+  /**
+   * One weight per pixel: how much each pixel pulls the centres towards it
+   * (e.g. more on a face, so it gets more of the colours). Default: all 1.
+   */
+  pixelWeights?: ArrayLike<number>;
 }
 
 /**
@@ -36,8 +41,8 @@ export function kMeansQuantize(
   if (colorCount < 1) throw new Error('colorCount must be >= 1');
   if (pixels.length === 0) return [];
 
-  const { maxIterations = 20, tolerance = 0.1 } = options;
-  const points = labHistogram(pixels, srgbToLab, HISTOGRAM_BITS);
+  const { maxIterations = 20, tolerance = 0.1, pixelWeights } = options;
+  const points = labHistogram(pixels, srgbToLab, HISTOGRAM_BITS, pixelWeights);
   const k = Math.min(colorCount, points.length);
 
   let centroids = seedCentroids(points, k);

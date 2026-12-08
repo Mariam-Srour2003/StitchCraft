@@ -47,6 +47,7 @@ export class ConversionsService {
       beadCatalogueId:
         craftProfile(dto.targetType).palette === 'beads' ? dto.beadCatalogueId : undefined,
       pixelArt: dto.pixelArt,
+      subjectWeighting: dto.subjectWeighting,
     };
 
     const conversionJob = await this.prisma.conversionJob.create({

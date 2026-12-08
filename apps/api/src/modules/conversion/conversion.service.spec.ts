@@ -91,6 +91,19 @@ describe('ConversionsService', () => {
       expect(prisma.conversionJob.create.mock.calls[1][0].data.params.pixelArt).toBeUndefined();
     });
 
+    it('keeps the subject-weighting choice with the job, and leaves it unset by default', async () => {
+      prisma.project.findUnique.mockResolvedValue({ id: 'proj-1', userId: 'user-1' });
+      prisma.conversionJob.create.mockResolvedValue({ id: 'job-1' });
+
+      await service.create('user-1', { ...dto, subjectWeighting: false }, file);
+      await service.create('user-1', dto, file);
+
+      expect(prisma.conversionJob.create.mock.calls[0][0].data.params.subjectWeighting).toBe(false);
+      expect(
+        prisma.conversionJob.create.mock.calls[1][0].data.params.subjectWeighting,
+      ).toBeUndefined();
+    });
+
     it('derives the pattern name from the uploaded filename', async () => {
       prisma.project.findUnique.mockResolvedValueOnce({ id: 'proj-1', userId: 'user-1' });
       prisma.conversionJob.create.mockResolvedValueOnce({ id: 'job-1' });

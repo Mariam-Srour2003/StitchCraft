@@ -96,6 +96,8 @@ export interface AnalyzeImageParams {
   beadCatalogueId?: string;
   /** Pixel art: crisp nearest-neighbour resize, no blending, no cleanup. */
   pixelArt?: boolean;
+  /** Give detected faces more of the colours; absent = the craft's default (see ConversionParams). */
+  subjectWeighting?: boolean;
 }
 
 /**

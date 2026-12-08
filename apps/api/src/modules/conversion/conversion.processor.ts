@@ -52,6 +52,7 @@ export class ConversionsProcessor extends WorkerHost {
       beadCatalogueId: params.beadCatalogueId,
       targetType: params.targetType,
       pixelArt: params.pixelArt,
+      subjectWeighting: params.subjectWeighting,
     });
 
     await job.updateProgress(85);
