@@ -6,6 +6,7 @@ export * from './dto/image-analysis.dto';
 export * from './dto/palette.dto';
 export * from './dto/pattern.dto';
 export * from './dto/project.dto';
+export * from './dto/sharing.dto';
 export * from './models/color.model';
 export * from './models/conversion.model';
 export * from './models/grid';

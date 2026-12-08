@@ -1,0 +1,118 @@
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+
+import type { ShareStatus } from '@hobbygrid/types';
+
+import { ConfirmService } from '@app/core/dialog/confirm.service';
+import { SharingApiService } from '@app/data-access/sharing-api.service';
+
+import { ShareDialogComponent } from './share-dialog.component';
+
+const TOKEN = 'A'.repeat(32);
+const notShared: ShareStatus = { token: null, sharedAt: null, listing: null };
+const shared: ShareStatus = { token: TOKEN, sharedAt: '2026-01-01T00:00:00Z', listing: null };
+
+describe('ShareDialogComponent', () => {
+  let api: Record<string, jest.Mock>;
+  let confirm: jest.Mock;
+
+  const setup = async (initial: ShareStatus) => {
+    api = {
+      status: jest.fn().mockReturnValue(of(initial)),
+      enableLink: jest.fn().mockReturnValue(of(shared)),
+      regenerateLink: jest.fn().mockReturnValue(of({ ...shared, token: 'B'.repeat(32) })),
+      revokeLink: jest.fn().mockReturnValue(of(notShared)),
+      publish: jest.fn(),
+      unpublish: jest.fn(),
+    };
+    confirm = jest.fn().mockReturnValue(true);
+    await TestBed.configureTestingModule({
+      imports: [ShareDialogComponent],
+      providers: [
+        { provide: SharingApiService, useValue: api },
+        { provide: ConfirmService, useValue: { confirm } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ShareDialogComponent);
+    fixture.componentRef.setInput('patternId', 'p1');
+    fixture.componentRef.setInput('patternName', 'Roses');
+    fixture.componentRef.setInput('patternType', 'fuse_bead');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  const urlInput = (el: HTMLElement) =>
+    el.querySelector<HTMLInputElement>('[data-testid="share-url"]');
+
+  it('creates a link and shows the /p/ URL', async () => {
+    const fixture = await setup(notShared);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(urlInput(el)).toBeNull();
+    await fixture.componentInstance.enable();
+    fixture.detectChanges();
+    expect(api['enableLink']).toHaveBeenCalledWith('p1');
+    expect(urlInput(el)?.value).toContain(`/p/${TOKEN}`);
+  });
+
+  it('regenerates and revokes after confirmation', async () => {
+    const fixture = await setup(shared);
+    await fixture.componentInstance.regenerate();
+    fixture.detectChanges();
+    expect(urlInput(fixture.nativeElement)?.value).toContain('B'.repeat(32));
+    await fixture.componentInstance.revoke();
+    fixture.detectChanges();
+    expect(api['revokeLink']).toHaveBeenCalledWith('p1');
+    expect(urlInput(fixture.nativeElement)).toBeNull();
+  });
+
+  it('does not revoke when the user cancels', async () => {
+    const fixture = await setup(shared);
+    confirm.mockReturnValue(false);
+    await fixture.componentInstance.revoke();
+    expect(api['revokeLink']).not.toHaveBeenCalled();
+  });
+
+  it('prefills the publish form from the pattern and requires the rights checkbox', async () => {
+    const fixture = await setup(shared);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector<HTMLInputElement>('[data-testid="publish-title"]')?.value).toBe(
+      'Roses',
+    );
+    expect(fixture.componentInstance['craftType']()).toBe('fuse_bead');
+
+    await fixture.componentInstance.publish();
+    expect(api['publish']).not.toHaveBeenCalled();
+
+    api['publish'].mockReturnValue(
+      of({
+        ...shared,
+        listing: {
+          title: 'Roses',
+          description: null,
+          craftType: 'fuse_bead',
+          licence: 'cc0',
+          creditName: null,
+          publishedAt: '2026-01-02T00:00:00Z',
+          hiddenPendingReview: false,
+        },
+      }),
+    );
+    const checkbox = el.querySelector<HTMLInputElement>('[data-testid="rights-confirmed"]');
+    checkbox?.click();
+    fixture.componentInstance['licence'].set('cc0');
+    await fixture.componentInstance.publish();
+    fixture.detectChanges();
+    expect(api['publish']).toHaveBeenCalledWith('p1', {
+      title: 'Roses',
+      description: undefined,
+      craftType: 'fuse_bead',
+      licence: 'cc0',
+      creditName: undefined,
+      rightsConfirmed: true,
+    });
+    expect(el.textContent).toContain('Published as');
+    expect(el.textContent).toContain('Unpublish');
+  });
+});

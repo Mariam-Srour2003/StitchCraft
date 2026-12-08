@@ -47,6 +47,7 @@
           <sc-button variant="secondary" [disabled]="busy()" (pressed)="saveColorsAsSet()"
             >Save colours as a set</sc-button
           >
+          <sc-button variant="secondary" (pressed)="sharing.set(true)">Share</sc-button>
           <sc-button variant="secondary" (pressed)="print()">Print chart</sc-button>
           <sc-button variant="ghost" [disabled]="busy()" (pressed)="remove()">Delete</sc-button>
         </div>
@@ -276,5 +277,13 @@
         </section>
       }
     </div>
+    @if (sharing()) {
+      <sc-share-dialog
+        [patternId]="p.id"
+        [patternName]="p.name"
+        [patternType]="p.type"
+        (closed)="sharing.set(false)"
+      />
+    }
   }
 }

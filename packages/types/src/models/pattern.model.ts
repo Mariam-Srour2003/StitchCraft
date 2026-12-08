@@ -88,7 +88,12 @@ export interface PatternMeta {
   groutColor?: GroutColor;
   /** Pixel quilts only: finished side of one fabric square in inches (1, 1.5, 2 or 2.5). */
   quiltSquareIn?: number;
-  createdFrom: 'blank' | 'conversion';
+  createdFrom: 'blank' | 'conversion' | 'copy';
+  /**
+   * Set on patterns copied from someone else's shared or published pattern:
+   * where it came from and under which licence, so the credit travels with it.
+   */
+  copiedFrom?: PatternCredit;
   sourceConversionJobId?: string;
   /** What the converter's cleanup step changed, for patterns made from a photo. */
   conversionCleanup?: {
@@ -106,6 +111,16 @@ export interface PatternMeta {
   backstitches?: Backstitch[];
   /** Half and quarter stitches. Optional; absent means none. */
   partialStitches?: PartialStitch[];
+}
+
+export interface PatternCredit {
+  title: string;
+  /** How the original author asked to be credited; null when they gave no name. */
+  creditName: string | null;
+  /** Gallery licence id (see GALLERY_LICENCES), or null for a link-only share. */
+  licence: string | null;
+  /** Public page of the original at the time of copying, e.g. `/p/<token>`. */
+  sourcePath: string;
 }
 
 export interface Pattern {

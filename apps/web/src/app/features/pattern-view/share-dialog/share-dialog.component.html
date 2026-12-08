@@ -1,0 +1,122 @@
+<sc-modal heading="Share pattern" (closed)="closed.emit()">
+  @if (error(); as message) {
+    <p class="share__error" role="alert">{{ message }}</p>
+  }
+
+  <section class="share__section" aria-labelledby="share-link-heading">
+    <h3 id="share-link-heading">Share by link</h3>
+    @if (shareUrl(); as url) {
+      <p class="sc-muted">
+        Anyone with this link can view the chart, colour key and materials. They can't see your
+        account, projects or stitching progress.
+      </p>
+      <label class="sc-field">
+        <span>Link</span>
+        <input type="text" readonly [value]="url" data-testid="share-url" />
+      </label>
+      <div class="sc-actions">
+        <sc-button (pressed)="copyLink()">{{ copied() ? 'Copied' : 'Copy link' }}</sc-button>
+        <sc-button variant="secondary" [disabled]="busy()" (pressed)="regenerate()"
+          >New link</sc-button
+        >
+        <sc-button variant="ghost" [disabled]="busy()" (pressed)="revoke()">Stop sharing</sc-button>
+      </div>
+    } @else {
+      <p class="sc-muted">Only you can see this pattern.</p>
+      <sc-button [disabled]="busy() || !status()" (pressed)="enable()">Create link</sc-button>
+    }
+  </section>
+
+  <section class="share__section" aria-labelledby="share-gallery-heading">
+    <h3 id="share-gallery-heading">Public gallery</h3>
+    @if (status()?.listing; as listing) {
+      <p>
+        Published as <strong>{{ listing.title }}</strong> under {{ licenceLabel(listing.licence) }}.
+      </p>
+      @if (listing.hiddenPendingReview) {
+        <p class="share__warning" role="status">
+          Hidden from the gallery after several reports, pending review. The link still works.
+        </p>
+      }
+    } @else {
+      <p class="sc-muted">
+        Publish to let anyone find this pattern in the gallery. It uses the share link.
+      </p>
+    }
+    <div class="share__form">
+      <label class="sc-field">
+        <span>Title</span>
+        <input
+          type="text"
+          maxlength="100"
+          [value]="title()"
+          (input)="title.set(value($event))"
+          data-testid="publish-title"
+        />
+      </label>
+      <label class="sc-field">
+        <span>Description (optional)</span>
+        <textarea
+          rows="2"
+          maxlength="2000"
+          [value]="description()"
+          (input)="description.set(value($event))"
+        ></textarea>
+      </label>
+      <label class="sc-field">
+        <span>Craft</span>
+        <select [value]="craftType()" (change)="craftType.set($any(value($event)))">
+          @for (craft of crafts; track craft.type) {
+            <option [value]="craft.type" [selected]="craft.type === craftType()">
+              {{ craft.label }}
+            </option>
+          }
+        </select>
+      </label>
+      <label class="sc-field">
+        <span>Credit me as (optional)</span>
+        <input
+          type="text"
+          maxlength="80"
+          placeholder="Shown on the pattern instead of your account name"
+          [value]="creditName()"
+          (input)="creditName.set(value($event))"
+        />
+      </label>
+      <fieldset class="share__licences">
+        <legend>Licence</legend>
+        @for (l of licences; track l.id) {
+          <label>
+            <input
+              type="radio"
+              name="licence"
+              [value]="l.id"
+              [checked]="licence() === l.id"
+              (change)="licence.set(l.id)"
+            />
+            {{ l.label }}
+          </label>
+        }
+      </fieldset>
+      <label class="share__rights">
+        <input
+          type="checkbox"
+          [checked]="rightsConfirmed()"
+          (change)="rightsConfirmed.set(checked($event))"
+          data-testid="rights-confirmed"
+        />
+        I own the rights to this image (or it's my own design) and may publish it.
+      </label>
+      <div class="sc-actions">
+        <sc-button [disabled]="!canPublish()" (pressed)="publish()">
+          {{ status()?.listing ? 'Update listing' : 'Publish to gallery' }}
+        </sc-button>
+        @if (status()?.listing) {
+          <sc-button variant="ghost" [disabled]="busy()" (pressed)="unpublish()"
+            >Unpublish</sc-button
+          >
+        }
+      </div>
+    </div>
+  </section>
+</sc-modal>

@@ -20,6 +20,7 @@ model User {
   palettes      Palette[]
   conversionJobs ConversionJob[]
   colorSets     ColorSet[]
+  patternReports PatternReport[]
 
   @@map("users")
 }
@@ -68,13 +69,90 @@ model Pattern {
   grid      Json
   /// PatternMeta (fabricCount, drillSizeMm, beadStitch, createdFrom, ...)
   meta      Json
+  /// Unguessable link token (192-bit, base64url) while the pattern is shared
+  /// by link; null when not shared. Revoking clears it, regenerating replaces it.
+  shareToken String?  @unique
+  sharedAt   DateTime?
+  /// Times this pattern was copied by someone else through its link or the gallery.
+  copyCount  Int      @default(0)
+  /// The shared pattern this one was copied from (credit), if any.
+  copiedFromPatternId String?
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  copiedFrom     Pattern?        @relation("PatternCopies", fields: [copiedFromPatternId], references: [id], onDelete: SetNull)
+  copies         Pattern[]       @relation("PatternCopies")
+  galleryListing GalleryListing?
+  reports        PatternReport[]
 
   @@index([projectId])
   @@map("patterns")
+}
+
+enum GalleryLicence {
+  cc_by_4
+  cc_by_nc_4
+  cc0
+  all_rights_reserved
+}
+
+/// A pattern published to the public gallery. Deleting the row unpublishes.
+model GalleryListing {
+  id          String         @id @default(uuid())
+  patternId   String         @unique
+  title       String
+  description String?
+  craftType   PatternType
+  licence     GalleryLicence
+  /// How the author wants to be credited (optional; the account name is never shown).
+  creditName  String?
+  /// When the owner ticked "I own the rights to this image" - required to publish.
+  rightsConfirmedAt DateTime
+  /// Set automatically once the pattern has REPORT_HIDE_THRESHOLD open reports;
+  /// hidden listings are left out of the gallery pending moderator review.
+  hiddenAt    DateTime?
+  publishedAt DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  pattern Pattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+
+  @@index([craftType, publishedAt])
+  @@index([publishedAt])
+  @@map("gallery_listings")
+}
+
+enum ReportReason {
+  copyright
+  inappropriate
+  spam
+  other
+}
+
+enum ReportStatus {
+  open
+  dismissed
+  actioned
+}
+
+/// A user's report about a shared or published pattern, for moderation.
+/// One report per user per pattern, so one account cannot hide a listing alone.
+model PatternReport {
+  id         String       @id @default(uuid())
+  patternId  String
+  reporterId String
+  reason     ReportReason
+  details    String?
+  status     ReportStatus @default(open)
+  createdAt  DateTime     @default(now())
+  resolvedAt DateTime?
+
+  pattern  Pattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  reporter User    @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([patternId, reporterId])
+  @@index([patternId, status])
+  @@map("pattern_reports")
 }
 
 enum PaletteKind {
