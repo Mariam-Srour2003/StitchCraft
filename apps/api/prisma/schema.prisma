@@ -48,6 +48,9 @@ enum PatternType {
   needlepoint
   latch_hook
   bead_weaving
+  crochet_c2c
+  crochet_tapestry
+  crochet_filet
 }
 
 model Pattern {

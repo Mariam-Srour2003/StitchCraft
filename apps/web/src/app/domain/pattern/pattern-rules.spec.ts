@@ -1,6 +1,13 @@
 import {
   boldLineInterval,
   canvasMeshOptions,
+  colorLimit,
+  CRAFT_CHOICES,
+  craftChoiceFor,
+  gaugeLabels,
+  instructionsSpec,
+  styleLabel,
+  worksInRounds,
   cellAspectFor,
   cellNoun,
   colorworkChecks,
@@ -214,6 +221,62 @@ describe('printsBoardPages', () => {
     it('says the palette is closest colours', () => {
       expect(paletteNote('bead_weaving')).toMatch(/closest colours/i);
       expect(paletteNote('cross_stitch')).toBeNull();
+    });
+  });
+
+  describe('crochet', () => {
+    it('is one craft choice with three styles', () => {
+      expect(CRAFT_CHOICES.filter((c) => c.label === 'Crochet')).toHaveLength(1);
+      expect(craftChoiceFor('crochet_filet').types).toEqual([
+        'crochet_c2c',
+        'crochet_tapestry',
+        'crochet_filet',
+      ]);
+      expect(craftChoiceFor('knit_colorwork').types).toEqual(['knit_colorwork']);
+      expect(styleLabel('crochet_tapestry')).toBe('Tapestry');
+      expect(styleLabel('cross_stitch')).toBeNull();
+    });
+
+    it('gauge: C2C tiles and filet blocks square, tapestry from 12 sc x 14 rows', () => {
+      expect(gaugeFor('crochet_c2c', {})).toEqual({ stitches: 5.5, rows: 5.5 });
+      // Square tiles even if the swatch measures differently across and up.
+      expect(cellAspectFor('crochet_c2c', { stitchGauge: 5, rowGauge: 6 })).toBe(1);
+      expect(cellAspectFor('crochet_filet', { stitchGauge: 10, rowGauge: 12 })).toBe(1);
+      expect(cellAspectFor('crochet_tapestry', {})).toBeCloseTo(14 / 12);
+      expect(cellAspectFor('crochet_tapestry', { stitchGauge: 14, rowGauge: 14 })).toBe(1);
+      expect(gaugeLabels('crochet_c2c')?.stitches).toBe('Tiles across per 10 cm');
+      expect(gaugeLabels('cross_stitch')).toBeNull();
+    });
+
+    it('only knitting and tapestry crochet can be worked in the round', () => {
+      expect(worksInRounds('knit_colorwork')).toBe(true);
+      expect(worksInRounds('crochet_tapestry')).toBe(true);
+      expect(worksInRounds('crochet_c2c')).toBe(false);
+      expect(worksInRounds('crochet_filet')).toBe(false);
+      expect(sizingMeta('crochet_c2c', defaults, undefined, { knitMethod: 'round' })).toEqual({
+        stitchGauge: 5.5,
+        rowGauge: 5.5,
+        knitMethod: 'flat',
+      });
+      expect(sizingMeta('crochet_tapestry', defaults, undefined, { knitMethod: 'round' })).toEqual({
+        stitchGauge: 12,
+        rowGauge: 14,
+        knitMethod: 'round',
+      });
+    });
+
+    it('instructions, checks, colour limit and views per style', () => {
+      expect(instructionsSpec('crochet_c2c')?.layout).toBe('diagonals');
+      expect(instructionsSpec('crochet_filet')?.layout).toBe('mesh');
+      expect(hasRowInstructions('crochet_tapestry')).toBe(true);
+      expect(colorworkChecks('crochet_tapestry')).toEqual({ maxFloat: null, maxColorsPerRow: 2 });
+      expect(colorworkChecks('crochet_c2c')).toBeNull();
+      expect(colorLimit('crochet_filet')).toBe(1);
+      expect(colorLimit('crochet_c2c')).toBeNull();
+      expect(defaultRenderMode('crochet_filet', 'read')).toBe('filet');
+      expect(cellNoun('crochet_c2c')).toBe('Tiles');
+      expect(cellNoun('crochet_filet')).toBe('Blocks');
+      expect(physicalUnit('crochet_tapestry', {}, defaults)).toBe(12);
     });
   });
 });

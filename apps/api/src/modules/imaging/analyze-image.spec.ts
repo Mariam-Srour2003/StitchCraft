@@ -99,6 +99,14 @@ describe('adviseFromMeasurements', () => {
       expect(result.advice.map((a) => a.code)).not.toContain('skin-needs-colors');
       expect(result.suggested.colorCount).toBe(10);
     });
+
+    it('does not ask for more colours for filet crochet, which has two levels', () => {
+      const result = adviseFromMeasurements(
+        goodPhoto({ faces: [face(0.5)] }),
+        target({ colorCount: 10, targetType: 'crochet_filet' }),
+      );
+      expect(result.advice.map((a) => a.code)).not.toContain('skin-needs-colors');
+    });
   });
 
   it('warns about stretching and suggests proportional dimensions', () => {

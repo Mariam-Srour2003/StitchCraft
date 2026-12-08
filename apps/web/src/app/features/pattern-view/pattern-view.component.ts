@@ -11,10 +11,11 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import {
+  c2cRowStarts,
   colorLetter,
   estimateMaterial,
   materialColumnLabel,
-  rowInstructions,
+  writtenInstructions,
 } from '@hobbygrid/color';
 import type { KnitMethod, Pattern } from '@hobbygrid/types';
 import {
@@ -37,7 +38,7 @@ import {
   defaultRenderMode,
   gaugeFor,
   hasMirrorView,
-  hasRowInstructions,
+  instructionsSpec,
   paletteNote,
   PATTERN_TYPE_LABELS,
   patternLattice,
@@ -71,6 +72,7 @@ const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
   { value: 'seed-bead', label: 'Beads' },
   { value: 'number', label: 'Numbers' },
   { value: 'paint-by-number', label: 'Paint #' },
+  { value: 'filet', label: 'Filet' },
 ];
 
 const KNIT_METHOD_OPTIONS: SegmentedToggleOption<KnitMethod>[] = [
@@ -132,8 +134,10 @@ export class PatternViewComponent {
   protected readonly showProgress = signal(true);
   /** The Mirror (as ironed) toggle; display only, never saved. */
   protected readonly mirrored = signal(false);
-  /** Knitting: flat or in the round for the written rows; starts at the pattern's own setting. */
+  /** Knitting and tapestry crochet: flat or in the round; starts at the pattern's own setting. */
   protected readonly knitMethod = signal<KnitMethod>('flat');
+  /** C2C: number each diagonal on the chart, where its row starts. */
+  protected readonly showRowNumbers = signal(true);
   /** Result of "Save colours as a set", announced politely. */
   protected readonly colorSetMessage = signal('');
 
@@ -198,23 +202,46 @@ export class PatternViewComponent {
     return p ? (gaugeFor(p.type, p.meta)?.rows ?? null) : null;
   });
 
+  /** Whether the craft can be worked in the round, so the flat / in the round choice shows. */
+  protected readonly roundsPossible = computed(() => {
+    const p = this.pattern();
+    return p ? (instructionsSpec(p.type)?.rounds ?? false) : false;
+  });
+
+  /** C2C: instructions go diagonal by diagonal, and the chart can number them. */
+  protected readonly hasDiagonals = computed(() => {
+    const p = this.pattern();
+    return p ? instructionsSpec(p.type)?.layout === 'diagonals' : false;
+  });
+
+  /** C2C row numbers at the start of each diagonal, when shown. */
+  protected readonly rowNumberLabels = computed(() => {
+    const p = this.pattern();
+    if (!p || !this.hasDiagonals() || !this.showRowNumbers()) return [];
+    return c2cRowStarts(p.width, p.height).map((s) => ({ x: s.x, y: s.y, text: String(s.row) }));
+  });
+
   /**
-   * Knitting: the chart written out row by row in knitting order, with a key
-   * from letters to colours. Null for crafts without row instructions.
+   * Knitting and crochet: the chart written out in working order (rows, C2C
+   * diagonals or filet mesh, as the craft's profile says), with a key from
+   * letters to colours (filet: the one thread). Null for crafts without
+   * written instructions.
    */
   protected readonly instructions = computed(() => {
     const p = this.pattern();
-    if (!p || !hasRowInstructions(p.type)) return null;
-    const rows = rowInstructions(this.grid(), this.knitMethod());
-    const used = new Set(rows.flatMap((r) => r.runs.map((run) => run.color)));
-    const key = p.palette
-      .filter((entry) => used.has(entry.index))
-      .map((entry) => ({
-        letter: colorLetter(entry.index),
-        hex: entry.color.hex,
-        label: catalogueLabel(entry.color),
-      }));
-    return { rows, key };
+    if (!p) return null;
+    const written = writtenInstructions(p.type, this.grid(), this.knitMethod());
+    if (!written) return null;
+    const used = new Set(written.lines.flatMap((line) => line.colors));
+    const entries = written.colorKey
+      ? p.palette.filter((entry) => used.has(entry.index))
+      : p.palette.slice(0, 1);
+    const key = entries.map((entry) => ({
+      letter: written.colorKey ? colorLetter(entry.index) : 'Thread',
+      hex: entry.color.hex,
+      label: catalogueLabel(entry.color),
+    }));
+    return { heading: written.heading, notes: written.notes, rows: written.lines, key };
   });
 
   /** Bold guides at each pegboard edge for fuse beads, every 10 cells otherwise. */

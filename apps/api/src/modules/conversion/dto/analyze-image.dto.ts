@@ -88,4 +88,12 @@ export class AnalyzeImageDto {
   @IsOptional()
   @IsIn(BEAD_STITCH_VALUES)
   beadStitch?: BeadStitch;
+
+  /** Filet crochet only: brightness cut-off 0-255 (darker = filled); unset = automatic (Otsu). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(255)
+  filetThreshold?: number;
 }

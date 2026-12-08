@@ -49,6 +49,11 @@ export interface ConversionParams {
   colorSetId?: string;
   /** Bead weaving only: peyote or brick, which sets the offset lattice beads are sampled on. */
   beadStitch?: BeadStitch;
+  /**
+   * Two-level crafts (filet crochet) only: the brightness cut-off, 0-255;
+   * pixels darker than it become filled blocks. Unset means automatic (Otsu).
+   */
+  filetThreshold?: number;
 }
 
 export interface ConversionJob {

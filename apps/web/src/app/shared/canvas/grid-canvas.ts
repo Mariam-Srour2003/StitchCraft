@@ -38,7 +38,12 @@ import {
   pixelToCell,
   RenderMode,
 } from './grid-render-math';
-import { CellArea, GridRenderingService, GridRenderParams } from './grid-rendering.service';
+import {
+  CellArea,
+  CellLabel,
+  GridRenderingService,
+  GridRenderParams,
+} from './grid-rendering.service';
 
 const BASE_CELL_SIZE = 20;
 
@@ -110,6 +115,8 @@ export class GridCanvas {
   readonly cellAspect = input(1);
   /** How cells are laid out: square, or a staggered seed-bead lattice (peyote/brick). */
   readonly lattice = input<CellLattice>(SQUARE_LATTICE);
+  /** Short labels drawn over cells (the C2C row numbers), above the chart. */
+  readonly cellLabels = input<readonly CellLabel[]>([]);
 
   /**
    * Emitted for every cell touched during an active pointer-down drag
@@ -277,6 +284,7 @@ export class GridCanvas {
       const cellAspect = this.cellAspect();
       const lines = this.backstitches();
       const partials = this.partialStitches();
+      const cellLabels = this.cellLabels();
       const palette = this.palette();
       const highlightIndex = this.highlightIndex();
       const drag = this.lineDrag();
@@ -308,6 +316,7 @@ export class GridCanvas {
         marker: hover,
         markerColor: theme.centerLine,
         mirror,
+        cellLabels,
       });
     });
   }

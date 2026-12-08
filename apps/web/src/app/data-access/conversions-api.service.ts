@@ -76,5 +76,8 @@ function imageForm(file: Blob, fileName: string, params: AnalyzeImageParams): Fo
   if (params.rowGauge !== undefined) formData.append('rowGauge', String(params.rowGauge));
   if (params.colorSetId) formData.append('colorSetId', params.colorSetId);
   if (params.beadStitch !== undefined) formData.append('beadStitch', params.beadStitch);
+  if (params.filetThreshold !== undefined) {
+    formData.append('filetThreshold', String(params.filetThreshold));
+  }
   return formData;
 }

@@ -136,6 +136,13 @@ describe('buildMaterialsListCsv', () => {
     expect(csv.split('\r\n')[0]).toBe('Symbol,DMC colour reference,Name,Hex,Count');
   });
 
+  it('crochet: a colour reference and counts, no quantity estimate', () => {
+    for (const type of ['crochet_c2c', 'crochet_tapestry', 'crochet_filet'] as const) {
+      const csv = buildMaterialsListCsv(makePattern({ type }));
+      expect(csv.split('\r\n')[0]).toBe('Symbol,DMC colour reference,Name,Hex,Count');
+    }
+  });
+
   it('adds a backstitch length column and counts its thread when lines exist', () => {
     const csv = buildMaterialsListCsv(
       makePattern({

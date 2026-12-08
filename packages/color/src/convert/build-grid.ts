@@ -2,7 +2,8 @@ import { beadColorsForConversion, DEFAULT_BEAD_CATALOGUE_ID, findBeadCatalogue }
 import { planRareColorMerge } from '../cleanup/merge-rare-colors';
 import { craftProfile } from '../crafts/craft-profiles';
 import { ditherToPalette } from '../dither/error-diffusion';
-import { DMC_COLORS } from '../dmc';
+import { twoLevelRows } from '../crochet/crochet';
+import { DMC_COLORS, findDmcByCode } from '../dmc';
 import { createNearestColorMatcher } from '../match/nearest-color-index';
 import { nearestDmc } from '../match/nearest-dmc';
 import { fillPalette, labHistogram } from '../palette/fill-palette';
@@ -45,6 +46,12 @@ export interface BuildGridOptions {
   dither?: DitherMode;
   /** Colours to match against: DMC thread by default, or a bead line's colours. */
   catalogue?: readonly DmcColor[];
+  /**
+   * Two-level conversion (filet crochet): cut the brightness at `cutoff`
+   * (Otsu's method when unset) into filled blocks in `thread` and open mesh.
+   * Replaces colour choice; `colorCount`, `dither` and `catalogue` are ignored.
+   */
+  twoLevel?: { thread: DmcColor; cutoff?: number };
   /**
    * One entry per pixel, non-zero where the image is transparent (see
    * stitchPixels). Those pixels become empty cells: they take no part in
@@ -124,6 +131,18 @@ export function usesSubjectWeighting(
   return !targetType || craftProfile(targetType).converter.focusFacesByDefault;
 }
 
+/** Two-level options for a craft converted that way (filet), else undefined. */
+export function twoLevelOptions(
+  targetType: PatternType | undefined,
+  cutoff: number | undefined,
+): BuildGridOptions['twoLevel'] {
+  const spec = targetType ? craftProfile(targetType).converter.twoLevel : null;
+  if (!spec) return undefined;
+  const thread = findDmcByCode(spec.threadCode);
+  if (!thread) throw new Error(`Thread ${spec.threadCode} is missing from the DMC catalogue`);
+  return { thread, cutoff };
+}
+
 /** The converter settings that decide how pixels become a pattern. */
 export interface ConversionSettings {
   targetType?: PatternType;
@@ -135,6 +154,8 @@ export interface ConversionSettings {
   pixelArt?: boolean;
   /** The user's own colour set, resolved to colours; used when the craft allows it. */
   colorSet?: readonly DmcColor[];
+  /** Two-level crafts (filet crochet): brightness cut-off 0-255; unset = automatic (Otsu). */
+  filetThreshold?: number;
 }
 
 /**
@@ -165,6 +186,7 @@ export function conversionOptions(
       settings.colorSet,
     ),
     minRegionSize,
+    twoLevel: twoLevelOptions(settings.targetType, settings.filetThreshold),
   };
 }
 
@@ -270,6 +292,10 @@ export function buildGridFromPixels(
     throw new Error(`buildGridFromPixels: expected ${width * height} pixels, got ${pixels.length}`);
   }
 
+  if (options.twoLevel) {
+    return buildTwoLevelGrid(pixels, width, height, options.twoLevel, options.cleanup);
+  }
+
   const transparent = options.transparent ?? null;
   if (transparent && transparent.length !== pixels.length) {
     throw new Error(
@@ -361,6 +387,35 @@ export function buildGridFromPixels(
     color,
   }));
 
+  const grid = rows.map((row) => encodeRow(Array.from(row, (v) => (v === EMPTY_CELL ? null : v))));
+  return cleanup ? { palette, grid, cleanup } : { palette, grid };
+}
+
+/**
+ * Filet crochet: filled blocks (palette index 0, the thread) where the photo
+ * is darker than the cut-off, open mesh (empty cells) elsewhere. Cleanup
+ * removes lone blocks and lone holes the same way it removes stray stitches.
+ */
+function buildTwoLevelGrid(
+  pixels: readonly Rgb[],
+  width: number,
+  height: number,
+  twoLevel: { thread: DmcColor; cutoff?: number },
+  withCleanup = false,
+): BuildGridResult {
+  let { rows } = twoLevelRows(pixels, width, height, twoLevel.cutoff);
+  let cleanup: CleanupReport | undefined;
+  if (withCleanup) {
+    // Stray-stitch removal skips empty cells, so give open mesh a value of its own.
+    const OPEN = 1;
+    const stray = removeStrayStitches(rows.map((r) => r.map((v) => (v === EMPTY_CELL ? OPEN : v))));
+    rows = stray.rows.map((r) => r.map((v) => (v === OPEN ? EMPTY_CELL : v)));
+    cleanup = { strayStitchesRemoved: stray.changed, colorsMerged: 0 };
+  }
+  const anyFilled = rows.some((r) => r.some((v) => v === 0));
+  const palette: PaletteEntry[] = anyFilled
+    ? [{ index: 0, symbol: assignSymbols(1)[0], color: twoLevel.thread }]
+    : [];
   const grid = rows.map((row) => encodeRow(Array.from(row, (v) => (v === EMPTY_CELL ? null : v))));
   return cleanup ? { palette, grid, cleanup } : { palette, grid };
 }

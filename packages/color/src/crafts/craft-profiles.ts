@@ -22,8 +22,16 @@ export interface CraftProfile {
   label: string;
   /** Shorter name for the converter's craft switch, e.g. "Fuse Beads". */
   shortLabel: string;
-  /** What a counted cell is called, capitalised plural: "Stitches", "Beads". */
-  cellNoun: 'Stitches' | 'Drills' | 'Beads' | 'Knots';
+  /** What a counted cell is called, capitalised plural: "Stitches", "Beads", "Tiles" (C2C). */
+  cellNoun: CellNoun;
+  /**
+   * Crafts with several techniques (crochet) share a family: screens show one
+   * choice for the family ("Crochet") and a style choice under it, each style
+   * being its own pattern type with its own profile. Null for single-style crafts.
+   */
+  family: { id: string; label: string; styleLabel: string } | null;
+  /** How the craft is worked, for headings like "Will it knit?". */
+  verb: 'stitch' | 'paint' | 'place' | 'knit' | 'crochet';
   /**
    * How the finished piece is measured: by fabric count (stitches per inch),
    * by the drill's size in mm, by the bead line's bead size in mm, by the
@@ -56,20 +64,39 @@ export interface CraftProfile {
    */
   defaultGauge: { stitches: number; rows: number } | null;
   /**
+   * Labels for the two gauge numbers and a hint under them, for crafts sized
+   * by gauge (a C2C gauge counts tiles, filet counts blocks); null otherwise.
+   */
+  gaugeLabels: { stitches: string; rows: string; short: string; hint: string } | null;
+  /**
    * One cell's WIDTH / HEIGHT as charted (the default stitch, default gauge).
    * 1 for square cells; above 1 when a cell is wider than tall (a knit
    * stitch), below 1 when taller than wide (a seed bead in peyote).
    * craftLattice turns it into the lattice's height / width.
    */
   cellAspect: number;
-  /** The pattern viewer and chart PDF spell the chart out row by row ("Row 3 (RS): 4 A, 2 B"). */
-  rowInstructions: boolean;
   /**
-   * Stranded colourwork checks in the editor: floats longer than `maxFloat`
-   * stitches and rows with more than `maxColorsPerRow` colours. Null for
-   * crafts without floats.
+   * Written instructions in the pattern viewer and chart PDF, or null:
+   * `rows` spells the chart out row by row ("Row 3 (RS): 4 A, 2 B"),
+   * `diagonals` tile diagonal by tile diagonal for corner-to-corner crochet
+   * ("Row 5 (↗, increase): 2 A, 1 B, 2 A"), `mesh` filled and open blocks for
+   * filet crochet ("Row 2 (WS): 3 open, 2 filled").
    */
-  colorworkChecks: { maxFloat: number; maxColorsPerRow: number } | null;
+  instructions: CraftInstructions | null;
+  /**
+   * Colourwork checks in the editor: floats longer than `maxFloat` stitches
+   * (null: no floats to check, e.g. tapestry crochet, where the carried yarn
+   * is worked over) and rows with more than `maxColorsPerRow` colours. Null
+   * for crafts without such checks.
+   */
+  colorworkChecks: { maxFloat: number | null; maxColorsPerRow: number } | null;
+  /** What the editor suggests for a row with too many colours; null without colourwork checks. */
+  tooManyColorsAdvice: string | null;
+  /**
+   * Most colours a pattern can sensibly use (filet crochet: one thread, the
+   * rest is open mesh); the editor warns above it. Null for no limit.
+   */
+  colorLimit: number | null;
   /**
    * Photos can be converted with the user's own colour set (the beads,
    * yarn or paints they own) instead of the catalogue above.
@@ -119,6 +146,14 @@ export interface CraftProfile {
      * of colour read as noise.
      */
     cleanupMinRegion?: number;
+    /**
+     * Two-level conversion (filet crochet): instead of choosing colours, the
+     * photo's brightness is cut at a threshold (automatic by Otsu's method,
+     * or the user's cut-off). Darker cells become filled blocks in this DMC
+     * thread; lighter ones become open mesh (empty cells). Null for crafts
+     * converted to a colour palette.
+     */
+    twoLevel: { threadCode: string } | null;
   };
   /** How the shopping list groups and counts what to buy. */
   shopping: {
@@ -131,6 +166,8 @@ export interface CraftProfile {
       | 'yarns'
       | 'canvas-yarn'
       | 'rug-yarn';
+    /** What the counts in the yarn list are, e.g. "stitches", "tiles", "filled blocks". */
+    countLabel: string;
     /**
      * Unit bought, or null when the craft isn't bought by count (paints,
      * knitting yarn). Needlepoint yarn is estimated by length (yards);
@@ -172,7 +209,7 @@ export interface CanvasSizing {
 
 /** Ways a grid can be drawn by default (a subset of the editor's render modes). */
 export type CraftView =
-  'block' | 'symbol' | 'diamond' | 'bead' | 'pile' | 'seed-bead' | 'paint-by-number';
+  'block' | 'symbol' | 'diamond' | 'bead' | 'pile' | 'seed-bead' | 'paint-by-number' | 'filet';
 
 /** Colours the converter starts with unless the craft says otherwise. */
 export const DEFAULT_COLOR_COUNT = 24;
@@ -192,134 +229,55 @@ const STRANDED_COTTON_REFERENCE =
  */
 export const DELICA_11 = { name: 'Delica 11/0', widthMm: 1.3, heightMm: 1.6, perGram: 200 };
 
-export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
-  cross_stitch: {
-    type: 'cross_stitch',
-    label: 'Cross-stitch',
-    shortLabel: 'Cross-Stitch',
-    cellNoun: 'Stitches',
-    sizing: 'fabric-count',
-    palette: 'dmc',
-    paletteNote: null,
-    defaultGauge: null,
-    cellAspect: 1,
-    rowInstructions: false,
-    colorworkChecks: null,
-    allowsCustomColors: true,
-    // Editing uses solid blocks (easiest to draw on); reading uses the
-    // symbol chart (what you stitch from).
-    view: { edit: 'block', read: 'symbol' },
-    boardGuides: false,
-    partialStitches: true,
-    mirrorView: false,
-    converter: {
-      defaultDither: 'none',
-      allowsDither: true,
-      placedPieceByPiece: false,
-      paintRegions: false,
-      focusFacesByDefault: true,
-    },
-    shopping: { group: 'threads', unit: 'skein', columnLabel: 'Skeins' },
-  },
-  color_by_number: {
-    type: 'color_by_number',
-    label: 'Paint by number',
-    shortLabel: 'Color by Number',
-    cellNoun: 'Stitches',
-    sizing: 'fabric-count',
-    palette: 'dmc',
-    paletteNote: null,
-    defaultGauge: null,
-    cellAspect: 1,
-    rowInstructions: false,
-    colorworkChecks: null,
-    allowsCustomColors: true,
-    view: { edit: 'paint-by-number', read: 'paint-by-number' },
-    boardGuides: false,
-    partialStitches: false,
-    mirrorView: false,
-    converter: {
-      defaultDither: 'none',
-      allowsDither: false,
-      placedPieceByPiece: false,
-      paintRegions: true,
-      focusFacesByDefault: false,
-    },
-    shopping: { group: 'paints', unit: null, columnLabel: null },
-  },
-  diamond: {
-    type: 'diamond',
-    label: 'Diamond painting',
-    shortLabel: 'Diamond',
-    cellNoun: 'Drills',
-    sizing: 'drill-size',
-    palette: 'dmc',
-    paletteNote: null,
-    defaultGauge: null,
-    cellAspect: 1,
-    rowInstructions: false,
-    colorworkChecks: null,
-    allowsCustomColors: true,
-    view: { edit: 'diamond', read: 'diamond' },
-    boardGuides: false,
-    partialStitches: false,
-    mirrorView: false,
-    converter: {
-      defaultDither: 'light',
-      allowsDither: true,
-      placedPieceByPiece: true,
-      paintRegions: false,
-      focusFacesByDefault: true,
-    },
-    shopping: { group: 'drills', unit: 'bag', columnLabel: 'Drill bags' },
-  },
-  fuse_bead: {
-    type: 'fuse_bead',
-    label: 'Fuse beads',
-    shortLabel: 'Fuse Beads',
-    cellNoun: 'Beads',
-    sizing: 'bead-line',
-    palette: 'beads',
-    paletteNote: null,
-    defaultGauge: null,
-    cellAspect: 1,
-    rowInstructions: false,
-    colorworkChecks: null,
-    allowsCustomColors: true,
-    view: { edit: 'bead', read: 'bead' },
-    boardGuides: true,
-    partialStitches: false,
-    mirrorView: true,
-    converter: {
-      defaultDither: 'light',
-      allowsDither: true,
-      placedPieceByPiece: true,
-      paintRegions: false,
-      focusFacesByDefault: true,
-    },
-    shopping: { group: 'beads', unit: 'pack', columnLabel: 'Bead packs' },
-  },
-  knit_colorwork: {
-    type: 'knit_colorwork',
-    label: 'Knitting colourwork',
-    shortLabel: 'Knitting',
-    cellNoun: 'Stitches',
+export type CellNoun = 'Stitches' | 'Drills' | 'Beads' | 'Knots' | 'Tiles' | 'Blocks';
+
+/** See `CraftProfile.instructions`. */
+export interface CraftInstructions {
+  layout: 'rows' | 'diagonals' | 'mesh';
+  /** Can be worked in the round as well as flat (a flat / in the round choice shows). */
+  rounds: boolean;
+  /** Stitch named in each step ("4 sc in A"), or null to just count ("4 A"). */
+  stitch: string | null;
+}
+
+const CROCHET_NOTE = 'DMC colours are a colour reference: choose any yarn in a similar shade.';
+
+/**
+ * Crochet colourwork: three techniques, each its own pattern type because
+ * almost everything a profile describes differs between them (cell shape,
+ * instructions, checks, conversion). They share the `crochet` family so
+ * screens offer "Crochet" once, with a style choice.
+ */
+const CROCHET_PROFILES: Readonly<
+  Record<'crochet_c2c' | 'crochet_tapestry' | 'crochet_filet', CraftProfile>
+> = {
+  crochet_c2c: {
+    type: 'crochet_c2c',
+    label: 'Crochet: corner-to-corner (C2C)',
+    shortLabel: 'Crochet',
+    cellNoun: 'Tiles',
+    family: { id: 'crochet', label: 'Crochet', styleLabel: 'Corner-to-corner' },
+    verb: 'crochet',
     sizing: 'gauge',
-    // Yarn has no single brand catalogue, so DMC's colour range stands in as
-    // a reference for matching photo colours; the knitter picks any yarn.
     palette: 'dmc',
-    paletteNote: 'DMC colours are a colour reference: choose any yarn in a similar shade.',
+    paletteNote: CROCHET_NOTE,
+    // Each tile (ch 3 + 3 dc) is square. "5.5 tiles = 4 in" in worsted yarn
+    // with a 5 mm hook (gauge of a Make & Do Crew C2C pattern,
+    // makeanddocrew.com/?p=29147), used per 10 cm.
+    defaultGauge: { stitches: 5.5, rows: 5.5 },
+    gaugeLabels: {
+      stitches: 'Tiles across per 10 cm',
+      rows: 'Tiles up per 10 cm',
+      short: 'tiles',
+      hint: 'From your swatch. Each square of the chart is one C2C tile (3 dc).',
+    },
+    cellAspect: 1,
+    instructions: { layout: 'diagonals', rounds: false, stitch: null },
+    // Each colour change in C2C is a new bobbin, not a carried strand: no float check.
+    colorworkChecks: null,
+    tooManyColorsAdvice: null,
+    colorLimit: null,
     allowsCustomColors: true,
-    // A common stockinette gauge, "20 sts and 28 rows = 4in / 10cm"
-    // (Ysolda, "Gauge 101"). Knit stitches are wider than they are tall, so
-    // one stitch is 28/20 = 1.4 times as wide as a row is tall.
-    defaultGauge: { stitches: 20, rows: 28 },
-    cellAspect: 28 / 20,
-    rowInstructions: true,
-    // Floats longer than about 5 stitches (about an inch) should be caught
-    // (Purl Soho, "Trapping Floats"; Wikipedia, "Fair Isle (technique)": 3-5
-    // stitches), and stranded knitting works two colours per row.
-    colorworkChecks: { maxFloat: 5, maxColorsPerRow: 2 },
     view: { edit: 'block', read: 'block' },
     boardGuides: false,
     partialStitches: false,
@@ -330,14 +288,286 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       placedPieceByPiece: false,
       paintRegions: false,
       focusFacesByDefault: true,
+      twoLevel: null,
     },
-    shopping: { group: 'yarns', unit: null, columnLabel: null },
+    shopping: { group: 'yarns', unit: null, columnLabel: null, countLabel: 'tiles' },
+  },
+  crochet_tapestry: {
+    type: 'crochet_tapestry',
+    label: 'Crochet: tapestry (single crochet)',
+    shortLabel: 'Crochet',
+    cellNoun: 'Stitches',
+    family: { id: 'crochet', label: 'Crochet', styleLabel: 'Tapestry' },
+    verb: 'crochet',
+    sizing: 'gauge',
+    palette: 'dmc',
+    paletteNote: CROCHET_NOTE,
+    // "12 sts + 14 rows = 4 in. (10 cm) in sc" in medium/worsted yarn (Lion
+    // Brand, "City Blocks Afghan" gauge), inside the Craft Yarn Council's
+    // 11-14 sc per 4 in for medium (4) yarn. A stitch is then 14/12 times as
+    // wide as a row is tall; the crocheter's own gauge decides the shape.
+    defaultGauge: { stitches: 12, rows: 14 },
+    gaugeLabels: {
+      stitches: 'Stitches per 10 cm',
+      rows: 'Rows per 10 cm',
+      short: 'sts',
+      hint:
+        'From your single-crochet swatch. Cells take the shape of your stitches, so the ' +
+        'picture keeps its proportions.',
+    },
+    cellAspect: 14 / 12,
+    instructions: { layout: 'rows', rounds: true, stitch: 'sc' },
+    // Tapestry crochet works over the carried yarn, so nothing floats; it is
+    // usually worked with two colours at a time (Yarnspirations, "Ultimate
+    // Beginner's Guide to Tapestry Crochet").
+    colorworkChecks: { maxFloat: null, maxColorsPerRow: 2 },
+    tooManyColorsAdvice:
+      'each extra carried yarn makes the fabric thicker and shows through; carry fewer there',
+    colorLimit: null,
+    allowsCustomColors: true,
+    view: { edit: 'block', read: 'block' },
+    boardGuides: false,
+    partialStitches: false,
+    mirrorView: false,
+    converter: {
+      defaultDither: 'none',
+      allowsDither: true,
+      placedPieceByPiece: false,
+      paintRegions: false,
+      focusFacesByDefault: true,
+      twoLevel: null,
+    },
+    shopping: { group: 'yarns', unit: null, columnLabel: null, countLabel: 'stitches' },
+  },
+  crochet_filet: {
+    type: 'crochet_filet',
+    label: 'Crochet: filet',
+    shortLabel: 'Crochet',
+    cellNoun: 'Blocks',
+    family: { id: 'crochet', label: 'Crochet', styleLabel: 'Filet' },
+    verb: 'crochet',
+    sizing: 'gauge',
+    palette: 'dmc',
+    paletteNote: 'Filet uses one thread; the DMC colour is a reference for its shade.',
+    // About 10.5 meshes and 9.8 rows per 10 cm in size 10 cotton thread
+    // ("Tr, ch 3 4 times = 1 1/2 inches", "5 tr rnds = 2 inches": gauge of
+    // the "Diamond Filet Tablecloth" pattern on Ravelry), rounded to 10 x 10.
+    defaultGauge: { stitches: 10, rows: 10 },
+    gaugeLabels: {
+      stitches: 'Blocks across per 10 cm',
+      rows: 'Rows per 10 cm',
+      short: 'blocks',
+      hint: 'From your swatch. Each square of the chart is one block: filled or open mesh.',
+    },
+    cellAspect: 1,
+    instructions: { layout: 'mesh', rounds: false, stitch: null },
+    colorworkChecks: null,
+    tooManyColorsAdvice: null,
+    colorLimit: 1,
+    allowsCustomColors: true,
+    view: { edit: 'filet', read: 'filet' },
+    boardGuides: false,
+    partialStitches: false,
+    mirrorView: false,
+    converter: {
+      defaultDither: 'none',
+      allowsDither: false,
+      placedPieceByPiece: false,
+      paintRegions: false,
+      focusFacesByDefault: true,
+      twoLevel: { threadCode: 'White' },
+    },
+    shopping: { group: 'yarns', unit: null, columnLabel: null, countLabel: 'filled blocks' },
+  },
+};
+
+export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
+  cross_stitch: {
+    type: 'cross_stitch',
+    label: 'Cross-stitch',
+    shortLabel: 'Cross-Stitch',
+    cellNoun: 'Stitches',
+    sizing: 'fabric-count',
+    palette: 'dmc',
+    // Editing uses solid blocks (easiest to draw on); reading uses the
+    // symbol chart (what you stitch from).
+    family: null,
+    verb: 'stitch',
+    paletteNote: null,
+    defaultGauge: null,
+    cellAspect: 1,
+    gaugeLabels: null,
+    instructions: null,
+    colorworkChecks: null,
+    allowsCustomColors: true,
+    // Editing uses solid blocks (easiest to draw on); reading uses the
+    // symbol chart (what you stitch from).
+    tooManyColorsAdvice: null,
+    colorLimit: null,
+    view: { edit: 'block', read: 'symbol' },
+    boardGuides: false,
+    partialStitches: true,
+    mirrorView: false,
+    converter: {
+      defaultDither: 'none',
+      allowsDither: true,
+      placedPieceByPiece: false,
+      paintRegions: false,
+      focusFacesByDefault: true,
+      twoLevel: null,
+    },
+    shopping: { group: 'threads', unit: 'skein', columnLabel: 'Skeins', countLabel: 'stitches' },
+  },
+  color_by_number: {
+    type: 'color_by_number',
+    label: 'Paint by number',
+    shortLabel: 'Color by Number',
+    cellNoun: 'Stitches',
+    sizing: 'fabric-count',
+    palette: 'dmc',
+    family: null,
+    verb: 'paint',
+    paletteNote: null,
+    defaultGauge: null,
+    cellAspect: 1,
+    gaugeLabels: null,
+    instructions: null,
+    colorworkChecks: null,
+    allowsCustomColors: true,
+    tooManyColorsAdvice: null,
+    colorLimit: null,
+    view: { edit: 'paint-by-number', read: 'paint-by-number' },
+    boardGuides: false,
+    partialStitches: false,
+    mirrorView: false,
+    converter: {
+      defaultDither: 'none',
+      allowsDither: false,
+      placedPieceByPiece: false,
+      paintRegions: true,
+      focusFacesByDefault: false,
+      twoLevel: null,
+    },
+    shopping: { group: 'paints', unit: null, columnLabel: null, countLabel: 'cells' },
+  },
+  diamond: {
+    type: 'diamond',
+    label: 'Diamond painting',
+    shortLabel: 'Diamond',
+    cellNoun: 'Drills',
+    sizing: 'drill-size',
+    palette: 'dmc',
+    family: null,
+    verb: 'place',
+    paletteNote: null,
+    defaultGauge: null,
+    cellAspect: 1,
+    gaugeLabels: null,
+    instructions: null,
+    colorworkChecks: null,
+    allowsCustomColors: true,
+    tooManyColorsAdvice: null,
+    colorLimit: null,
+    view: { edit: 'diamond', read: 'diamond' },
+    boardGuides: false,
+    partialStitches: false,
+    mirrorView: false,
+    converter: {
+      defaultDither: 'light',
+      allowsDither: true,
+      placedPieceByPiece: true,
+      paintRegions: false,
+      focusFacesByDefault: true,
+      twoLevel: null,
+    },
+    shopping: { group: 'drills', unit: 'bag', columnLabel: 'Drill bags', countLabel: 'drills' },
+  },
+  fuse_bead: {
+    type: 'fuse_bead',
+    label: 'Fuse beads',
+    shortLabel: 'Fuse Beads',
+    cellNoun: 'Beads',
+    sizing: 'bead-line',
+    palette: 'beads',
+    family: null,
+    verb: 'place',
+    paletteNote: null,
+    defaultGauge: null,
+    cellAspect: 1,
+    gaugeLabels: null,
+    instructions: null,
+    colorworkChecks: null,
+    allowsCustomColors: true,
+    tooManyColorsAdvice: null,
+    colorLimit: null,
+    view: { edit: 'bead', read: 'bead' },
+    boardGuides: true,
+    partialStitches: false,
+    mirrorView: true,
+    converter: {
+      defaultDither: 'light',
+      allowsDither: true,
+      placedPieceByPiece: true,
+      paintRegions: false,
+      focusFacesByDefault: true,
+      twoLevel: null,
+    },
+    shopping: { group: 'beads', unit: 'pack', columnLabel: 'Bead packs', countLabel: 'beads' },
+  },
+  knit_colorwork: {
+    type: 'knit_colorwork',
+    label: 'Knitting colourwork',
+    shortLabel: 'Knitting',
+    cellNoun: 'Stitches',
+    sizing: 'gauge',
+    family: null,
+    verb: 'knit',
+    // Yarn has no single brand catalogue, so DMC's colour range stands in as
+    // a reference for matching photo colours; the knitter picks any yarn.
+    palette: 'dmc',
+    paletteNote: 'DMC colours are a colour reference: choose any yarn in a similar shade.',
+    allowsCustomColors: true,
+    // A common stockinette gauge, "20 sts and 28 rows = 4in / 10cm"
+    // (Ysolda, "Gauge 101"). Knit stitches are wider than they are tall, so
+    // one stitch is 28/20 = 1.4 times as wide as a row is tall.
+    defaultGauge: { stitches: 20, rows: 28 },
+    gaugeLabels: {
+      stitches: 'Stitches per 10 cm',
+      rows: 'Rows per 10 cm',
+      short: 'sts',
+      hint:
+        'From your gauge swatch. Knit stitches are wider than they are tall, so the pattern ' +
+        'gets more rows than stitches to keep the picture in proportion.',
+    },
+    cellAspect: 28 / 20,
+    instructions: { layout: 'rows', rounds: true, stitch: null },
+    // Floats longer than about 5 stitches (about an inch) should be caught
+    // (Purl Soho, "Trapping Floats"; Wikipedia, "Fair Isle (technique)": 3-5
+    // stitches), and stranded knitting works two colours per row.
+    colorworkChecks: { maxFloat: 5, maxColorsPerRow: 2 },
+    tooManyColorsAdvice: 'consider intarsia or duplicate stitch there',
+    colorLimit: null,
+    view: { edit: 'block', read: 'block' },
+    boardGuides: false,
+    partialStitches: false,
+    mirrorView: false,
+    converter: {
+      defaultDither: 'none',
+      allowsDither: true,
+      placedPieceByPiece: false,
+      paintRegions: false,
+      focusFacesByDefault: true,
+      twoLevel: null,
+    },
+    shopping: { group: 'yarns', unit: null, columnLabel: null, countLabel: 'stitches' },
   },
   needlepoint: {
     type: 'needlepoint',
     label: 'Needlepoint',
     shortLabel: 'Needlepoint',
     cellNoun: 'Stitches',
+    family: null,
+    verb: 'stitch',
     // One tent stitch per canvas intersection, so cells are square and the
     // mesh is the stitches per inch. 10, 13 and 18 are the common meshes
     // (needlepoint.com); 12 and 14 are sold too.
@@ -349,7 +579,10 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     paletteNote: null,
     defaultGauge: null,
     cellAspect: 1,
-    rowInstructions: false,
+    instructions: null,
+    tooManyColorsAdvice: null,
+    colorLimit: null,
+    gaugeLabels: null,
     colorworkChecks: null,
     allowsCustomColors: true,
     view: { edit: 'block', read: 'symbol' },
@@ -362,14 +595,22 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       placedPieceByPiece: false,
       paintRegions: false,
       focusFacesByDefault: true,
+      twoLevel: null,
     },
-    shopping: { group: 'canvas-yarn', unit: 'yard', columnLabel: 'Yarn (yards)' },
+    shopping: {
+      group: 'canvas-yarn',
+      unit: 'yard',
+      columnLabel: 'Yarn (yards)',
+      countLabel: 'stitches',
+    },
   },
   latch_hook: {
     type: 'latch_hook',
     label: 'Latch hook',
     shortLabel: 'Latch Hook',
     cellNoun: 'Knots',
+    family: null,
+    verb: 'place',
     // Rug canvas: 3.75 holes per inch is the most common, 5 also sold
     // (Herrschners, "Learn to latch hook"). One knot per hole.
     sizing: 'canvas-mesh',
@@ -380,7 +621,10 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     paletteNote: null,
     defaultGauge: null,
     cellAspect: 1,
-    rowInstructions: false,
+    instructions: null,
+    tooManyColorsAdvice: null,
+    colorLimit: null,
+    gaugeLabels: null,
     colorworkChecks: null,
     allowsCustomColors: true,
     view: { edit: 'block', read: 'pile' },
@@ -398,14 +642,17 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       focusFacesByDefault: true,
       defaultColorCount: 10,
       cleanupMinRegion: 4,
+      twoLevel: null,
     },
-    shopping: { group: 'rug-yarn', unit: 'pack', columnLabel: 'Yarn packs' },
+    shopping: { group: 'rug-yarn', unit: 'pack', columnLabel: 'Yarn packs', countLabel: 'knots' },
   },
   bead_weaving: {
     type: 'bead_weaving',
     label: 'Bead weaving',
     shortLabel: 'Bead Weaving',
     cellNoun: 'Beads',
+    family: null,
+    verb: 'stitch',
     sizing: 'seed-bead',
     // Width / height, as for every craft: a Delica in peyote is taller than wide.
     cellAspect: DELICA_11.widthMm / DELICA_11.heightMm,
@@ -423,7 +670,10 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     paletteNote:
       'Closest colours (DMC shades): match each to the seed bead you have, or convert with your own colour set.',
     defaultGauge: null,
-    rowInstructions: false,
+    instructions: null,
+    tooManyColorsAdvice: null,
+    colorLimit: null,
+    gaugeLabels: null,
     colorworkChecks: null,
     allowsCustomColors: true,
     view: { edit: 'seed-bead', read: 'seed-bead' },
@@ -436,16 +686,41 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       placedPieceByPiece: true,
       paintRegions: false,
       focusFacesByDefault: true,
+      twoLevel: null,
     },
     shopping: {
       group: 'seedBeads',
+      countLabel: 'beads',
       unit: 'gram',
       columnLabel: 'Grams',
       perUnit: DELICA_11.perGram,
       spareFraction: 0.05,
     },
   },
+  ...CROCHET_PROFILES,
 };
+
+/** A craft family (crochet) and its styles, or a single craft, as offered on screens. */
+export interface CraftChoice {
+  /** The family id, or the pattern type for single-style crafts. */
+  id: string;
+  label: string;
+  /** The family's pattern types in order; one entry for single-style crafts. */
+  types: PatternType[];
+}
+
+/** Crafts as screens offer them: one entry per family, styles grouped under it. */
+export function craftChoices(types: readonly PatternType[]): CraftChoice[] {
+  const choices: CraftChoice[] = [];
+  for (const type of types) {
+    const profile = CRAFT_PROFILES[type];
+    const id = profile.family?.id ?? type;
+    const existing = choices.find((c) => c.id === id);
+    if (existing) existing.types.push(type);
+    else choices.push({ id, label: profile.family?.label ?? profile.shortLabel, types: [type] });
+  }
+  return choices;
+}
 
 /** The profile for a pattern type. */
 export function craftProfile(type: PatternType): CraftProfile {

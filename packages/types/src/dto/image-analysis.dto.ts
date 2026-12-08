@@ -105,6 +105,11 @@ export interface AnalyzeImageParams {
   colorSetId?: string;
   /** Bead weaving only: peyote or brick. */
   beadStitch?: BeadStitch;
+  /**
+   * Two-level crafts (filet crochet) only: the brightness cut-off, 0-255;
+   * pixels darker than it become filled blocks. Unset means automatic (Otsu).
+   */
+  filetThreshold?: number;
 }
 
 /**

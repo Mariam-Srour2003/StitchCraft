@@ -101,6 +101,25 @@ describe('#33 knitting gauge', () => {
       }
     });
 
+    it('accept a filet cut-off of 0-255 and reject others', async () => {
+      const ok = plainToInstance(AnalyzeImageDto, {
+        ...fields,
+        targetType: 'crochet_filet',
+        filetThreshold: '140',
+      });
+      expect(await validate(ok)).toEqual([]);
+      expect(ok.filetThreshold).toBe(140);
+      for (const bad of ['-1', '256', '12.5']) {
+        const dto = plainToInstance(CreateConversionDto, {
+          ...fields,
+          projectId: 'p',
+          targetType: 'crochet_filet',
+          filetThreshold: bad,
+        });
+        expect((await validate(dto)).map((e) => e.property)).toEqual(['filetThreshold']);
+      }
+    });
+
     it('reject a nonsense gauge', async () => {
       const dto = plainToInstance(AnalyzeImageDto, { ...fields, stitchGauge: '0', rowGauge: 'x' });
       const props = (await validate(dto)).map((e) => e.property).sort();
@@ -119,6 +138,22 @@ describe('#33 knitting gauge', () => {
         stitchGauge: 24,
         rowGauge: 32,
         knitMethod: 'flat',
+      });
+    });
+
+    it('stores the crochet gauge defaults: C2C tiles, single crochet, filet blocks', () => {
+      expect(gaugeMeta({ targetType: 'crochet_c2c' })).toMatchObject({
+        stitchGauge: 5.5,
+        rowGauge: 5.5,
+      });
+      expect(gaugeMeta({ targetType: 'crochet_tapestry' })).toMatchObject({
+        stitchGauge: 12,
+        rowGauge: 14,
+        knitMethod: 'flat',
+      });
+      expect(gaugeMeta({ targetType: 'crochet_filet' })).toMatchObject({
+        stitchGauge: 10,
+        rowGauge: 10,
       });
     });
 

@@ -11,6 +11,7 @@ import {
   effectiveCleanup,
   effectiveDither,
   minPaintAreaCells,
+  twoLevelOptions,
   usesSubjectWeighting,
 } from './build-grid';
 import { colorSetCatalogue } from '../color-sets/color-set-catalogue';
@@ -601,5 +602,61 @@ describe('conversionOptions', () => {
 
   it('has a blending strength for every mode', () => {
     expect(DITHER_STRENGTH).toEqual({ none: 0, light: 0.5, full: 1 });
+  });
+});
+
+describe('two-level conversion (filet crochet)', () => {
+  const black = { r: 10, g: 10, b: 10 };
+  const white = { r: 250, g: 250, b: 250 };
+  // A dark plus sign on a light background, 3 x 3.
+  const plus = [white, black, white, black, black, black, white, black, white];
+
+  it('turns dark cells into filled blocks in one white thread and light cells into open mesh', () => {
+    const options = { twoLevel: twoLevelOptions('crochet_filet', undefined) };
+    const { palette, grid } = buildGridFromPixels(plus, 3, 3, 24, options);
+    expect(palette).toHaveLength(1);
+    expect(palette[0].color).toMatchObject({ code: 'White' });
+    expect(decodeGrid(grid, 3).map((r) => Array.from(r))).toEqual([
+      [-1, 0, -1],
+      [0, 0, 0],
+      [-1, 0, -1],
+    ]);
+  });
+
+  it('follows a user cut-off instead of Otsu', () => {
+    const grey = { r: 140, g: 140, b: 140 };
+    const pixels = [black, grey, white];
+    const at = (cutoff: number) =>
+      Array.from(
+        decodeGrid(
+          buildGridFromPixels(pixels, 3, 1, 2, {
+            twoLevel: twoLevelOptions('crochet_filet', cutoff),
+          }).grid,
+          3,
+        )[0],
+      );
+    expect(at(100)).toEqual([0, -1, -1]);
+    expect(at(200)).toEqual([0, 0, -1]);
+  });
+
+  it('cleans up lone blocks and lone holes', () => {
+    const pixels = [
+      ...[white, white, white, white],
+      ...[white, black, white, white],
+      ...[white, white, white, white],
+    ];
+    const { grid, palette, cleanup } = buildGridFromPixels(pixels, 4, 3, 2, {
+      cleanup: true,
+      twoLevel: twoLevelOptions('crochet_filet', 128),
+    });
+    expect(cleanup).toEqual({ strayStitchesRemoved: 1, colorsMerged: 0 });
+    expect(decodeGrid(grid, 4).flatMap((r) => Array.from(r))).toEqual(new Array(12).fill(-1));
+    expect(palette).toEqual([]);
+  });
+
+  it('only applies to crafts converted in two levels', () => {
+    expect(twoLevelOptions('crochet_tapestry', 100)).toBeUndefined();
+    expect(twoLevelOptions(undefined, undefined)).toBeUndefined();
+    expect(twoLevelOptions('crochet_filet', 90)?.cutoff).toBe(90);
   });
 });

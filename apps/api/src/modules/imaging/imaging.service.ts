@@ -52,6 +52,8 @@ export interface ConvertImageOptions {
   pixelArt?: boolean;
   /** Give detected faces more of the colours; absent = the craft's default. */
   subjectWeighting?: boolean;
+  /** Two-level crafts (filet): brightness cut-off, 0-255; unset = automatic (Otsu). */
+  filetThreshold?: number;
 }
 
 @Injectable()

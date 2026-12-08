@@ -43,7 +43,6 @@ import {
   DitherMode,
   ImageAnalysis,
   MAX_PATTERN_DIMENSION,
-  PATTERN_TYPE_VALUES,
   PatternType,
   RelativeBox,
   VisionAdvice,
@@ -70,9 +69,13 @@ import {
 import {
   cellAspectFor,
   cellNoun,
+  CRAFT_CHOICES,
+  craftChoiceFor,
   gaugeFor,
+  gaugeLabels,
   paletteNote,
   patternStitch,
+  styleLabel,
   rowsForWidth,
   stitchOptions,
   usesBeads,
@@ -95,9 +98,11 @@ import { PREVIEW_WORKER_FACTORY } from './live-preview/preview-worker-factory';
 import { AdviceState, PhotoAdvice } from './photo-advice/photo-advice';
 import { FaceMarker, PhotoCropper } from './photo-cropper/photo-cropper';
 
-const TARGET_TYPE_OPTIONS: SegmentedToggleOption<PatternType>[] = PATTERN_TYPE_VALUES.map(
-  (type) => ({ value: type, label: craftProfile(type).shortLabel }),
-);
+/** One option per craft; crochet's styles are a second choice under it. */
+const CRAFT_OPTIONS: SegmentedToggleOption<string>[] = CRAFT_CHOICES.map((choice) => ({
+  value: choice.id,
+  label: choice.label,
+}));
 
 const DITHER_OPTIONS: SegmentedToggleOption<DitherMode>[] = [
   { value: 'none', label: 'Off' },
@@ -203,7 +208,7 @@ export class ConverterComponent {
   private readonly previewDebounceMs = inject(PREVIEW_DEBOUNCE_MS);
   private readonly previewWorkerFactory = inject(PREVIEW_WORKER_FACTORY);
 
-  protected readonly targetTypeOptions = TARGET_TYPE_OPTIONS;
+  protected readonly craftOptions = CRAFT_OPTIONS;
   protected readonly ditherOptions = DITHER_OPTIONS;
   protected readonly beadLineOptions = BEAD_LINE_OPTIONS;
   protected readonly cropShapeOptions = CROP_SHAPE_OPTIONS;
@@ -252,6 +257,23 @@ export class ConverterComponent {
       rowGauge: this.rowGauge(),
     }),
   );
+  /** The craft (family) chosen: crochet for every crochet style. */
+  protected readonly craft = computed(() => craftChoiceFor(this.targetType()));
+  /** Style options for a craft with several (crochet: C2C, tapestry, filet); empty otherwise. */
+  protected readonly styleOptions = computed<SegmentedToggleOption<PatternType>[]>(() => {
+    const types = this.craft().types;
+    return types.length > 1
+      ? types.map((type) => ({ value: type, label: styleLabel(type) ?? type }))
+      : [];
+  });
+  /** Labels and hint for the gauge fields (stitches, C2C tiles or filet blocks). */
+  protected readonly gaugeText = computed(() => gaugeLabels(this.targetType()));
+  /** Filet: the photo is cut into filled blocks and open mesh instead of matched to colours. */
+  protected readonly twoLevel = computed(
+    () => craftProfile(this.targetType()).converter.twoLevel !== null,
+  );
+  /** Filet: the brightness cut-off (0-255), or undefined for automatic (Otsu's method). */
+  protected readonly filetThreshold = signal<number | undefined>(undefined);
   /** Shown when the craft's colours are only a reference (knitting: any yarn). */
   protected readonly paletteNote = computed(() => paletteNote(this.targetType()));
   /** The pattern preview has one pixel per cell; stretch it back to the cells' shape. */
@@ -545,7 +567,19 @@ export class ConverterComponent {
 
   // --- settings ----------------------------------------------------------------
 
+  /** Picks a craft from the craft switch: its first style for crochet. */
+  setCraft(id: string): void {
+    const choice = CRAFT_CHOICES.find((c) => c.id === id);
+    if (!choice || choice.types.includes(this.targetType())) return;
+    this.setTargetType(choice.types[0]);
+  }
+
   setTargetType(type: PatternType): void {
+    if (type !== this.targetType()) {
+      // A gauge belongs to one craft: knit stitches, C2C tiles and filet blocks differ.
+      this.stitchGauge.set(undefined);
+      this.rowGauge.set(undefined);
+    }
     this.targetType.set(type);
     if (!this.ditherChosen) this.dither.set(defaultDither(type));
     // Cell shape may differ between crafts (knit stitches), which changes the rows needed.
@@ -608,6 +642,16 @@ export class ConverterComponent {
   setKeepProportions(keep: boolean): void {
     this.keepProportions.set(keep);
     this.syncHeight();
+    this.requestAnalysis();
+  }
+
+  /** Filet: a fixed cut-off, or undefined for automatic. */
+  setFiletThreshold(value: number | undefined): void {
+    this.filetThreshold.set(
+      value === undefined || !Number.isFinite(value)
+        ? undefined
+        : Math.max(1, Math.min(254, Math.round(value))),
+    );
     this.requestAnalysis();
   }
 
@@ -859,6 +903,9 @@ export class ConverterComponent {
       ...this.gaugeParams(),
       ...(this.chosenColorSet() ? { colorSetId: this.colorSetId() } : {}),
       ...(stitch ? { beadStitch: stitch } : {}),
+      ...(this.twoLevel() && this.filetThreshold() !== undefined
+        ? { filetThreshold: this.filetThreshold() }
+        : {}),
     };
   }
 

@@ -416,6 +416,88 @@ describe('ConverterComponent', () => {
     expect(component['conversionParams']()).not.toHaveProperty('beadStitch');
   });
 
+  describe('crochet', () => {
+    const group = (label: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        `[role="radiogroup"][aria-label="${label}"]`,
+      );
+    const click = (label: string, option: string) => {
+      const button = Array.from(group(label)?.querySelectorAll('button') ?? []).find(
+        (b) => b.textContent?.trim() === option,
+      );
+      if (!button) throw new Error(`No "${option}" in ${label}`);
+      button.click();
+      fixture.detectChanges();
+    };
+
+    it('offers crochet once in the craft switch, with a style choice under it', async () => {
+      await selectPhoto();
+      fixture.detectChanges();
+      const crafts = Array.from(group('Pattern type')?.querySelectorAll('button') ?? []).map((b) =>
+        b.textContent?.trim(),
+      );
+      expect(crafts.filter((c) => c === 'Crochet')).toHaveLength(1);
+      expect(group('Crochet style')).toBeNull();
+
+      click('Pattern type', 'Crochet');
+      expect(component['targetType']()).toBe('crochet_c2c');
+      expect(
+        Array.from(group('Crochet style')?.querySelectorAll('button') ?? []).map((b) =>
+          b.textContent?.trim(),
+        ),
+      ).toEqual(['Corner-to-corner', 'Tapestry', 'Filet']);
+      // C2C: square tiles, sized in tiles per 10 cm.
+      expect(fixture.nativeElement.textContent).toContain('Tiles across per 10 cm');
+      expect([component['width'](), component['height']()]).toEqual([60, 40]);
+
+      click('Crochet style', 'Tapestry');
+      expect(component['targetType']()).toBe('crochet_tapestry');
+      // 60 sts at 12 sts/10 cm = 50 cm wide -> 33.3 cm tall x 14 rows/10 cm = 47 rows.
+      expect([component['width'](), component['height']()]).toEqual([60, 47]);
+      expect(component['conversionParams']()).toMatchObject({ stitchGauge: 12, rowGauge: 14 });
+
+      // Clicking Crochet again keeps the chosen style.
+      click('Pattern type', 'Crochet');
+      expect(component['targetType']()).toBe('crochet_tapestry');
+      click('Pattern type', 'Knitting');
+      expect(group('Crochet style')).toBeNull();
+      expect(component['conversionParams']()).toMatchObject({ stitchGauge: 20, rowGauge: 28 });
+    });
+
+    it('filet: a cut-off instead of colours, automatic (Otsu) unless set', async () => {
+      await selectPhoto();
+      component.setTargetType('crochet_filet');
+      fixture.detectChanges();
+      const text = () => fixture.nativeElement.textContent as string;
+      expect(text()).toContain('Automatic cut-off');
+      expect(text()).not.toContain('Colors');
+      expect(text()).not.toContain('Colour blending');
+      expect(component['conversionParams']()).not.toHaveProperty('filetThreshold');
+
+      const auto = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('label.converter-page__check'),
+      )
+        .find((l) => l.textContent?.includes('Automatic cut-off'))
+        ?.querySelector('input');
+      auto!.click();
+      fixture.detectChanges();
+      expect(text()).toContain('Cut-off (darker = filled)');
+      expect(component['conversionParams']()).toMatchObject({
+        targetType: 'crochet_filet',
+        filetThreshold: 128,
+      });
+      component.setFiletThreshold(300);
+      expect(component['filetThreshold']()).toBe(254);
+      component.setFiletThreshold(undefined);
+      expect(component['conversionParams']()).not.toHaveProperty('filetThreshold');
+
+      // Other crafts never send a cut-off.
+      component.setFiletThreshold(90);
+      component.setTargetType('crochet_c2c');
+      expect(component['conversionParams']()).not.toHaveProperty('filetThreshold');
+    });
+  });
+
   it('offers colour blending for every craft but paint by number', async () => {
     await selectPhoto();
     const blendingShown = () =>

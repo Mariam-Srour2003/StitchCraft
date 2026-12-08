@@ -156,6 +156,28 @@ describe('ConversionsService', () => {
       const [, jobPayload] = queue.add.mock.calls[0];
       expect(jobPayload.patternName).toBe('cat');
     });
+
+    it('keeps the filet cut-off only for filet crochet', async () => {
+      prisma.project.findUnique.mockResolvedValue({ id: 'proj-1', userId: 'user-1' });
+      prisma.conversionJob.create.mockResolvedValue({ id: 'job-1' });
+
+      await service.create(
+        'user-1',
+        { ...dto, targetType: 'crochet_filet', filetThreshold: 90 },
+        file,
+      );
+      await service.create('user-1', { ...dto, filetThreshold: 90 }, file);
+
+      const [filet, cross] = prisma.conversionJob.create.mock.calls.map(
+        ([args]) => args.data.params,
+      );
+      expect(filet).toMatchObject({
+        targetType: 'crochet_filet',
+        filetThreshold: 90,
+        stitchGauge: undefined,
+      });
+      expect(cross).not.toHaveProperty('filetThreshold');
+    });
   });
 
   describe('findOne', () => {

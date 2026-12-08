@@ -27,7 +27,7 @@ import { patternStats } from '@app/domain/pattern/pattern-stats';
 import { Badge } from '@app/shared/ui/badge/badge';
 import { Button } from '@app/shared/ui/button/button';
 
-import { buildShoppingList, ShoppingLine, shoppingListText } from './shopping-list';
+import { amountsText, buildShoppingList, ShoppingLine, shoppingListText } from './shopping-list';
 
 /** What the substitutes column shows for one bead. */
 export type SubstituteCell =
@@ -209,6 +209,9 @@ export class ShoppingComponent {
   print(): void {
     globalThis.print?.();
   }
+
+  /** Yarn: "120 stitches, 40 tiles". */
+  protected readonly amounts = amountsText;
 
   protected lineLabel(line: ShoppingLine): string {
     return line.dmc ? `DMC ${line.key}` : line.hex;

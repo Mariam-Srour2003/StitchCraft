@@ -7,6 +7,7 @@ import { inflateSync } from 'zlib';
 import {
   buildChartPdf,
   chartCellsPerPage,
+  pdfText as pdfSafeText,
   symbolInk,
   symbolsMissingFromChartFont,
 } from './build-chart-pdf';
@@ -316,6 +317,48 @@ describe('buildChartPdf', () => {
       expect(
         (buffer.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length,
       ).toBeGreaterThanOrEqual(6);
+    });
+  });
+
+  describe('crochet', () => {
+    const pageCount = (buffer: Buffer) =>
+      (buffer.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length;
+    const grid = encodeGrid([
+      [0, null, 0, 0],
+      [0, 0, null, 0],
+    ]);
+
+    it('adds a written instructions page for every crochet style', async () => {
+      for (const type of ['crochet_c2c', 'crochet_tapestry', 'crochet_filet'] as const) {
+        const pdf = await buildChartPdf(
+          makePattern({ type, height: 2, grid, meta: { createdFrom: 'blank' } }),
+        );
+        expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+        expect(pageCount(pdf)).toBe(3);
+      }
+    });
+
+    it('spreads a big C2C chart over several instruction pages', async () => {
+      const size = 80;
+      const pdf = await buildChartPdf(
+        makePattern({
+          type: 'crochet_c2c',
+          width: size,
+          height: size,
+          grid: encodeGrid(
+            Array.from({ length: size }, (_, y) =>
+              Array.from({ length: size }, (_, x) => ((x + y) % 3 === 0 ? 0 : null)),
+            ),
+          ),
+        }),
+      );
+      // 4 chart pages + legend + several pages for 159 diagonals.
+      expect(pageCount(pdf)).toBeGreaterThan(7);
+    });
+
+    it('spells out the C2C arrows, which the standard PDF fonts lack', () => {
+      expect(pdfSafeText('Row 5 (↗, increase): 2 A')).toBe('Row 5 (up-right, increase): 2 A');
+      expect(pdfSafeText('Row 6 (↙, decrease): 1 A')).toBe('Row 6 (down-left, decrease): 1 A');
     });
   });
 });

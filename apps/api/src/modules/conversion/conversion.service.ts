@@ -59,6 +59,9 @@ export class ConversionsService {
         : {}),
       ...(dto.colorSetId ? { colorSetId: dto.colorSetId } : {}),
       beadStitch: craftStitch(dto.targetType, dto.beadStitch)?.id,
+      ...(craftProfile(dto.targetType).converter.twoLevel && dto.filetThreshold !== undefined
+        ? { filetThreshold: dto.filetThreshold }
+        : {}),
     };
 
     const conversionJob = await this.prisma.conversionJob.create({

@@ -67,7 +67,7 @@ export class SizeReadout {
       case 'fabric-count':
         return `${this.unitSize()}-count Aida`;
       case 'gauge':
-        return `${this.unitSize()} sts × ${this.rowGauge() ?? this.unitSize()} rows per 10 cm`;
+        return `${this.unitSize()} ${craftProfile(this.type()).gaugeLabels?.short ?? 'sts'} × ${this.rowGauge() ?? this.unitSize()} rows per 10 cm`;
     }
   });
 }

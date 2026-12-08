@@ -9,7 +9,7 @@ import {
   craftProfile,
   craftStitch,
   estimateMaterial,
-  rowInstructions,
+  writtenInstructions,
 } from '@hobbygrid/color';
 import type { CellLattice, Pattern, PrintPaper, Rgb } from '@hobbygrid/types';
 import {
@@ -176,7 +176,7 @@ export async function buildChartPdf(
     addPage();
     drawLegendPage(doc, spec, pattern, counts, labels, addPage);
 
-    if (craftProfile(pattern.type).rowInstructions) {
+    if (craftProfile(pattern.type).instructions) {
       addPage();
       drawRowInstructions(doc, spec, pattern, decoded, addPage);
     }
@@ -267,15 +267,29 @@ function drawTilePage(
     });
   }
 
+  // Filet charts (#38) show filled blocks solid and open mesh as a small
+  // square, whatever the thread colour (usually white, which wouldn't show).
+  const mesh = craftProfile(pattern.type).view.read === 'filet';
   for (let y = rows.start; y < rows.end; y++) {
     for (let x = columns.start; x < columns.end; x++) {
       const paletteIndex = decoded[y][x];
       const entry = pattern.palette[paletteIndex];
-      if (paletteIndex < 0 || !entry) continue;
-
       const repeated = inOverlap(page, x, y);
       const px = originX + (x - columns.start) * CELL_PT;
       const py = originY + (y - rows.start) * CELL_PT;
+      if (mesh) {
+        if (paletteIndex >= 0) {
+          doc.rect(px, py, CELL_PT, CELL_PT).fill(repeated ? OVERLAP_INK : '#2b2622');
+        } else {
+          doc
+            .lineWidth(0.4)
+            .rect(px + CELL_PT * 0.3, py + CELL_PT * 0.3, CELL_PT * 0.4, CELL_PT * 0.4)
+            .stroke('#8a8178');
+        }
+        continue;
+      }
+      if (paletteIndex < 0 || !entry) continue;
+
       doc.rect(px, py, CELL_PT, CELL_PT).fill(repeated ? OVERLAP_FILL : entry.color.hex);
       drawSymbol(
         doc,
@@ -589,9 +603,9 @@ function drawLegendPage(
 }
 
 /**
- * Knitting: the chart written out row by row, in knitting order (row 1 at
- * the bottom), flat or in the round as the pattern says, with a key from
- * the letters to the colours.
+ * Knitting and crochet: the chart written out in words, laid out as the
+ * craft's profile says (rows, C2C diagonals or filet mesh), flat or in the
+ * round as the pattern says, with a key from the letters to the colours.
  */
 function drawRowInstructions(
   doc: PdfDoc,
@@ -600,60 +614,54 @@ function drawRowInstructions(
   decoded: Int16Array[],
   addPage: () => void,
 ): void {
-  const method = pattern.meta.knitMethod ?? 'flat';
-  const lines = rowInstructions(decoded, method);
-  const textWidth = spec.width - 2 * spec.margin;
-  const bottom = spec.height - spec.margin;
+  const written = writtenInstructions(pattern.type, decoded, pattern.meta.knitMethod ?? 'flat');
+  if (!written) return;
+  const margin = spec.margin;
+  const textWidth = spec.width - 2 * margin;
+  const bottom = spec.height - margin;
 
-  doc
-    .fontSize(14)
-    .fillColor('#000000')
-    .text(
-      method === 'round' ? 'Round by round (in the round)' : 'Row by row (flat)',
-      spec.margin,
-      spec.margin,
-    );
+  doc.fontSize(14).fillColor('#000000').text(pdfText(written.title), margin, margin);
   doc
     .fontSize(9)
     .fillColor('#444444')
-    .text(
-      method === 'round'
-        ? 'Round 1 is the bottom of the chart. Every round is read right to left.'
-        : 'Row 1 is the bottom of the chart. Right-side (RS) rows are read right to left, ' +
-            'wrong-side (WS) rows left to right.',
-      spec.margin,
-      spec.margin + 22,
-      { width: textWidth },
-    );
+    .text(pdfText(written.notes.join(' ')), margin, margin + 22, { width: textWidth });
   let cursorY = doc.y + 10;
 
-  const used = new Set(lines.flatMap((line) => line.runs.map((run) => run.color)));
   doc.fontSize(9);
-  for (const entry of pattern.palette) {
-    if (!used.has(entry.index)) continue;
-    if (cursorY > bottom - 16) {
-      addPage();
-      cursorY = spec.margin;
+  if (written.colorKey) {
+    const used = new Set(written.lines.flatMap((line) => line.colors));
+    for (const entry of pattern.palette) {
+      if (!used.has(entry.index)) continue;
+      if (cursorY > bottom - 16) {
+        addPage();
+        cursorY = margin;
+      }
+      doc.rect(margin, cursorY, 10, 10).fill(entry.color.hex);
+      doc
+        .fillColor('#000000')
+        .text(
+          `${colorLetter(entry.index)} = #${entry.index + 1}  ${catalogueLabel(entry.color)}`,
+          margin + 16,
+          cursorY + 1,
+        );
+      cursorY += 14;
     }
-    doc.rect(spec.margin, cursorY, 10, 10).fill(entry.color.hex);
+  } else if (pattern.palette[0]) {
     doc
       .fillColor('#000000')
-      .text(
-        `${colorLetter(entry.index)} = #${entry.index + 1}  ${catalogueLabel(entry.color)}`,
-        spec.margin + 16,
-        cursorY + 1,
-      );
+      .text(`Thread: ${catalogueLabel(pattern.palette[0].color)}`, margin, cursorY);
     cursorY += 14;
   }
   cursorY += 8;
 
-  for (const line of lines) {
-    const height = doc.heightOfString(line.text, { width: textWidth });
+  for (const line of written.lines) {
+    const text = pdfText(line.text);
+    const height = doc.heightOfString(text, { width: textWidth });
     if (cursorY + height > bottom) {
       addPage();
-      cursorY = spec.margin;
+      cursorY = margin;
     }
-    doc.fillColor('#000000').text(line.text, spec.margin, cursorY, { width: textWidth });
+    doc.fillColor('#000000').text(text, margin, cursorY, { width: textWidth });
     cursorY += height + 3;
   }
 }
@@ -835,4 +843,12 @@ function drawWordChart(
   for (const row of rows) {
     doc.text(formatWordChartRow(row, { ascii: true }), { width: textWidth });
   }
+}
+
+/**
+ * The chart font (DejaVu) has the arrows, but keep the C2C row directions
+ * spelled out as pdfkit's standard fonts needed ("Row 5 (up-right, increase)").
+ */
+export function pdfText(text: string): string {
+  return text.replace(/↗/g, 'up-right').replace(/↙/g, 'down-left');
 }
