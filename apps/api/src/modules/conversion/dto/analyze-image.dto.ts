@@ -50,4 +50,9 @@ export class AnalyzeImageDto {
   @IsOptional()
   @IsIn(BEAD_CATALOGUE_IDS)
   beadCatalogueId?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  pixelArt?: boolean;
 }

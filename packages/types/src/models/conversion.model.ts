@@ -27,6 +27,11 @@ export interface ConversionParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against (a BeadCatalogue id). */
   beadCatalogueId?: string;
+  /**
+   * Pixel art: resize nearest-neighbour so edges stay crisp; blending and
+   * cleanup are forced off.
+   */
+  pixelArt?: boolean;
 }
 
 export interface ConversionJob {

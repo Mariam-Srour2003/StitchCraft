@@ -63,4 +63,63 @@ describe('ditherToPalette', () => {
   it('rejects a pixel count that does not match the size', () => {
     expect(() => ditherToPalette(grey, 3, 3, [BLACK, WHITE], 1, srgbToLab)).toThrow();
   });
+
+  describe('transparent pixels', () => {
+    it('become empty cells (-1) and take no thread', () => {
+      const transparent = new Uint8Array(400);
+      for (let x = 0; x < 20; x++) transparent[x] = 1; // whole top row
+      const rows = ditherToPalette(grey, 20, 20, [BLACK, WHITE], 1, srgbToLab, transparent);
+      expect(Array.from(rows[0])).toEqual(new Array(20).fill(-1));
+      expect(rows.slice(1).every((row) => row.every((v) => v === 0 || v === 1))).toBe(true);
+    });
+
+    it('do not pass error on, and receive none', () => {
+      // A 3-wide strip: grey | transparent | white. Without the gap, grey's
+      // misses would spill into the right-hand column; with it, the right
+      // column is decided by its own colour alone (white).
+      const width = 3;
+      const height = 30;
+      const pixels: Rgb[] = [];
+      const transparent = new Uint8Array(width * height);
+      for (let y = 0; y < height; y++) {
+        pixels.push({ r: 128, g: 128, b: 128 }, { r: 0, g: 0, b: 0 }, { r: 200, g: 200, b: 200 });
+        transparent[y * width + 1] = 1;
+      }
+      const rows = ditherToPalette(
+        pixels,
+        width,
+        height,
+        [BLACK, WHITE],
+        1,
+        srgbToLab,
+        transparent,
+      );
+      // The left column still blends (its error stays in the left column).
+      const left = rows.map((row) => row[0]);
+      expect(left).toContain(0);
+      expect(left).toContain(1);
+      expect(rows.every((row) => row[1] === -1)).toBe(true);
+      // Light grey on its own maps to white; blended with grey's error some
+      // stitches would go black. None do.
+      expect(rows.every((row) => row[2] === 1)).toBe(true);
+    });
+
+    it('with no transparent pixels, give exactly the same result as without the mask', () => {
+      const ramp = Array.from({ length: 400 }, (_, i) => {
+        const v = Math.round((i % 20) * 12.5);
+        return { r: v, g: v, b: v };
+      });
+      const plain = ditherToPalette(ramp, 20, 20, [BLACK, WHITE], 1, srgbToLab);
+      const masked = ditherToPalette(
+        ramp,
+        20,
+        20,
+        [BLACK, WHITE],
+        1,
+        srgbToLab,
+        new Uint8Array(400),
+      );
+      expect(masked).toEqual(plain);
+    });
+  });
 });

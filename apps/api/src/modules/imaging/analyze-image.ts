@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 
-import { craftProfile } from '@hobbygrid/color';
+import { craftProfile, detectSpriteSize } from '@hobbygrid/color';
 
 import type {
   AdviceFix,
@@ -16,6 +16,7 @@ import type {
 import {
   computeRegions,
   decodeGrid,
+  EMPTY_CELL,
   MAX_PATTERN_DIMENSION,
   removeStrayStitches,
 } from '@hobbygrid/types';
@@ -23,6 +24,7 @@ import {
 import {
   buildGridFromPixels,
   conversionCatalogue,
+  effectiveCleanup,
   effectiveDither,
   minPaintAreaCells,
 } from './build-grid-from-pixels';
@@ -63,6 +65,8 @@ export interface ImageMeasurements {
   averageRegionSize: number;
   faces: RelativeBox[];
   preview: ImageAnalysis['preview'];
+  /** Pixel art only: the sprite behind an exact upscale, if there is one. */
+  spriteSize?: { width: number; height: number };
 }
 
 // --- measuring ---------------------------------------------------------------
@@ -75,11 +79,14 @@ export async function measureImage(
   const oriented = await sharp(buffer).rotate().flatten({ background: '#ffffff' }).toBuffer();
   const { width: sourceWidth = 1, height: sourceHeight = 1 } = await sharp(oriented).metadata();
 
-  const [faces, tone, sharpness, simulation] = await Promise.all([
+  const [faces, tone, sharpness, simulation, spriteSize] = await Promise.all([
     findFaces(oriented, sourceWidth, sourceHeight),
     measureTone(oriented),
     measureSharpness(oriented, target),
-    simulateConversion(oriented, target),
+    // The conversion itself reads the original (stitchPixels orients it), so
+    // transparency survives into the preview as empty cells.
+    simulateConversion(buffer, target),
+    target.pixelArt ? findSpriteSize(buffer) : Promise.resolve(null),
   ]);
 
   return {
@@ -88,7 +95,25 @@ export async function measureImage(
     ...tone,
     ...simulation,
     faces,
+    ...(spriteSize ? { spriteSize } : {}),
   };
+}
+
+/** Sprites bigger than this (pixels) aren't searched: real pixel art is far smaller. */
+const MAX_SPRITE_SEARCH_PIXELS = 4096 * 4096;
+
+/** Whether this image is pixel art scaled up by a whole number, and if so from what size. */
+export async function findSpriteSize(
+  buffer: Buffer,
+): Promise<{ width: number; height: number } | null> {
+  const meta = await sharp(buffer).metadata();
+  if ((meta.width ?? 0) * (meta.height ?? 0) > MAX_SPRITE_SEARCH_PIXELS) return null;
+  const { data, info } = await sharp(buffer)
+    .rotate()
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return detectSpriteSize(data, info.width, info.height, info.channels);
 }
 
 async function rawRgb(
@@ -182,16 +207,20 @@ export function laplacianVariance(img: GrayImage): number {
 }
 
 async function simulateConversion(
-  oriented: Buffer,
+  source: Buffer,
   target: AnalyzeImageParams,
 ): Promise<Pick<ImageMeasurements, 'confetti' | 'colorsUsed' | 'averageRegionSize' | 'preview'>> {
   const shrink = Math.min(1, Math.sqrt(SIMULATION_CELLS / (target.width * target.height)));
   const width = Math.max(1, Math.round(target.width * shrink));
   const height = Math.max(1, Math.round(target.height * shrink));
-  const pixels = await stitchPixels(oriented, width, height, target.enhance);
+  const { pixels, transparent } = await stitchPixels(source, width, height, {
+    enhance: target.enhance,
+    pixelArt: target.pixelArt,
+  });
   const result = buildGridFromPixels(pixels, width, height, target.colorCount, {
-    cleanup: target.cleanup,
-    dither: effectiveDither(target.targetType, target.dither),
+    transparent,
+    cleanup: effectiveCleanup(target.cleanup, target.pixelArt),
+    dither: effectiveDither(target.targetType, target.dither, target.pixelArt),
     catalogue: conversionCatalogue(target.targetType, target.beadCatalogueId),
     // the trial grid can be smaller than the pattern; scale the area threshold with it
     minRegionSize: craftProfile(target.targetType).converter.paintRegions
@@ -210,21 +239,25 @@ async function simulateConversion(
   };
 }
 
-/** The trial conversion as a PNG, one pixel per stitch, for the converter's preview. */
+/**
+ * The trial conversion as a PNG, one pixel per stitch, for the converter's
+ * preview. Empty cells (a transparent background) are transparent.
+ */
 async function previewPng(
   rows: readonly Int16Array[],
   palette: readonly PaletteEntry[],
   width: number,
   height: number,
 ): Promise<ImageAnalysis['preview']> {
-  const data = Buffer.alloc(width * height * 3, 255);
+  const data = Buffer.alloc(width * height * 4, 0);
   rows.forEach((row, y) =>
     row.forEach((index, x) => {
+      if (index === EMPTY_CELL) return;
       const rgb = palette[index]?.color.rgb;
-      if (rgb) data.set([rgb.r, rgb.g, rgb.b], (y * width + x) * 3);
+      if (rgb) data.set([rgb.r, rgb.g, rgb.b, 255], (y * width + x) * 4);
     }),
   );
-  const png = await sharp(data, { raw: { width, height, channels: 3 } })
+  const png = await sharp(data, { raw: { width, height, channels: 4 } })
     .png()
     .toBuffer();
   return { width, height, dataUrl: `data:image/png;base64,${png.toString('base64')}` };
@@ -433,8 +466,11 @@ export function adviseFromMeasurements(
     });
   }
 
-  // 6. Busy detail -> confetti / tiny regions
-  if (craftProfile(target.targetType).converter.paintRegions) {
+  // 6. Busy detail -> confetti / tiny regions. Pixel art places every pixel
+  // on purpose and never blends or cleans up, so single pixels are fine.
+  if (target.pixelArt) {
+    // nothing to say
+  } else if (craftProfile(target.targetType).converter.paintRegions) {
     if (m.averageRegionSize < 6) {
       add({
         code: 'too-many-regions',
@@ -492,7 +528,7 @@ export function adviseFromMeasurements(
   }
 
   // 7. Small patterns
-  if (target.width * target.height < 40 * 40 && isPhotoCraft) {
+  if (target.width * target.height < 40 * 40 && isPhotoCraft && !target.pixelArt) {
     add({
       code: 'small-pattern',
       severity: 'info',
@@ -546,6 +582,7 @@ export function adviseFromMeasurements(
     advice,
     suggested: suggestSettings(advice, target, proportionalHeight),
     preview: m.preview,
+    ...(target.pixelArt && m.spriteSize ? { spriteSize: m.spriteSize } : {}),
   };
 }
 

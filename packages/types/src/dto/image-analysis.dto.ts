@@ -73,8 +73,14 @@ export interface ImageAnalysis {
     enhance: boolean;
     cleanup: boolean;
   };
-  /** What the conversion would look like (real thread colours), one pixel per stitch; may be scaled down for big patterns. */
+  /** What the conversion would look like (real thread colours), one pixel per stitch; may be scaled down for big patterns. Empty cells are transparent. */
   preview: { width: number; height: number; dataUrl: string };
+  /**
+   * Pixel art only: when the image is an exact whole-number upscale of a
+   * smaller sprite (every block one colour), the sprite's own size - the
+   * pattern size that gives one cell per sprite pixel.
+   */
+  spriteSize?: { width: number; height: number };
 }
 
 export interface AnalyzeImageParams {
@@ -88,6 +94,8 @@ export interface AnalyzeImageParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against. */
   beadCatalogueId?: string;
+  /** Pixel art: crisp nearest-neighbour resize, no blending, no cleanup. */
+  pixelArt?: boolean;
 }
 
 /**

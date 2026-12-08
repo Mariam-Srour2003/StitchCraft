@@ -36,7 +36,7 @@ test('conversion speed', async () => {
   ];
   for (const [width, colours] of SIZES) {
     const height = Math.round((width * (meta.height ?? 1)) / (meta.width ?? 1));
-    const pixels = await stitchPixels(image.buffer, width, height);
+    const { pixels } = await stitchPixels(image.buffer, width, height);
     const time = (fn: () => unknown) => {
       const started = performance.now();
       fn();

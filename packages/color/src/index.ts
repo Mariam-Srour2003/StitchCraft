@@ -9,6 +9,7 @@ export * from './match/nearest-color-index';
 export * from './match/nearest-dmc';
 export * from './materials/materials';
 export * from './palette/fill-palette';
+export * from './pixel-art/sprite-size';
 export * from './quantize/k-means';
 export * from './quantize/median-cut';
 export * from './space/srgb-lab';

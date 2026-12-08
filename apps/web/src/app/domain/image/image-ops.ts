@@ -55,6 +55,16 @@ export function hasEdits(edits: PhotoEdits): boolean {
   );
 }
 
+/**
+ * Whether any pixel is under half opacity - the converter turns those into
+ * empty cells, so such an image must be uploaded in a format that keeps its
+ * transparency.
+ */
+export function hasTransparency(img: RgbaImage): boolean {
+  for (let i = 3; i < img.data.length; i += 4) if (img.data[i] < 128) return true;
+  return false;
+}
+
 export function createImage(width: number, height: number): RgbaImage {
   return { width, height, data: new Uint8ClampedArray(width * height * 4) };
 }

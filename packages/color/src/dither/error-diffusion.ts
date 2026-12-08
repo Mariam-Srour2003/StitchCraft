@@ -15,6 +15,11 @@ import { createNearestLabMatcher } from '../match/nearest-color-index';
  * 1 is classic full diffusion, 0.5 a lighter blend with far fewer lone
  * stitches, 0 is plain nearest colour. Deterministic.
  *
+ * `transparent` (optional, one entry per pixel, non-zero = transparent)
+ * marks pixels that become empty cells (-1): they get no thread, and no
+ * error is diffused into or out of them, so a sprite's colours don't bleed
+ * across its transparent background.
+ *
  * Returns one Int16Array of palette indexes per row.
  */
 export function ditherToPalette(
@@ -24,6 +29,7 @@ export function ditherToPalette(
   paletteLabs: readonly Lab[],
   strength: number,
   toLab: (rgb: Rgb) => Lab,
+  transparent?: ArrayLike<number> | null,
 ): Int16Array[] {
   if (pixels.length !== width * height) {
     throw new Error(`ditherToPalette: expected ${width * height} pixels, got ${pixels.length}`);
@@ -56,6 +62,10 @@ export function ditherToPalette(
     for (let n = 0; n < width; n++) {
       const x = leftToRight ? n : width - 1 - n;
       const i = y * width + x;
+      if (transparent?.[i]) {
+        row[x] = EMPTY;
+        continue;
+      }
       // Keep accumulated error inside real colours, or a long run of misses
       // can push a pixel somewhere no thread is near and spread artefacts.
       const lab = { l: clamp(L[i], 0, 100), a: clamp(A[i], -128, 127), b: clamp(B[i], -128, 127) };
@@ -70,6 +80,7 @@ export function ditherToPalette(
       const spread = (xx: number, yy: number, share: number) => {
         if (xx < 0 || xx >= width || yy >= height) return;
         const j = yy * width + xx;
+        if (transparent?.[j]) return;
         L[j] += el * share;
         A[j] += ea * share;
         B[j] += eb * share;
@@ -83,6 +94,9 @@ export function ditherToPalette(
   }
   return rows;
 }
+
+/** An empty cell (EMPTY_CELL in @hobbygrid/types). */
+const EMPTY = -1;
 
 function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value;
