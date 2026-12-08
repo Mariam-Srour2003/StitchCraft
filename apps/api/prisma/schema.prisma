@@ -7,11 +7,20 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+/// What an account may do beyond its own data. Never settable through the API:
+/// granted with SQL or the ADMIN_EMAILS start-up setting (see README).
+enum UserRole {
+  user
+  moderator
+  admin
+}
+
 model User {
   id               String    @id @default(uuid())
   email            String    @unique
   passwordHash     String
   name             String
+  role             UserRole  @default(user)
   refreshTokenHash String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -19,7 +28,8 @@ model User {
   projects      Project[]
   palettes      Palette[]
   conversionJobs ConversionJob[]
-  patternReports PatternReport[]
+  patternReports PatternReport[] @relation("ReportReporter")
+  resolvedReports PatternReport[] @relation("ReportResolver")
 
   @@map("users")
 }
@@ -67,6 +77,9 @@ model Pattern {
   copyCount  Int      @default(0)
   /// The shared pattern this one was copied from (credit), if any.
   copiedFromPatternId String?
+  /// Set when a moderator removes the pattern from the gallery; the owner
+  /// cannot republish it while set. Who and when are on the resolved reports.
+  galleryRemovedAt DateTime?
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
@@ -135,13 +148,23 @@ model PatternReport {
   details    String?
   status     ReportStatus @default(open)
   createdAt  DateTime     @default(now())
+  /// Audit: when and by which moderator the report was resolved
+  /// (dismissed, or actioned = removed from the gallery).
   resolvedAt DateTime?
+  /// Null once resolved only if that moderator's account was later deleted.
+  resolvedById String?
+  /// Optional note from the moderator.
+  resolutionNote String?
+  /// Whether the resolution also revoked the share link.
+  linkRevoked Boolean @default(false)
 
-  pattern  Pattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
-  reporter User    @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  pattern    Pattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  reporter   User    @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy User?   @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
 
   @@unique([patternId, reporterId])
   @@index([patternId, status])
+  @@index([status, createdAt])
   @@map("pattern_reports")
 }
 

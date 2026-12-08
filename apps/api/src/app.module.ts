@@ -6,6 +6,7 @@ import IORedis from 'ioredis';
 import { AuthModule } from './modules/auth/auth.module';
 import { ConversionModule } from './modules/conversion/conversion.module';
 import { ExportModule } from './modules/export/export.module';
+import { ModerationModule } from './modules/moderation/moderation.module';
 import { PalettesModule } from './modules/palettes/palettes.module';
 import { PatternsModule } from './modules/patterns/patterns.module';
 import { ProjectsModule } from './modules/projects/projects.module';
@@ -40,6 +41,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ConversionModule,
     ExportModule,
     SharingModule,
+    ModerationModule,
   ],
 })
 export class AppModule {}
