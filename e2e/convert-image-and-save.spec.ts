@@ -39,7 +39,10 @@ test('upload an image, convert it, and land in the editor on the saved result', 
   if (!box) throw new Error('photo has no layout box');
   const viewport = page.viewportSize();
   if (!viewport) throw new Error('page has no viewport');
-  expect(box.y).toBeGreaterThanOrEqual(0);
+  // Sub-pixel layout can leave the top half a pixel above the viewport after
+  // scrolling (seen at -0.5 with the converter's later controls); the drag
+  // starts 10% into the photo, so that is still on screen.
+  expect(box.y).toBeGreaterThanOrEqual(-1);
   expect(box.y + box.height * 0.8).toBeLessThanOrEqual(viewport.height);
   await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.1);
   await page.mouse.down();
