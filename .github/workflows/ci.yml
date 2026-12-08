@@ -59,10 +59,19 @@ jobs:
       # E2E_BASE_URL stops playwright.config.ts from starting the dev server;
       # E2E_REQUIRE_PWA_BUILD makes a missing build fail instead of skipping.
       - name: Run the offline-app tests
-        run: npx playwright test e2e/installable-app.spec.ts --reporter=list
+        run: npx playwright test e2e/installable-app.spec.ts --reporter=list --retries=0
         env:
           E2E_BASE_URL: http://localhost:4521
           E2E_REQUIRE_PWA_BUILD: '1'
+
+      - name: DIAG run in installed Chrome
+        if: always()
+        continue-on-error: true
+        run: google-chrome --version; npx playwright test e2e/installable-app.spec.ts --reporter=list --retries=0
+        env:
+          E2E_BASE_URL: http://localhost:4521
+          E2E_REQUIRE_PWA_BUILD: '1'
+          E2E_BROWSER_CHANNEL: chrome
 
       - name: Upload Playwright traces
         if: failure()

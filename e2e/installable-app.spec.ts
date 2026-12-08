@@ -198,9 +198,14 @@ test('works offline: app shell, a pattern opened before, and progress marked off
 
   // Offline.
   await context.setOffline(true);
+  console.log('DIAG before goto onLine=', await page.evaluate(() => navigator.onLine), 'ua=', await page.evaluate(() => navigator.userAgent));
 
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Hobbygrid' })).toBeVisible();
+  console.log('DIAG after goto onLine=', await page.evaluate(() => navigator.onLine), 'controller=', await page.evaluate(() => !!navigator.serviceWorker.controller));
+  await page.waitForTimeout(1000);
+  console.log('DIAG after 1s onLine=', await page.evaluate(() => navigator.onLine), 'banner html=', await page.locator('sc-offline-banner').innerHTML());
+  try { console.log('DIAG fetch=', await page.evaluate(() => fetch('/api/projects?x=' + Date.now()).then(r => 'status ' + r.status, e => 'error ' + e))); } catch (e) { console.log('DIAG fetch eval err', e); }
   await expect(page.getByText("You're offline — open patterns still work.")).toBeVisible();
 
   await page.reload();
