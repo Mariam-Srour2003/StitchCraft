@@ -1,4 +1,4 @@
-import type { BeadStitch, PatternType } from './pattern.model';
+import type { BeadStitch, BoardShape, PatternType } from './pattern.model';
 
 export type ConversionJobStatus = 'queued' | 'processing' | 'completed' | 'failed';
 
@@ -29,6 +29,11 @@ export interface ConversionParams {
   beadCatalogueId?: string;
   /** Bead weaving only: peyote or brick, which sets the offset lattice beads are sampled on. */
   beadStitch?: BeadStitch;
+  /**
+   * Fuse beads only: the pegboard's shape. On a hexagon or round board the
+   * photo is sampled on its hex lattice and `width` is pegs across.
+   */
+  boardShape?: BoardShape;
 }
 
 export interface ConversionJob {

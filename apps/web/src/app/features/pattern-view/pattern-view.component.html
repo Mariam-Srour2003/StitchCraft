@@ -120,7 +120,7 @@
           @if (paletteNote(); as note) {
             <p class="sc-muted">{{ note }}</p>
           }
-          @if (lattice().offset !== 'none') {
+          @if (lattice().offset !== 'none' && !lattice().outline) {
             <h2>Word chart</h2>
             <sc-word-chart
               [grid]="grid()"

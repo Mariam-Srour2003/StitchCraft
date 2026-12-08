@@ -17,6 +17,11 @@ import {
   EMPTY_CELL,
   encodeGrid,
   countDecodedCells,
+  hasLatticeOutline,
+  latticeHasCell,
+  latticeMask,
+  latticeMirrorColumn,
+  latticeNeighbours,
   isDmcColor,
   mergeSmallRegions,
   PaletteEntry,
@@ -48,6 +53,7 @@ import {
   CellChange,
   compactPalette,
   flipHorizontal,
+  flipHorizontalBy,
   flipVertical,
   floodFill,
   replaceValue,
@@ -79,6 +85,7 @@ import {
 import {
   defaultRenderMode,
   hasPartialStitches,
+  patternLattice,
   RenderMode,
 } from '@app/domain/pattern/pattern-rules';
 import {
@@ -198,6 +205,13 @@ export class EditorStore {
   readonly canUndo = computed(() => this.historyVersion() >= 0 && this.history.canUndo);
   readonly canRedo = computed(() => this.historyVersion() >= 0 && this.history.canRedo);
 
+  /**
+   * How the cells are laid out: square, peyote/brick, or the hexagonal pegs
+   * of a hexagon or round pegboard - where only pegs inside the board exist
+   * and can be painted.
+   */
+  readonly lattice = computed(() => patternLattice(this.typeSignal(), this.metaSignal()));
+
   /** "Skeins" / "Drill bags" for the legend's buy column, or null when the type isn't bought by count. */
   readonly buyLabel = computed(() => materialColumnLabel(this.typeSignal()));
 
@@ -260,7 +274,13 @@ export class EditorStore {
     this.heightSignal.set(pattern.height);
     this.metaSignal.set(pattern.meta);
     this.paletteSignal.set(pattern.palette);
-    this.gridSignal.set(decodeGrid(pattern.grid, pattern.width));
+    this.gridSignal.set(
+      offBoardCleared(
+        decodeGrid(pattern.grid, pattern.width),
+        latticeMask(patternLattice(pattern.type, pattern.meta), pattern.width, pattern.height),
+        pattern.width,
+      ),
+    );
     this.progressSignal.set(decodeProgress(pattern.meta.progress, pattern.width, pattern.height));
     this.backstitchesSignal.set(pattern.meta.backstitches ?? []);
     this.partialsSignal.set(pattern.meta.partialStitches ?? []);
@@ -366,6 +386,7 @@ export class EditorStore {
       this.widthSignal(),
       this.heightSignal(),
       this.symmetrySignal(),
+      this.mirrorColumn(),
     );
     this.paintPoints(points, target);
   }
@@ -416,11 +437,20 @@ export class EditorStore {
       this.widthSignal(),
       this.heightSignal(),
       this.symmetrySignal(),
-    );
+      this.mirrorColumn(),
+    ).filter((p) => this.hasCell(p.x, p.y));
+    const lattice = this.lattice();
+    const width = this.widthSignal();
+    const height = this.heightSignal();
+    // Beads touch their 6 neighbours on a staggered lattice; squares their 4 edges.
+    const neighbours =
+      lattice.offset === 'none'
+        ? undefined
+        : (cx: number, cy: number) => latticeNeighbours(lattice, cx, cy, width, height);
     let working = this.gridSignal();
     const changes: CellChange[] = [];
     for (const start of starts) {
-      const fill = floodFill(working, start.x, start.y, target);
+      const fill = floodFill(working, start.x, start.y, target, neighbours);
       if (fill.length === 0) continue;
       working = applyChanges(working, fill, 'after');
       changes.push(...fill);
@@ -462,7 +492,13 @@ export class EditorStore {
 
     const raw = this.shapeCells(this.toolSignal(), this.shapeStart, { x, y });
     const points = clipToGrid(
-      mirrorPoints(raw, this.widthSignal(), this.heightSignal(), this.symmetrySignal()),
+      mirrorPoints(
+        raw,
+        this.widthSignal(),
+        this.heightSignal(),
+        this.symmetrySignal(),
+        this.mirrorColumn(),
+      ),
       this.widthSignal(),
       this.heightSignal(),
     );
@@ -631,7 +667,7 @@ export class EditorStore {
    */
   removeStrayStitches(): number {
     const before = this.gridSignal();
-    return this.commitRows(before, removeStrayStitches(before).rows);
+    return this.commitRows(before, removeStrayStitches(before, this.lattice()).rows);
   }
 
   /**
@@ -734,10 +770,15 @@ export class EditorStore {
 
   flipHorizontal(): void {
     const before = this.snapshot();
+    const mirror = this.mirrorColumn();
     this.commitSnapshot(before, {
       ...before,
-      grid: flipHorizontal(before.grid),
-      progress: flipHorizontal(before.progress),
+      grid: mirror
+        ? flipHorizontalBy(before.grid, mirror, EMPTY_CELL)
+        : flipHorizontal(before.grid),
+      progress: mirror
+        ? flipHorizontalBy(before.progress, mirror, NOT_DONE)
+        : flipHorizontal(before.progress),
       backstitches: flipLinesHorizontal(before.backstitches, before.width),
       partialStitches: flipPartialsHorizontal(before.partialStitches, before.width),
     });
@@ -907,10 +948,29 @@ export class EditorStore {
       const key = y * width + x;
       if (seen.has(key)) continue;
       seen.add(key);
+      // no peg there on a hexagon or round pegboard
+      if (!this.hasCell(x, y)) continue;
       const before = grid[y][x];
       if (before !== target) changes.push({ x, y, before, after: target });
     }
     return changes;
+  }
+
+  /** Whether (x, y) is a cell that exists (not off a shaped pegboard). */
+  private hasCell(x: number, y: number): boolean {
+    return latticeHasCell(this.lattice(), x, y, this.widthSignal(), this.heightSignal());
+  }
+
+  /**
+   * A shaped pegboard's mirror column (its rows are staggered), or
+   * undefined for the plain `width - 1 - x`.
+   */
+  private mirrorColumn(): ((x: number, y: number) => number) | undefined {
+    const lattice = this.lattice();
+    if (!hasLatticeOutline(lattice)) return undefined;
+    const width = this.widthSignal();
+    const height = this.heightSignal();
+    return (x, y) => latticeMirrorColumn(lattice, x, y, width, height);
   }
 
   private commitPoints(points: readonly CellPosition[], target: number): void {
@@ -972,4 +1032,13 @@ export class EditorStore {
       this.selectedPaletteIndexSignal.set(null);
     }
   }
+}
+
+/** Cells outside a shaped pegboard (no peg) emptied; the grid itself when every cell exists. */
+function offBoardCleared(grid: Int16Array[], mask: Uint8Array | null, width: number): Int16Array[] {
+  if (!mask) return grid;
+  return grid.map((row, y) => {
+    if (row.every((v, x) => v === EMPTY_CELL || mask[y * width + x])) return row;
+    return row.map((v, x) => (mask[y * width + x] ? v : EMPTY_CELL));
+  });
 }

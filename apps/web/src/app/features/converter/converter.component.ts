@@ -34,6 +34,9 @@ import {
   AdviceFix,
   AnalyzeImageParams,
   BeadStitch,
+  BoardShape,
+  hasLatticeOutline,
+  latticeCellCount,
   latticeHeightFor,
   latticeWidthFor,
   DitherMode,
@@ -62,9 +65,12 @@ import {
   Rotation,
 } from '@app/domain/image/image-ops';
 import {
+  boardShapeOptions,
   cellNoun,
   paletteNote,
+  patternBoardShape,
   patternStitch,
+  shapedBoardSize,
   stitchOptions,
   usesBeads,
 } from '@app/domain/pattern/pattern-rules';
@@ -203,9 +209,28 @@ export class ConverterComponent {
   private readonly chosenStitch = computed(() =>
     patternStitch(this.targetType(), { beadStitch: this.beadStitch() }),
   );
-  /** Square cells, or staggered seed beads with their shape. */
+  /** Fuse beads: square, hexagon or round pegboard (ignored by other crafts). */
+  protected readonly boardShape = signal<BoardShape>('square');
+  /** The chosen craft's pegboard shapes; empty for crafts without pegboards. */
+  protected readonly boardChoices = computed<SegmentedToggleOption<BoardShape>[]>(() =>
+    boardShapeOptions(this.targetType()),
+  );
+  /** The craft's own board for the chosen shape, or null for crafts without pegboards. */
+  private readonly chosenBoard = computed(() =>
+    patternBoardShape(this.targetType(), { boardShape: this.boardShape() }),
+  );
+  /** Square cells, staggered seed beads with their shape, or a shaped pegboard's hex pegs. */
   private readonly lattice = computed(() =>
-    craftLattice(this.targetType(), this.chosenStitch() ?? undefined),
+    craftLattice(this.targetType(), {
+      beadStitch: this.chosenStitch() ?? undefined,
+      boardShape: this.chosenBoard() ?? undefined,
+    }),
+  );
+  /** One hexagon or round pegboard: sized by pegs across, the photo cropped to it. */
+  protected readonly shapedBoard = computed(() => hasLatticeOutline(this.lattice()));
+  /** Pegs the chosen hexagon or round board really has. */
+  protected readonly boardPegCount = computed(() =>
+    latticeCellCount(this.lattice(), this.width(), this.height()),
   );
   /** Said when the colours only approximate the material (DMC shades for seed beads). */
   protected readonly paletteNote = computed(() => paletteNote(this.targetType()));
@@ -415,6 +440,19 @@ export class ConverterComponent {
     this.requestAnalysis();
   }
 
+  setBoardShape(shape: BoardShape): void {
+    this.boardShape.set(shape);
+    const board = shapedBoardSize(this.targetType(), shape);
+    if (board) {
+      // A new board shape starts at its usual size (e.g. 31 pegs across a hexagon).
+      this.width.set(board.width);
+      this.height.set(board.height);
+    } else {
+      this.syncHeight();
+    }
+    this.requestAnalysis();
+  }
+
   setBeadCatalogue(id: string): void {
     this.beadCatalogueId.set(id);
     this.requestAnalysis();
@@ -433,6 +471,7 @@ export class ConverterComponent {
   }
 
   setHeight(value: number): void {
+    if (this.shapedBoard()) return; // a shaped board's rows follow from its width
     this.height.set(clampDimension(value));
     if (this.keepProportions()) {
       this.width.set(
@@ -474,6 +513,13 @@ export class ConverterComponent {
    * as charted, so tall seed beads and the half-bead stagger are counted in.
    */
   private syncHeight(): void {
+    const board = shapedBoardSize(this.targetType(), this.chosenBoard() ?? undefined, this.width());
+    if (board) {
+      // pegs across snap to a real board (a hexagon has an odd number)
+      this.width.set(clampDimension(board.width));
+      this.height.set(clampDimension(board.height));
+      return;
+    }
     if (this.keepProportions()) {
       this.height.set(
         clampDimension(latticeHeightFor(this.lattice(), this.width(), this.photoAspect())),
@@ -487,7 +533,7 @@ export class ConverterComponent {
     switch (fix.kind) {
       case 'size':
         this.width.set(clampDimension(fix.width));
-        if (this.keepProportions()) this.syncHeight();
+        if (this.keepProportions() || this.shapedBoard()) this.syncHeight();
         else this.height.set(clampDimension(fix.height));
         break;
       case 'colors':
@@ -523,7 +569,7 @@ export class ConverterComponent {
     this.enhance.set(suggested.enhance);
     this.cleanup.set(suggested.cleanup);
     this.width.set(clampDimension(suggested.width));
-    if (this.keepProportions()) this.syncHeight();
+    if (this.keepProportions() || this.shapedBoard()) this.syncHeight();
     else this.height.set(clampDimension(suggested.height));
     this.requestAnalysis();
   }
@@ -596,6 +642,8 @@ export class ConverterComponent {
       dither: this.dither(),
       ...(this.usesBeads() ? { beadCatalogueId: this.beadCatalogueId() } : {}),
       ...(stitch ? { beadStitch: stitch } : {}),
+      // square boards send nothing, exactly as before pegboard shapes existed
+      ...(this.shapedBoard() ? { boardShape: this.chosenBoard() ?? undefined } : {}),
     };
   }
 

@@ -27,7 +27,9 @@ import {
   cellNoun,
   hasPartialStitches,
   paintsRegions,
+  isShapedBoard,
   paletteNote,
+  patternBoardShape,
   patternLattice,
   physicalUnit,
   renderModesFor,
@@ -200,6 +202,13 @@ export class EditorComponent {
    * a quarter turn would swap peyote for brick, so those tools are hidden.
    */
   protected readonly staggered = computed(() => this.lattice().offset !== 'none');
+  /** Fuse beads on one hexagon or round pegboard: no resizing, no word chart. */
+  protected readonly shapedBoard = computed(() =>
+    isShapedBoard(this.store.type(), this.store.meta()),
+  );
+  protected readonly boardShapeLabel = computed(() =>
+    (patternBoardShape(this.store.type(), this.store.meta()) ?? '').replace('hexagon', 'hexagonal'),
+  );
   /** Said beside the palette when its colours only approximate the material. */
   protected readonly paletteNote = computed(() => paletteNote(this.store.type()));
 

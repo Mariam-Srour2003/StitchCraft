@@ -5,6 +5,8 @@ import { BEAD_CATALOGUE_IDS } from '@hobbygrid/color';
 import {
   BEAD_STITCH_VALUES,
   BeadStitch,
+  BOARD_SHAPE_VALUES,
+  BoardShape,
   DITHER_MODES,
   DitherMode,
   MAX_PATTERN_DIMENSION,
@@ -56,4 +58,8 @@ export class AnalyzeImageDto {
   @IsOptional()
   @IsIn(BEAD_STITCH_VALUES)
   beadStitch?: BeadStitch;
+
+  @IsOptional()
+  @IsIn(BOARD_SHAPE_VALUES)
+  boardShape?: BoardShape;
 }

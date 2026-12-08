@@ -15,6 +15,7 @@ import {
   srgbToLab,
 } from '@hobbygrid/color';
 import type {
+  CellLattice,
   DitherMode,
   DmcColor,
   EncodedRow,
@@ -26,6 +27,7 @@ import {
   countDecodedCells,
   EMPTY_CELL,
   encodeRow,
+  latticeMask,
   mergeSmallRegions,
   remapCells,
   removeStrayStitches,
@@ -47,6 +49,14 @@ export interface BuildGridOptions {
   dither?: DitherMode;
   /** Colours to match against: DMC thread by default, or a bead line's colours. */
   catalogue?: readonly DmcColor[];
+  /**
+   * The lattice the pixels were sampled on. Staggered lattices (peyote,
+   * brick, hexagon/round pegboards) blend and clean up with the 6 beads
+   * each bead touches; on a shaped pegboard the cells outside the board
+   * stay empty and their pixels don't take part in choosing colours.
+   * A square grid when absent.
+   */
+  lattice?: CellLattice;
 }
 
 /** Share of each stitch's colour miss passed on to its neighbours, per mode. */
@@ -152,7 +162,10 @@ export function buildGridFromPixels(
     throw new Error(`buildGridFromPixels: expected ${width * height} pixels, got ${pixels.length}`);
   }
 
-  let colors = chooseThreads(pixels, colorCount, options.catalogue);
+  const lattice = options.lattice;
+  const mask = lattice ? latticeMask(lattice, width, height) : null;
+  const onBoard = mask ? pixels.filter((_, i) => mask[i] === 1) : pixels;
+  let colors = chooseThreads(onBoard.length > 0 ? onBoard : pixels, colorCount, options.catalogue);
 
   // Every pixel goes to its nearest *thread* (or, with blending on, to the
   // thread error diffusion picks). It used to go to its nearest k-means
@@ -162,13 +175,14 @@ export function buildGridFromPixels(
   const strength = DITHER_STRENGTH[options.dither ?? 'none'];
   let rows: Int16Array[] = [];
   if (strength > 0) {
-    rows = ditherToPalette(pixels, width, height, threadLabs, strength, srgbToLab);
+    rows = ditherToPalette(pixels, width, height, threadLabs, strength, srgbToLab, lattice);
   } else {
     const nearestThread = createNearestColorMatcher(threadLabs, srgbToLab);
     for (let y = 0; y < height; y++) {
       const row = new Int16Array(width);
       for (let x = 0; x < width; x++) {
-        row[x] = nearestThread(pixels[y * width + x]);
+        const i = y * width + x;
+        row[x] = mask && !mask[i] ? EMPTY_CELL : nearestThread(pixels[i]);
       }
       rows.push(row);
     }
@@ -176,7 +190,7 @@ export function buildGridFromPixels(
 
   let cleanup: CleanupReport | undefined;
   if (options.cleanup) {
-    const stray = removeStrayStitches(rows);
+    const stray = removeStrayStitches(rows, lattice);
     rows = stray.rows;
     let regionsMerged: number | undefined;
     if (options.minRegionSize) {
@@ -189,7 +203,7 @@ export function buildGridFromPixels(
     const merge = planRareColorMerge(
       colors.map((c) => c.lab),
       counts,
-      minCellsPerColor(width * height),
+      minCellsPerColor(onBoard.length),
     );
     const colorsMerged = merge.filter((target, index) => target !== index).length;
     rows = remapCells(rows, merge);

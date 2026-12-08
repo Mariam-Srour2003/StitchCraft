@@ -340,20 +340,27 @@
                 >
               }
             </div>
-            <form
-              class="editor-page__resize"
-              (submit)="$event.preventDefault(); applyResize(widthInput.value, heightInput.value)"
-            >
-              <label>
-                W
-                <input #widthInput type="number" min="1" max="500" [value]="store.width()" />
-              </label>
-              <label>
-                H
-                <input #heightInput type="number" min="1" max="500" [value]="store.height()" />
-              </label>
-              <sc-button type="submit" variant="secondary">Resize</sc-button>
-            </form>
+            @if (shapedBoard()) {
+              <p class="editor-page__muted">
+                A {{ boardShapeLabel() }} pegboard keeps its size: start a new pattern for a
+                different board.
+              </p>
+            } @else {
+              <form
+                class="editor-page__resize"
+                (submit)="$event.preventDefault(); applyResize(widthInput.value, heightInput.value)"
+              >
+                <label>
+                  W
+                  <input #widthInput type="number" min="1" max="500" [value]="store.width()" />
+                </label>
+                <label>
+                  H
+                  <input #heightInput type="number" min="1" max="500" [value]="store.height()" />
+                </label>
+                <sc-button type="submit" variant="secondary">Resize</sc-button>
+              </form>
+            }
           </section>
         }
 
@@ -392,7 +399,7 @@
           />
         </section>
 
-        @if (lattice().offset !== 'none') {
+        @if (lattice().offset !== 'none' && !shapedBoard()) {
           <details class="editor-page__panel" open>
             <summary>Word chart</summary>
             <sc-word-chart
