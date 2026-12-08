@@ -84,6 +84,16 @@ describe('GalleryComponent', () => {
       'Paint by number',
       'Diamond painting',
       'Fuse beads',
+      // Crafts added by #33, #36, #37, #38 and #40 get a chip too.
+      'Knitting colourwork',
+      'Needlepoint',
+      'Latch hook',
+      'Bead weaving',
+      'Crochet: corner-to-corner (C2C)',
+      'Crochet: tapestry (single crochet)',
+      'Crochet: filet',
+      'Mosaic',
+      'Pixel quilt',
     ]);
     chips[4].click();
     await fixture.whenStable();
