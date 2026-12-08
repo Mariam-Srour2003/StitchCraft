@@ -1,4 +1,6 @@
 import {
+  canvasMesh,
+  type CraftProfile,
   craftProfile,
   CRAFT_PROFILES,
   gaugeAspect,
@@ -25,6 +27,8 @@ export type RenderMode =
   | 'diamond'
   /** A round fuse bead with its centre hole, as placed on a pegboard. */
   | 'bead'
+  /** A soft, rounded tuft: a preview of a latch-hook rug's pile. */
+  | 'pile'
   /** White canvas, outlined regions, one number per region - like a real paint-by-number board. */
   | 'paint-by-number';
 
@@ -35,7 +39,7 @@ export const PATTERN_TYPE_LABELS: Record<PatternType, string> = Object.fromEntri
 export const PATTERN_TYPES: readonly PatternType[] = PATTERN_TYPE_VALUES;
 
 /** What a single cell is called, for counts in legends and stats. */
-export function cellNoun(type: PatternType): 'Drills' | 'Stitches' | 'Beads' {
+export function cellNoun(type: PatternType): CraftProfile['cellNoun'] {
   return craftProfile(type).cellNoun;
 }
 
@@ -158,13 +162,15 @@ function positiveOr(value: number | undefined, fallback: number): number {
  */
 export function physicalUnit(
   type: PatternType,
-  meta: Pick<PatternMeta, 'fabricCount' | 'drillSizeMm' | 'beadCatalogueId'> &
+  meta: Pick<PatternMeta, 'fabricCount' | 'drillSizeMm' | 'beadCatalogueId' | 'meshCount'> &
     Partial<Pick<PatternMeta, 'stitchGauge' | 'rowGauge'>>,
   defaults: SizingDefaults,
 ): number {
   switch (craftProfile(type).sizing) {
     case 'gauge':
       return gaugeFor(type, meta)?.stitches ?? 0;
+    case 'canvas-mesh':
+      return canvasMesh(type, meta.meshCount) ?? defaults.fabricCount;
     case 'drill-size':
       return meta.drillSizeMm ?? defaults.drillSizeMm;
     case 'bead-line':
@@ -174,10 +180,11 @@ export function physicalUnit(
   }
 }
 
-/** Fuse-bead choices for a new pattern. */
+/** Fuse-bead choices (and, for canvas crafts, the mesh) for a new pattern. */
 export interface BeadSizing {
-  beadCatalogueId: string;
+  beadCatalogueId?: string;
   boardPegs?: number;
+  meshCount?: number;
 }
 
 /** Knitting choices for a new pattern. */
@@ -199,6 +206,7 @@ export function sizingMeta(
   | 'drillSizeMm'
   | 'beadCatalogueId'
   | 'boardPegs'
+  | 'meshCount'
   | 'stitchGauge'
   | 'rowGauge'
   | 'knitMethod'
@@ -212,6 +220,8 @@ export function sizingMeta(
         knitMethod: knit?.knitMethod ?? 'flat',
       };
     }
+    case 'canvas-mesh':
+      return { meshCount: canvasMesh(type, beads?.meshCount) ?? undefined };
     case 'drill-size':
       return { drillSizeMm: sizing.drillSizeMm };
     case 'bead-line': {
@@ -226,6 +236,11 @@ export function sizingMeta(
 /** Whether a pattern of this type uses fuse beads (bead line, boards, bead colours). */
 export function usesBeads(type: PatternType): boolean {
   return craftProfile(type).palette === 'beads';
+}
+
+/** Canvas meshes (holes per inch) to offer for a craft; empty for crafts not sized by canvas. */
+export function canvasMeshOptions(type: PatternType): readonly number[] {
+  return craftProfile(type).canvas?.meshes ?? [];
 }
 
 /** Whether a pattern of this type can have half and quarter stitches. */

@@ -1,4 +1,4 @@
-import { computeFinishedSize } from './size-math';
+import { computeCanvasSize, computeFinishedSize } from './size-math';
 
 describe('computeFinishedSize', () => {
   it('divides grid size by fabric count for cross-stitch', () => {
@@ -41,5 +41,29 @@ describe('computeFinishedSize', () => {
   it('returns null for a non-positive fabric count / drill size', () => {
     expect(computeFinishedSize('cross_stitch', 100, 100, 0)).toBeNull();
     expect(computeFinishedSize('diamond', 100, 100, -1)).toBeNull();
+  });
+
+  it('divides by canvas mesh (holes per inch) for needlepoint and latch hook', () => {
+    expect(computeFinishedSize('needlepoint', 130, 65, 13)?.inches).toEqual({
+      width: 10,
+      height: 5,
+    });
+    expect(computeFinishedSize('latch_hook', 75, 30, 3.75)?.inches).toEqual({
+      width: 20,
+      height: 8,
+    });
+  });
+
+  it('adds the canvas margin on every side for canvas crafts only', () => {
+    const canvas = computeCanvasSize('needlepoint', 130, 65, 13);
+    expect(canvas?.marginInches).toBe(2);
+    expect(canvas?.inches).toEqual({ width: 14, height: 9 });
+    expect(canvas?.cm.width).toBeCloseTo(35.56, 5);
+    expect(computeCanvasSize('latch_hook', 75, 30, 3.75)?.inches).toEqual({
+      width: 24,
+      height: 12,
+    });
+    expect(computeCanvasSize('cross_stitch', 140, 140, 14)).toBeNull();
+    expect(computeCanvasSize('needlepoint', 10, 10, 0)).toBeNull();
   });
 });

@@ -155,6 +155,36 @@ describe('ProjectsListComponent', () => {
     );
   });
 
+  it('offers the canvas meshes for needlepoint, 13-mesh by default', async () => {
+    patternsApi.create.mockReturnValueOnce(of(pattern));
+    fixture.componentInstance.openNewPattern('proj-1');
+    fixture.componentInstance.newPatternForm.controls.type.setValue('needlepoint');
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Canvas mesh (holes per inch)');
+    expect(text).toContain('18-mesh');
+    expect(text).not.toContain('Fabric count (Aida)');
+
+    await fixture.componentInstance.createPattern();
+    expect(patternsApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'needlepoint', meta: { meshCount: 13 } }),
+    );
+  });
+
+  it('creates a latch-hook pattern on the chosen rug canvas', async () => {
+    patternsApi.create.mockReturnValueOnce(of(pattern));
+    fixture.componentInstance.openNewPattern('proj-1');
+    fixture.componentInstance.newPatternForm.patchValue({ name: 'Rug', type: 'latch_hook' });
+    expect(fixture.componentInstance.newPatternForm.controls.meshCount.value).toBe(3.75);
+    fixture.componentInstance.newPatternForm.controls.meshCount.setValue(5);
+
+    await fixture.componentInstance.createPattern();
+    expect(patternsApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'latch_hook', meta: { meshCount: 5 } }),
+    );
+  });
+
   it('creates a cross-stitch pattern with a fabricCount meta field', async () => {
     patternsApi.create.mockReturnValueOnce(of(pattern));
     fixture.componentInstance.openNewPattern('proj-1');

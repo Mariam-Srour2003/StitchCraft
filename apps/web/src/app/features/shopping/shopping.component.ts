@@ -9,6 +9,7 @@ import {
   findBeadCatalogue,
   findSubstitutes,
   hexToRgb,
+  LATCH_HOOK_PIECES_PER_PACK,
 } from '@hobbygrid/color';
 
 import { downloadText } from '@app/core/browser/download';
@@ -50,6 +51,7 @@ export class ShoppingComponent {
   protected readonly stash = inject(StashStore);
 
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
+  protected readonly rugPackSize = LATCH_HOOK_PIECES_PER_PACK;
   protected readonly loading = signal(true);
   protected readonly failed = signal(false);
   protected readonly patterns = signal<LibraryPattern[]>([]);

@@ -149,16 +149,13 @@ export function conversionOptions(
   patternCells: number,
   gridCells = patternCells,
 ): BuildGridOptions {
-  const paintRegions = settings.targetType
-    ? craftProfile(settings.targetType).converter.paintRegions
-    : false;
-  let minRegionSize: number | undefined;
-  if (paintRegions) {
-    minRegionSize =
-      gridCells >= patternCells
-        ? minPaintAreaCells(patternCells)
-        : Math.max(2, Math.round((minPaintAreaCells(patternCells) * gridCells) / patternCells));
-  }
+  // Paint by number keeps paintable areas, latch hook clears small specks
+  // (cleanupMinRegionSize); a smaller stand-in grid scales the area with it.
+  const patternMinRegion = cleanupMinRegionSize(settings.targetType, patternCells);
+  const minRegionSize =
+    patternMinRegion === undefined || gridCells >= patternCells
+      ? patternMinRegion
+      : Math.max(2, Math.round((patternMinRegion * gridCells) / patternCells));
   return {
     cleanup: effectiveCleanup(settings.cleanup, settings.pixelArt),
     dither: effectiveDither(settings.targetType, settings.dither, settings.pixelArt),
@@ -202,6 +199,21 @@ export function minCellsPerColor(cellCount: number): number {
  */
 export function minPaintAreaCells(cellCount: number): number {
   return Math.max(4, Math.round(cellCount / 2500));
+}
+
+/**
+ * Smallest area cleanup keeps for a craft, or undefined when cleanup only
+ * removes lone cells: paint by number keeps paintable areas, and crafts
+ * with a `cleanupMinRegion` (latch hook) clear specks smaller than that.
+ */
+export function cleanupMinRegionSize(
+  targetType: PatternType | undefined,
+  cellCount: number,
+): number | undefined {
+  if (!targetType) return undefined;
+  const { paintRegions, cleanupMinRegion } = craftProfile(targetType).converter;
+  if (paintRegions) return minPaintAreaCells(cellCount);
+  return cleanupMinRegion;
 }
 
 /**

@@ -1,8 +1,12 @@
 import {
   backstitchSkeinFraction,
   beadPacksNeeded,
+  canvasMesh,
   craftProfile,
   drillBagsNeeded,
+  LATCH_HOOK_PIECES_PER_PACK,
+  latchHookPacksNeeded,
+  needlepointYarnYardsFraction,
   skeinFraction,
 } from '@hobbygrid/color';
 import type { DmcColor, Pattern } from '@hobbygrid/types';
@@ -19,7 +23,7 @@ export interface ShoppingLine {
   label: string;
   /** Stitches, drills or beads across all selected patterns. */
   count: number;
-  /** Skeins, bags or packs needed. */
+  /** Skeins, bags, packs or (needlepoint) yards needed. */
   needed: number;
   owned: number;
   toBuy: number;
@@ -42,6 +46,10 @@ export interface ShoppingList {
    * and gauge, so there is no quantity estimate.
    */
   yarns: ShoppingLine[];
+  /** Needlepoint yarn, in yards (counts are tent stitches). */
+  canvasYarn: ShoppingLine[];
+  /** Latch-hook yarn, in packs of pre-cut pieces (counts are knots). */
+  rugYarn: ShoppingLine[];
 }
 
 interface Accumulator {
@@ -50,6 +58,8 @@ interface Accumulator {
   label: string;
   count: number;
   skeins: number;
+  /** Needlepoint: unrounded yards, summed across patterns on different meshes. */
+  yards: number;
   patterns: Set<string>;
   beadCatalogueId: string | null;
 }
@@ -74,6 +84,8 @@ export function buildShoppingList(
     beads: new Map<string, Accumulator>(),
     paints: new Map<string, Accumulator>(),
     yarns: new Map<string, Accumulator>(),
+    'canvas-yarn': new Map<string, Accumulator>(),
+    'rug-yarn': new Map<string, Accumulator>(),
   };
 
   for (const pattern of patterns) {
@@ -82,6 +94,7 @@ export function buildShoppingList(
     const beadCatalogue = usesBeads(pattern.type) ? beadCatalogueFor(pattern.meta) : null;
     const beadLine = beadCatalogue?.line ?? null;
     const fabricCount = pattern.meta.fabricCount ?? options.defaultFabricCount ?? 14;
+    const mesh = canvasMesh(pattern.type, pattern.meta.meshCount);
     const lineLengths = backstitchLengthByIndex(pattern.meta.backstitches, pattern.palette.length);
     const partials = partialThreadByIndex(pattern.meta.partialStitches, pattern.palette.length);
 
@@ -108,6 +121,7 @@ export function buildShoppingList(
           label: isDmcColor(color) ? color.name : (color.label ?? 'Custom color'),
           count: 0,
           skeins: 0,
+          yards: 0,
           patterns: new Set<string>(),
           beadCatalogueId: beadCatalogue?.id ?? null,
         } satisfies Accumulator);
@@ -115,6 +129,7 @@ export function buildShoppingList(
       acc.skeins +=
         skeinFraction(count + partial, fabricCount, options.strands) +
         backstitchSkeinFraction(lineLength, fabricCount);
+      if (mesh) acc.yards += needlepointYarnYardsFraction(count, mesh);
       acc.patterns.add(pattern.name);
       group.set(key, acc);
     });
@@ -122,7 +137,7 @@ export function buildShoppingList(
 
   const toLines = (
     map: Map<string, Accumulator>,
-    kind: 'thread' | 'drill' | 'bead' | 'paint' | 'yarn',
+    kind: 'thread' | 'drill' | 'bead' | 'paint' | 'yarn' | 'canvas-yarn' | 'rug-yarn',
   ) =>
     [...map.entries()]
       .map(([key, acc]) => {
@@ -133,7 +148,11 @@ export function buildShoppingList(
               ? drillBagsNeeded(acc.count)
               : kind === 'bead'
                 ? beadPacksNeeded(acc.count)
-                : 0;
+                : kind === 'canvas-yarn'
+                  ? Math.ceil(acc.yards - 1e-9)
+                  : kind === 'rug-yarn'
+                    ? latchHookPacksNeeded(acc.count)
+                    : 0;
         const have = kind === 'thread' && acc.dmc && !acc.dmc.colorSet ? owned(acc.dmc.code) : 0;
         return {
           key,
@@ -156,6 +175,8 @@ export function buildShoppingList(
     beads: toLines(groups.beads, 'bead'),
     paints: toLines(groups.paints, 'paint'),
     yarns: toLines(groups.yarns, 'yarn'),
+    canvasYarn: toLines(groups['canvas-yarn'], 'canvas-yarn'),
+    rugYarn: toLines(groups['rug-yarn'], 'rug-yarn'),
   };
 }
 
@@ -180,6 +201,18 @@ export function shoppingListText(list: ShoppingList): string {
     lines.push('Yarn colours (DMC as a colour reference, choose any yarn):');
     for (const l of list.yarns)
       lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label}, ${l.count} stitches`);
+  }
+  if (list.canvasYarn.length) {
+    lines.push('Needlepoint yarn (yards, closest stranded-cotton reference):');
+    for (const l of list.canvasYarn)
+      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label} × ${l.needed} yd`);
+  }
+  if (list.rugYarn.length) {
+    lines.push(
+      `Latch-hook yarn (packs of ${LATCH_HOOK_PIECES_PER_PACK}, closest stranded-cotton reference):`,
+    );
+    for (const l of list.rugYarn)
+      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label} × ${l.needed}`);
   }
   return lines.length ? lines.join('\n') + '\n' : 'Nothing to buy.\n';
 }

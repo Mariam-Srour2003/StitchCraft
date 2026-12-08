@@ -4,7 +4,13 @@ import type { PartialStitch } from './partial-stitch';
 import type { PaletteEntry } from './palette.model';
 
 export type PatternType =
-  'cross_stitch' | 'color_by_number' | 'diamond' | 'fuse_bead' | 'knit_colorwork';
+  | 'cross_stitch'
+  | 'color_by_number'
+  | 'diamond'
+  | 'fuse_bead'
+  | 'knit_colorwork'
+  | 'needlepoint'
+  | 'latch_hook';
 
 /** Every pattern type, in the order screens list them. */
 export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
@@ -13,6 +19,8 @@ export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
   'diamond',
   'fuse_bead',
   'knit_colorwork',
+  'needlepoint',
+  'latch_hook',
 ];
 
 /** How a knitted piece is worked: back and forth in rows, or in rounds on circular needles. */
@@ -38,6 +46,8 @@ export interface PatternMeta {
   knitMethod?: KnitMethod;
   /** Knitting only: the longest float (stitches carried behind the work) before warning. */
   maxFloat?: number;
+  /** Canvas crafts (needlepoint, latch hook) only: canvas mesh in holes per inch. */
+  meshCount?: number;
   createdFrom: 'blank' | 'conversion';
   sourceConversionJobId?: string;
   /** What the converter's cleanup step changed, for patterns made from a photo. */

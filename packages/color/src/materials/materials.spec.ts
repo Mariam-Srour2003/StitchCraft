@@ -4,7 +4,12 @@ import {
   defaultStrandsForCount,
   drillBagsNeeded,
   estimateMaterial,
+  LATCH_HOOK_PIECES_PER_PACK,
+  latchHookPacksNeeded,
   materialColumnLabel,
+  NEEDLEPOINT_YARDS_PER_SQUARE_INCH,
+  needlepointYarnYards,
+  needlepointYarnYardsFraction,
   skeinFraction,
   skeinsNeeded,
   stitchesPerSkein,
@@ -94,5 +99,60 @@ describe('materials', () => {
     const perSkein = stitchesPerSkein(14);
     expect(estimateMaterial('cross_stitch', perSkein, { partialStitches: 1 })?.quantity).toBe(2);
     expect(estimateMaterial('cross_stitch', 0, { partialStitches: 0.25 })?.quantity).toBe(1);
+  });
+
+  describe('needlepoint yarn', () => {
+    it('uses about 1.5 yards per square inch of tent stitch, plus 10% spare', () => {
+      expect(NEEDLEPOINT_YARDS_PER_SQUARE_INCH).toBe(1.5);
+      // 169 stitches = one square inch on 13-mesh
+      expect(needlepointYarnYardsFraction(169, 13)).toBeCloseTo(1.65, 9);
+      expect(needlepointYarnYards(169, 13)).toBe(2);
+      // 100 square inches on 10-mesh: 150 yards + 10% = 165, exactly
+      expect(needlepointYarnYards(10_000, 10)).toBe(165);
+    });
+
+    it('needs less yarn for the same stitches on a finer mesh (smaller area)', () => {
+      expect(needlepointYarnYardsFraction(1000, 18)).toBeLessThan(
+        needlepointYarnYardsFraction(1000, 13),
+      );
+    });
+
+    it('needs nothing for no stitches or no mesh', () => {
+      expect(needlepointYarnYards(0, 13)).toBe(0);
+      expect(needlepointYarnYards(100, 0)).toBe(0);
+    });
+
+    it('estimates yards at the pattern mesh, or 13-mesh when unset', () => {
+      expect(estimateMaterial('needlepoint', 169)).toEqual({ quantity: 2, unit: 'yard' });
+      expect(estimateMaterial('needlepoint', 10_000, { meshCount: 10 })).toEqual({
+        quantity: 165,
+        unit: 'yard',
+      });
+      expect(materialColumnLabel('needlepoint')).toBe('Yarn (yards)');
+    });
+  });
+
+  describe('latch-hook yarn', () => {
+    it('buys packs of 320 pre-cut pieces with 5% spare', () => {
+      expect(LATCH_HOOK_PIECES_PER_PACK).toBe(320);
+      expect(latchHookPacksNeeded(0)).toBe(0);
+      expect(latchHookPacksNeeded(1)).toBe(1);
+      // 304 * 1.05 = 319.2 -> one pack; 305 * 1.05 = 320.25 -> two
+      expect(latchHookPacksNeeded(304)).toBe(1);
+      expect(latchHookPacksNeeded(305)).toBe(2);
+    });
+
+    it('estimates packs per colour, whatever the mesh', () => {
+      expect(estimateMaterial('latch_hook', 1000)).toEqual({ quantity: 4, unit: 'pack' });
+      expect(estimateMaterial('latch_hook', 1000, { meshCount: 5 })).toEqual({
+        quantity: 4,
+        unit: 'pack',
+      });
+      expect(materialColumnLabel('latch_hook')).toBe('Yarn packs');
+    });
+
+    it('does not count latch-hook knots as fuse beads', () => {
+      expect(estimateMaterial('fuse_bead', 1000)).toEqual({ quantity: 2, unit: 'pack' });
+    });
   });
 });

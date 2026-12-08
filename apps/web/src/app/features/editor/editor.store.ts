@@ -227,7 +227,7 @@ export class EditorStore {
       palette.length,
     );
     const type = this.typeSignal();
-    const fabricCount = this.metaSignal().fabricCount;
+    const { fabricCount, meshCount } = this.metaSignal();
     const strands = this.settings.strands();
     const lineLengths = backstitchLengthByIndex(this.backstitchesSignal(), palette.length);
     const partials = partialThreadByIndex(this.partialsSignal(), palette.length);
@@ -237,6 +237,7 @@ export class EditorStore {
       done: done[i],
       buy: estimateMaterial(type, counts[i], {
         fabricCount,
+        meshCount,
         strands,
         backstitchLength: lineLengths[i],
         partialStitches: partials[i],

@@ -61,6 +61,7 @@ const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
   { value: 'block', label: 'Block' },
   { value: 'diamond', label: 'Diamond' },
   { value: 'bead', label: 'Bead' },
+  { value: 'pile', label: 'Pile' },
   { value: 'paint-by-number', label: 'Paint #' },
 ];
 
@@ -219,6 +220,7 @@ export class PatternViewComponent {
           extra: lineLengths[i] + partials[i],
           buy: estimateMaterial(p.type, stats.perColor[i] ?? 0, {
             fabricCount: p.meta.fabricCount,
+            meshCount: p.meta.meshCount,
             strands: this.settings.strands(),
             backstitchLength: lineLengths[i],
             partialStitches: partials[i],

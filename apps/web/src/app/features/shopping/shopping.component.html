@@ -284,6 +284,72 @@
           </section>
         }
 
+        @if (list().canvasYarn.length > 0) {
+          <section class="sc-card">
+            <h2>Needlepoint yarn</h2>
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Colour</th>
+                  <th scope="col" class="sc-num">Stitches</th>
+                  <th scope="col" class="sc-num">Yards</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of list().canvasYarn; track line.key) {
+                  <tr>
+                    <td>
+                      <span class="sc-chip" [style.background]="line.hex"></span>
+                      {{ lineLabel(line) }} {{ line.label }}
+                    </td>
+                    <td class="sc-num">{{ line.count }}</td>
+                    <td class="sc-num">
+                      <strong>{{ line.needed }}</strong>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="sc-muted">
+              About 1.5 yards per square inch of tent stitch, plus 10% spare. Colours are the
+              closest stranded-cotton reference; match your wool to them by eye.
+            </p>
+          </section>
+        }
+
+        @if (list().rugYarn.length > 0) {
+          <section class="sc-card">
+            <h2>Latch-hook yarn</h2>
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Colour</th>
+                  <th scope="col" class="sc-num">Knots</th>
+                  <th scope="col" class="sc-num">Packs of {{ rugPackSize }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of list().rugYarn; track line.key) {
+                  <tr>
+                    <td>
+                      <span class="sc-chip" [style.background]="line.hex"></span>
+                      {{ lineLabel(line) }} {{ line.label }}
+                    </td>
+                    <td class="sc-num">{{ line.count }}</td>
+                    <td class="sc-num">
+                      <strong>{{ line.needed }}</strong>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="sc-muted">
+              One pre-cut piece per knot, plus 5% spare. Pack sizes vary by brand; the knot counts
+              are exact. Colours are the closest stranded-cotton reference.
+            </p>
+          </section>
+        }
+
         @if (list().paints.length > 0) {
           <section class="sc-card">
             <h2>Paints</h2>

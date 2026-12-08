@@ -4,6 +4,7 @@ import { catalogueLabel, decodeGrid, EMPTY_CELL, PATTERN_TYPE_VALUES } from '@ho
 import {
   buildGridFromPixels,
   chooseThreads,
+  cleanupMinRegionSize,
   conversionCatalogue,
   conversionOptions,
   DITHER_STRENGTH,
@@ -504,9 +505,64 @@ describe('buildGridFromPixels', () => {
       expect(usesSubjectWeighting('color_by_number', true)).toBe(true);
     });
   });
+
+  describe('canvas crafts', () => {
+    it('never blends latch hook, and blends needlepoint only when asked', () => {
+      expect(effectiveDither('latch_hook', 'full')).toBe('none');
+      expect(effectiveDither('needlepoint', undefined)).toBe('none');
+      expect(effectiveDither('needlepoint', 'light')).toBe('light');
+    });
+
+    it('match DMC thread as the closest stranded-cotton reference', () => {
+      for (const type of ['needlepoint', 'latch_hook'] as const) {
+        expect(conversionCatalogue(type, 'hama-midi').every((c) => c.brand === undefined)).toBe(
+          true,
+        );
+      }
+    });
+
+    it('cleans latch hook up harder: specks below the craft minimum, not only lone knots', () => {
+      expect(cleanupMinRegionSize('latch_hook', 100 * 100)).toBe(4);
+      expect(cleanupMinRegionSize('needlepoint', 100 * 100)).toBeUndefined();
+      expect(cleanupMinRegionSize('cross_stitch', 100 * 100)).toBeUndefined();
+      expect(cleanupMinRegionSize(undefined, 100)).toBeUndefined();
+      expect(cleanupMinRegionSize('color_by_number', 300 * 300)).toBe(minPaintAreaCells(300 * 300));
+    });
+
+    it('a 3-knot speck survives needlepoint cleanup but not latch-hook cleanup', () => {
+      // 10x10: left half red with a 3-cell blue clump in it, right half blue.
+      const red = { r: 220, g: 20, b: 20 };
+      const blue = { r: 20, g: 20, b: 220 };
+      const pixels = Array.from({ length: 100 }, (_, i) => (i % 10 < 5 ? red : blue));
+      pixels[41] = blue;
+      pixels[42] = blue;
+      pixels[43] = blue;
+      const convert = (type: 'needlepoint' | 'latch_hook') =>
+        decodeGrid(
+          buildGridFromPixels(pixels, 10, 10, 2, {
+            cleanup: true,
+            minRegionSize: cleanupMinRegionSize(type, 100),
+          }).grid,
+          10,
+        );
+      const needlepoint = convert('needlepoint');
+      expect(needlepoint[4][2]).toBe(needlepoint[0][9]); // speck kept (blue)
+      const latch = convert('latch_hook');
+      expect(latch[4][2]).toBe(latch[0][0]); // speck now red
+    });
+  });
 });
 
 describe('conversionOptions', () => {
+  it('clears latch-hook specks, scaled down on a smaller preview grid', () => {
+    const settings = { targetType: 'latch_hook' as const, cleanup: true };
+    expect(conversionOptions(settings, 100 * 100).minRegionSize).toBe(4);
+    expect(conversionOptions(settings, 100 * 100, 50 * 50).minRegionSize).toBe(2);
+    expect(
+      conversionOptions({ targetType: 'needlepoint' }, 100 * 100).minRegionSize,
+    ).toBeUndefined();
+  });
+
   it('applies the craft rules to the converter settings', () => {
     const options = conversionOptions(
       { targetType: 'cross_stitch', cleanup: true, dither: 'light' },

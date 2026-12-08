@@ -45,6 +45,8 @@ enum PatternType {
   diamond
   fuse_bead
   knit_colorwork
+  needlepoint
+  latch_hook
 }
 
 model Pattern {

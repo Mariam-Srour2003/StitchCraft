@@ -13,9 +13,10 @@ import { countPaletteUsage } from './count-palette-usage';
 /**
  * A CSV shopping list: symbol, DMC code, name, hex, and stitch/drill count
  * per color, sorted by count descending (buy the most-needed thread first).
- * Cross-stitch, diamond and fuse-bead patterns get a final "Skeins" /
- * "Drill bags" / "Bead packs" column (knitting and paint by number have no
- * count-based estimate, so none)
+ * Cross-stitch, diamond, fuse-bead, needlepoint and latch-hook patterns get
+ * a final "Skeins" / "Drill bags" / "Bead packs" / "Yarn (yards)" /
+ * "Yarn packs" column (knitting and paint by number have no count-based
+ * estimate, so none)
  * from the shared `estimateMaterial` model in `@hobbygrid/color`.
  */
 export function buildMaterialsListCsv(pattern: Pattern): string {
@@ -47,6 +48,7 @@ export function buildMaterialsListCsv(pattern: Pattern): string {
       if (hasBackstitch) fields.push(String(Math.round((lineLength * 2.54) / fabricCount)));
       const estimate = estimateMaterial(pattern.type, count, {
         fabricCount: pattern.meta.fabricCount,
+        meshCount: pattern.meta.meshCount,
         backstitchLength: lineLength,
         partialStitches: partialThread,
       });

@@ -128,6 +128,34 @@ describe('buildShoppingList', () => {
     expect(text).toContain('- DMC 310 Black, 3 stitches');
   });
 
+  it('lists needlepoint yarn in yards, summed across meshes before rounding', () => {
+    const canvas = (name: string, cells: number, meshCount: number): Pattern => ({
+      ...pattern(name, 'needlepoint', Array(cells).fill(0)),
+      meta: { createdFrom: 'blank', meshCount },
+    });
+    // 169 on 13-mesh = 1 sq in -> 1.65 yd; 100 on 10-mesh = 1 sq in -> 1.65 yd; 3.3 -> 4
+    const list = buildShoppingList([canvas('a', 169, 13), canvas('b', 100, 10)], () => 5);
+    expect(list.threads).toEqual([]);
+    expect(list.canvasYarn.map((l) => [l.key, l.count, l.needed, l.owned])).toEqual([
+      ['310', 269, 4, 0],
+    ]);
+    expect(shoppingListText(list)).toContain('DMC 310 Black × 4 yd');
+  });
+
+  it('lists latch-hook yarn in packs of 320 with 5% spare, apart from floss', () => {
+    const list = buildShoppingList(
+      [pattern('rug', 'latch_hook', Array(305).fill(0)), pattern('rug 2', 'latch_hook', [1])],
+      () => 0,
+    );
+    expect(list.threads).toEqual([]);
+    expect(list.beads).toEqual([]);
+    expect(list.rugYarn.map((l) => [l.key, l.count, l.needed])).toEqual([
+      ['310', 305, 2],
+      ['321', 1, 1],
+    ]);
+    expect(shoppingListText(list)).toContain('Latch-hook yarn (packs of 320');
+  });
+
   it('formats a plain-text list', () => {
     const list = buildShoppingList([pattern('A', 'cross_stitch', [1])], () => 0);
     expect(shoppingListText(list)).toContain('DMC 321 Red × 1');

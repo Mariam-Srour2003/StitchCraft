@@ -25,7 +25,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import sharp from 'sharp';
 
-import { buildGridFromPixels, type BuildGridOptions, conversionCatalogue } from '@hobbygrid/color';
+import {
+  buildGridFromPixels,
+  type BuildGridOptions,
+  cleanupMinRegionSize,
+  conversionCatalogue,
+  defaultColorCount,
+} from '@hobbygrid/color';
 import { decodeGrid, EMPTY_CELL } from '@hobbygrid/types';
 
 import { findSpriteSize } from '../src/modules/imaging/analyze-image';
@@ -41,6 +47,8 @@ interface Variant {
   pixelArt?: boolean;
   /** Pass the detected faces to the converter (subject weighting). */
   focusFaces?: boolean;
+  /** Colours to ask for, when the craft asks for its own number instead of BENCH_COLORS. */
+  colors?: number;
 }
 
 const HAMA_MIDI = conversionCatalogue('fuse_bead', 'hama-midi');
@@ -68,6 +76,12 @@ const VARIANTS: Variant[] = [
     name: 'pixel art, sprite size, Hama Midi beads',
     options: { catalogue: HAMA_MIDI },
     pixelArt: true,
+  },
+  {
+    // Latch hook's converter defaults: its own colour count, cleanup on, specks cleared.
+    name: 'Latch hook',
+    colors: defaultColorCount('latch_hook'),
+    options: { cleanup: true, minRegionSize: cleanupMinRegionSize('latch_hook', 0) },
   },
 ];
 
@@ -112,13 +126,14 @@ test('conversion benchmark', async () => {
         ? { ...variant.options, subjects: faces }
         : variant.options;
       const started = performance.now();
-      const result = buildGridFromPixels(pixels, w, h, COLORS, { ...options, transparent });
+      const requested = variant.colors ?? COLORS;
+      const result = buildGridFromPixels(pixels, w, h, requested, { ...options, transparent });
       const ms = performance.now() - started;
       rows.push({
         image: image.name,
         kind: image.kind,
         variant: variant.name,
-        requested: COLORS,
+        requested,
         faces: faces.length,
         ms,
         ...(variant.pixelArt ? { size: `${w}x${h}` } : {}),
@@ -149,7 +164,7 @@ function report(rows: Row[]): string {
       if (!r.length) continue;
       const avg = (k: keyof Row) => r.reduce((s, row) => s + (row[k] as number), 0) / r.length;
       lines.push(
-        `| ${variant.name} | ${avg('colours').toFixed(1)} of ${COLORS} | ${avg('meanDE').toFixed(2)} | ${avg(
+        `| ${variant.name} | ${avg('colours').toFixed(1)} of ${variant.colors ?? COLORS} | ${avg('meanDE').toFixed(2)} | ${avg(
           'viewDE',
         ).toFixed(
           2,
