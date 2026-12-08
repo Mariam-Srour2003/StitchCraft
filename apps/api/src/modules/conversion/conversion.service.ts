@@ -48,6 +48,9 @@ export class ConversionsService {
         craftProfile(dto.targetType).palette === 'beads' ? dto.beadCatalogueId : undefined,
       pixelArt: dto.pixelArt,
       subjectWeighting: dto.subjectWeighting,
+      ...(craftProfile(dto.targetType).sizing === 'gauge'
+        ? { stitchGauge: dto.stitchGauge, rowGauge: dto.rowGauge }
+        : {}),
     };
 
     const conversionJob = await this.prisma.conversionJob.create({

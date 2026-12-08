@@ -1,4 +1,4 @@
-import { estimateMaterial, materialColumnLabel } from '@hobbygrid/color';
+import { craftProfile, estimateMaterial, materialColumnLabel } from '@hobbygrid/color';
 import type { Pattern } from '@hobbygrid/types';
 import {
   backstitchLengthByIndex,
@@ -14,7 +14,8 @@ import { countPaletteUsage } from './count-palette-usage';
  * A CSV shopping list: symbol, DMC code, name, hex, and stitch/drill count
  * per color, sorted by count descending (buy the most-needed thread first).
  * Cross-stitch, diamond and fuse-bead patterns get a final "Skeins" /
- * "Drill bags" / "Bead packs" column
+ * "Drill bags" / "Bead packs" column (knitting and paint by number have no
+ * count-based estimate, so none)
  * from the shared `estimateMaterial` model in `@hobbygrid/color`.
  */
 export function buildMaterialsListCsv(pattern: Pattern): string {
@@ -59,7 +60,11 @@ export function buildMaterialsListCsv(pattern: Pattern): string {
       .map((e) => e.color)
       .filter(isDmcColor)
       .find((c) => c.brand)?.brand ?? 'DMC';
-  const headerFields: string[] = ['Symbol', `${brand} Code`, 'Name', 'Hex', 'Count'];
+  // Knitting: DMC colours only stand in for whatever yarn the knitter picks.
+  const codeHeader = craftProfile(pattern.type).paletteNote
+    ? `${brand} colour reference`
+    : `${brand} Code`;
+  const headerFields: string[] = ['Symbol', codeHeader, 'Name', 'Hex', 'Count'];
   if (hasPartials) headerFields.push('Partial stitches');
   if (hasBackstitch) headerFields.push('Backstitch (cm)');
   if (buyHeader) headerFields.push(buyHeader);

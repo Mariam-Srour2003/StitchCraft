@@ -48,6 +48,11 @@ export interface GridRenderParams {
    * real board edges (which flip along with the piece).
    */
   mirror?: boolean;
+  /**
+   * One cell's width / height (default 1, square). `cellSize` is the cell's
+   * height; a knit stitch, wider than tall, is `cellSize * cellAspect` wide.
+   */
+  cellAspect?: number;
 }
 
 export interface LineRenderParams {
@@ -67,16 +72,28 @@ export interface LineRenderParams {
   markerColor?: string;
   /** Draw flipped left-right, matching the cell canvas's `mirror`. */
   mirror?: boolean;
+  /** One cell's width / height, as in GridRenderParams. */
+  cellAspect?: number;
 }
 
+/** A cell's width and height in pixels. */
+export function cellBox(params: { cellSize: number; cellAspect?: number }): {
+  cw: number;
+  ch: number;
+} {
+  return { cw: params.cellSize * (params.cellAspect ?? 1), ch: params.cellSize };
+}
+
+type ColumnParams = { width: number; cellSize: number; cellAspect?: number; mirror?: boolean };
+
 /** Canvas x (in CSS pixels) of a pattern x position measured in cells, honouring `mirror`. */
-function screenX(x: number, params: { width: number; cellSize: number; mirror?: boolean }): number {
-  return mirrorPointX(x, params.width, params.mirror === true) * params.cellSize;
+function screenX(x: number, params: ColumnParams): number {
+  return mirrorPointX(x, params.width, params.mirror === true) * cellBox(params).cw;
 }
 
 /** Canvas x (in CSS pixels) of the left edge of the column where pattern cell `x` is drawn. */
-function columnLeft(x: number, params: GridRenderParams): number {
-  return mirrorColumn(x, params.width, params.mirror === true) * params.cellSize;
+function columnLeft(x: number, params: ColumnParams): number {
+  return mirrorColumn(x, params.width, params.mirror === true) * cellBox(params).cw;
 }
 
 /** A rectangle of cells (the confetti area picked from the editor's list). */
@@ -110,8 +127,9 @@ export interface ConfettiRenderParams {
 @Injectable({ providedIn: 'root' })
 export class GridRenderingService {
   renderAll(ctx: CanvasRenderingContext2D, params: GridRenderParams): void {
-    const { width, height, cellSize } = params;
-    ctx.clearRect(0, 0, width * cellSize, height * cellSize);
+    const { width, height } = params;
+    const { cw, ch } = cellBox(params);
+    ctx.clearRect(0, 0, width * cw, height * ch);
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
@@ -127,8 +145,8 @@ export class GridRenderingService {
 
   /** Repaints a single cell and the grid-line segments bordering it. */
   renderCell(ctx: CanvasRenderingContext2D, params: GridRenderParams, x: number, y: number): void {
-    const { cellSize } = params;
-    ctx.clearRect(columnLeft(x, params), y * cellSize, cellSize, cellSize);
+    const { cw, ch } = cellBox(params);
+    ctx.clearRect(columnLeft(x, params), y * ch, cw, ch);
     this.paintCellBody(ctx, params, x, y);
     this.drawCellBorder(ctx, params, x, y);
     if (params.showCenter) this.drawCenterLines(ctx, params, x, y);
@@ -140,14 +158,15 @@ export class GridRenderingService {
     x: number,
     y: number,
   ): void {
-    const { mode, cellSize, palette, theme, grid } = params;
+    const { mode, palette, theme, grid } = params;
+    const { cw, ch } = cellBox(params);
     const paletteIndex = grid[y][x];
     const left = columnLeft(x, params);
-    const top = y * cellSize;
+    const top = y * ch;
 
     if (paletteIndex < 0) {
       ctx.fillStyle = theme.emptyCellFill;
-      ctx.fillRect(left, top, cellSize, cellSize);
+      ctx.fillRect(left, top, cw, ch);
       return;
     }
 
@@ -158,12 +177,12 @@ export class GridRenderingService {
 
     if (done && mode !== 'paint-by-number') {
       ctx.fillStyle = theme.doneOverlay;
-      ctx.fillRect(left, top, cellSize, cellSize);
+      ctx.fillRect(left, top, cw, ch);
     }
     const highlight = params.highlightIndex;
     if (highlight !== null && highlight !== undefined && highlight !== paletteIndex) {
       ctx.fillStyle = theme.dimOverlay;
-      ctx.fillRect(left, top, cellSize, cellSize);
+      ctx.fillRect(left, top, cw, ch);
     }
   }
 
@@ -176,31 +195,34 @@ export class GridRenderingService {
     top: number,
     done: boolean,
   ): void {
-    const { mode, cellSize, palette, theme } = params;
+    const { mode, palette, theme } = params;
+    const { cw, ch } = cellBox(params);
+    // Square-cell sizes (line widths, glyphs, round beads) follow the shorter side.
+    const cellSize = Math.min(cw, ch);
 
     if (mode === 'block') {
       ctx.fillStyle = hex;
-      ctx.fillRect(left, top, cellSize, cellSize);
+      ctx.fillRect(left, top, cw, ch);
       return;
     }
 
     if (mode === 'paint-by-number') {
       // Unpainted canvas is white; a region "painted" (marked done) shows its color.
       ctx.fillStyle = done ? hex : theme.paintedCellFill;
-      ctx.fillRect(left, top, cellSize, cellSize);
+      ctx.fillRect(left, top, cw, ch);
       return;
     }
 
     if (mode === 'x-stitch') {
       ctx.fillStyle = theme.paintedCellFill;
-      ctx.fillRect(left, top, cellSize, cellSize);
+      ctx.fillRect(left, top, cw, ch);
       ctx.strokeStyle = hex;
       ctx.lineWidth = Math.max(1, cellSize / 8);
       ctx.beginPath();
-      ctx.moveTo(left + cellSize * 0.15, top + cellSize * 0.15);
-      ctx.lineTo(left + cellSize * 0.85, top + cellSize * 0.85);
-      ctx.moveTo(left + cellSize * 0.85, top + cellSize * 0.15);
-      ctx.lineTo(left + cellSize * 0.15, top + cellSize * 0.85);
+      ctx.moveTo(left + cw * 0.15, top + ch * 0.15);
+      ctx.lineTo(left + cw * 0.85, top + ch * 0.85);
+      ctx.moveTo(left + cw * 0.85, top + ch * 0.15);
+      ctx.lineTo(left + cw * 0.15, top + ch * 0.85);
       ctx.stroke();
       return;
     }
@@ -210,16 +232,17 @@ export class GridRenderingService {
       // approximate that with a rotated square (rhombus) on a neutral
       // backing, distinct from block mode's flush-filled cell.
       ctx.fillStyle = theme.paintedCellFill;
-      ctx.fillRect(left, top, cellSize, cellSize);
-      const cx = left + cellSize / 2;
-      const cy = top + cellSize / 2;
-      const r = cellSize * 0.42;
+      ctx.fillRect(left, top, cw, ch);
+      const cx = left + cw / 2;
+      const cy = top + ch / 2;
+      const rx = cw * 0.42;
+      const ry = ch * 0.42;
       ctx.fillStyle = hex;
       ctx.beginPath();
-      ctx.moveTo(cx, cy - r);
-      ctx.lineTo(cx + r, cy);
-      ctx.lineTo(cx, cy + r);
-      ctx.lineTo(cx - r, cy);
+      ctx.moveTo(cx, cy - ry);
+      ctx.lineTo(cx + rx, cy);
+      ctx.lineTo(cx, cy + ry);
+      ctx.lineTo(cx - rx, cy);
       ctx.closePath();
       ctx.fill();
       return;
@@ -229,9 +252,9 @@ export class GridRenderingService {
       // A fuse bead seen from above: a round tube with a hole through it,
       // sitting on a pale pegboard.
       ctx.fillStyle = theme.paintedCellFill;
-      ctx.fillRect(left, top, cellSize, cellSize);
-      const cx = left + cellSize / 2;
-      const cy = top + cellSize / 2;
+      ctx.fillRect(left, top, cw, ch);
+      const cx = left + cw / 2;
+      const cy = top + ch / 2;
       ctx.fillStyle = hex;
       ctx.beginPath();
       ctx.arc(cx, cy, cellSize * 0.45, 0, Math.PI * 2);
@@ -242,14 +265,14 @@ export class GridRenderingService {
 
     // symbol | number
     ctx.fillStyle = theme.paintedCellFill;
-    ctx.fillRect(left, top, cellSize, cellSize);
+    ctx.fillRect(left, top, cw, ch);
     const glyph = glyphForMode(mode, paletteIndex, palette);
     if (glyph) {
       ctx.fillStyle = hex;
       ctx.font = `${Math.max(8, cellSize * 0.6)}px sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(glyph, left + cellSize / 2, top + cellSize / 2 + 1);
+      ctx.fillText(glyph, left + cw / 2, top + ch / 2 + 1);
     }
   }
 
@@ -259,7 +282,9 @@ export class GridRenderingService {
     params: GridRenderParams,
     map: RegionMap,
   ): void {
-    const { width, height, cellSize, theme } = params;
+    const { width, height, theme } = params;
+    const { cw, ch } = cellBox(params);
+    const cellSize = Math.min(cw, ch);
     ctx.strokeStyle = theme.regionLine;
     ctx.lineWidth = Math.max(1.5, cellSize / 10);
     ctx.beginPath();
@@ -269,13 +294,11 @@ export class GridRenderingService {
         // The pattern cell's own left and right edges, wherever mirroring puts them on screen.
         const left = screenX(x, params);
         const right = screenX(x + 1, params);
-        const top = y * cellSize;
+        const top = y * ch;
         // Each cell owns its right and bottom edges, plus top/left on the grid border or next to an empty cell.
-        if (isRegionEdge(map, x, y, x + 1, y)) this.segment(ctx, right, top, right, top + cellSize);
-        if (isRegionEdge(map, x, y, x, y + 1))
-          this.segment(ctx, left, top + cellSize, right, top + cellSize);
-        if (x === 0 || map.ids[y * width + x - 1] < 0)
-          this.segment(ctx, left, top, left, top + cellSize);
+        if (isRegionEdge(map, x, y, x + 1, y)) this.segment(ctx, right, top, right, top + ch);
+        if (isRegionEdge(map, x, y, x, y + 1)) this.segment(ctx, left, top + ch, right, top + ch);
+        if (x === 0 || map.ids[y * width + x - 1] < 0) this.segment(ctx, left, top, left, top + ch);
         if (y === 0 || map.ids[(y - 1) * width + x] < 0) this.segment(ctx, left, top, right, top);
       }
     }
@@ -291,8 +314,8 @@ export class GridRenderingService {
       if (done) continue; // a painted region no longer needs its number
       ctx.fillText(
         String(region.paletteIndex + 1),
-        columnLeft(region.labelX, params) + cellSize / 2,
-        region.labelY * cellSize + cellSize / 2 + 1,
+        columnLeft(region.labelX, params) + cw / 2,
+        region.labelY * ch + ch / 2 + 1,
       );
     }
   }
@@ -307,20 +330,21 @@ export class GridRenderingService {
     cellX?: number,
     cellY?: number,
   ): void {
-    const { width, height, cellSize, theme } = params;
-    const cx = (width / 2) * cellSize;
-    const cy = (height / 2) * cellSize;
+    const { width, height, theme } = params;
+    const { cw, ch } = cellBox(params);
+    const cx = (width / 2) * cw;
+    const cy = (height / 2) * ch;
     ctx.strokeStyle = theme.centerLine;
     ctx.lineWidth = 2;
     ctx.beginPath();
     if (cellX === undefined || cellY === undefined) {
-      this.segment(ctx, cx, 0, cx, height * cellSize);
-      this.segment(ctx, 0, cy, width * cellSize, cy);
+      this.segment(ctx, cx, 0, cx, height * ch);
+      this.segment(ctx, 0, cy, width * cw, cy);
     } else {
       const left = columnLeft(cellX, params);
-      const top = cellY * cellSize;
-      if (cx >= left && cx <= left + cellSize) this.segment(ctx, cx, top, cx, top + cellSize);
-      if (cy >= top && cy <= top + cellSize) this.segment(ctx, left, cy, left + cellSize, cy);
+      const top = cellY * ch;
+      if (cx >= left && cx <= left + cw) this.segment(ctx, cx, top, cx, top + ch);
+      if (cy >= top && cy <= top + ch) this.segment(ctx, left, cy, left + cw, cy);
     }
     ctx.stroke();
   }
@@ -337,21 +361,22 @@ export class GridRenderingService {
   }
 
   private drawGridLines(ctx: CanvasRenderingContext2D, params: GridRenderParams): void {
-    const { width, height, cellSize } = params;
+    const { width, height } = params;
+    const { cw, ch } = cellBox(params);
     for (let i = 0; i <= width; i++) {
       // Line i of the pattern; bold-ness is counted from the pattern's own left
       // edge so mirrored board guides still mark real pegboard edges.
       const x = screenX(i, params);
-      this.strokeLine(ctx, params, x, 0, x, height * cellSize, isBoldGridLine(i, params.boldEvery));
+      this.strokeLine(ctx, params, x, 0, x, height * ch, isBoldGridLine(i, params.boldEvery));
     }
     for (let j = 0; j <= height; j++) {
       this.strokeLine(
         ctx,
         params,
         0,
-        j * cellSize,
-        width * cellSize,
-        j * cellSize,
+        j * ch,
+        width * cw,
+        j * ch,
         isBoldGridLine(j, params.boldEvery),
       );
     }
@@ -363,13 +388,13 @@ export class GridRenderingService {
     x: number,
     y: number,
   ): void {
-    const { cellSize } = params;
+    const { ch } = cellBox(params);
     // The pattern cell's own left (line x) and right (line x + 1) edges; when
     // mirrored, its left edge is drawn on the right.
     const left = screenX(x, params);
     const right = screenX(x + 1, params);
-    const top = y * cellSize;
-    const bottom = top + cellSize;
+    const top = y * ch;
+    const bottom = top + ch;
 
     const every = params.boldEvery;
     this.strokeLine(ctx, params, left, top, right, top, isBoldGridLine(y, every));
@@ -401,7 +426,9 @@ export class GridRenderingService {
    * Edges are all drawn first so a neighbour's edge never covers a stitch.
    */
   private drawPartials(ctx: CanvasRenderingContext2D, params: LineRenderParams): void {
-    const { cellSize, palette, highlightIndex } = params;
+    const { palette, highlightIndex } = params;
+    const { cw, ch } = cellBox(params);
+    const cellSize = Math.min(cw, ch);
     const partials = params.partials ?? [];
     if (partials.length === 0) return;
     const width = Math.max(2, cellSize * 0.26);
@@ -418,8 +445,8 @@ export class GridRenderingService {
         ctx.strokeStyle = pass === 'edge' ? 'rgba(40, 34, 28, 0.85)' : entry.color.hex;
         const [x1, y1, x2, y2] = PART_SEGMENT[stitch.part];
         ctx.beginPath();
-        ctx.moveTo(screenX(stitch.x + x1, params), (stitch.y + y1) * cellSize);
-        ctx.lineTo(screenX(stitch.x + x2, params), (stitch.y + y2) * cellSize);
+        ctx.moveTo(screenX(stitch.x + x1, params), (stitch.y + y1) * ch);
+        ctx.lineTo(screenX(stitch.x + x2, params), (stitch.y + y2) * ch);
         ctx.stroke();
       }
     }
@@ -428,8 +455,10 @@ export class GridRenderingService {
 
   /** Draws backstitch lines (plus any drag preview and snap marker) on the overlay canvas. */
   renderLines(ctx: CanvasRenderingContext2D, params: LineRenderParams): void {
-    const { width, height, cellSize, lines, palette, highlightIndex } = params;
-    ctx.clearRect(0, 0, width * cellSize, height * cellSize);
+    const { width, height, lines, palette, highlightIndex } = params;
+    const { cw, ch } = cellBox(params);
+    const cellSize = Math.min(cw, ch);
+    ctx.clearRect(0, 0, width * cw, height * ch);
     ctx.lineCap = 'round';
     this.drawPartials(ctx, params);
     ctx.lineWidth = Math.max(2, cellSize * 0.15);
@@ -445,8 +474,8 @@ export class GridRenderingService {
       ctx.strokeStyle = entry.color.hex;
       ctx.setLineDash([]);
       ctx.beginPath();
-      ctx.moveTo(screenX(line.x1, params), line.y1 * cellSize);
-      ctx.lineTo(screenX(line.x2, params), line.y2 * cellSize);
+      ctx.moveTo(screenX(line.x1, params), line.y1 * ch);
+      ctx.lineTo(screenX(line.x2, params), line.y2 * ch);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
@@ -456,8 +485,8 @@ export class GridRenderingService {
       ctx.strokeStyle = preview.color;
       ctx.setLineDash([cellSize * 0.3, cellSize * 0.2]);
       ctx.beginPath();
-      ctx.moveTo(screenX(preview.from.x, params), preview.from.y * cellSize);
-      ctx.lineTo(screenX(preview.to.x, params), preview.to.y * cellSize);
+      ctx.moveTo(screenX(preview.from.x, params), preview.from.y * ch);
+      ctx.lineTo(screenX(preview.to.x, params), preview.to.y * ch);
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -466,7 +495,7 @@ export class GridRenderingService {
       ctx.beginPath();
       ctx.arc(
         screenX(marker.x, params),
-        marker.y * cellSize,
+        marker.y * ch,
         Math.max(2.5, cellSize * 0.14),
         0,
         Math.PI * 2,

@@ -21,6 +21,7 @@
             [height]="p.height"
             [unitSize]="unitSize()"
             [boardPegs]="boardPegs()"
+            [rowGauge]="rowGauge()"
           />
         </div>
         <div class="sc-actions sc-no-print">
@@ -114,6 +115,7 @@
             [interactive]="false"
             [backstitches]="p.meta.backstitches ?? []"
             [partialStitches]="p.meta.partialStitches ?? []"
+            [cellAspect]="cellAspect()"
           />
         </div>
         <aside class="view__legend">
@@ -124,6 +126,42 @@
           />
         </aside>
       </div>
+
+      @if (instructions(); as written) {
+        <section class="sc-card view__instructions" aria-labelledby="rows-heading">
+          <div class="view__instructions-head">
+            <h2 id="rows-heading">Row by row</h2>
+            <sc-segmented-toggle
+              class="sc-no-print"
+              [options]="knitMethodOptions"
+              [value]="knitMethod()"
+              (valueChange)="knitMethod.set($event)"
+              ariaLabel="Knitted"
+            />
+          </div>
+          <p class="sc-muted">
+            Row 1 is the bottom of the chart.
+            @if (knitMethod() === 'flat') {
+              Right-side (RS) rows are read right to left, wrong-side (WS) rows left to right.
+            } @else {
+              Every round is read right to left.
+            }
+          </p>
+          <ul class="view__key">
+            @for (k of written.key; track k.letter) {
+              <li>
+                <span class="sc-chip" [style.background]="k.hex"></span>
+                <strong>{{ k.letter }}</strong> {{ k.label }}
+              </li>
+            }
+          </ul>
+          <ol class="view__rows">
+            @for (line of written.rows; track line.row) {
+              <li>{{ line.text }}</li>
+            }
+          </ol>
+        </section>
+      }
     </div>
   }
 }

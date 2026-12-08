@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 
 import { BEAD_CATALOGUE_IDS } from '@hobbygrid/color';
 import {
@@ -80,4 +80,20 @@ export class CreateConversionDto {
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   subjectWeighting?: boolean;
+
+  /** Knitting only: stitches per 10 cm from the knitter's gauge swatch. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  stitchGauge?: number;
+
+  /** Knitting only: rows per 10 cm. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  rowGauge?: number;
 }

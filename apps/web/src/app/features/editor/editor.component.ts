@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { compatibleCatalogues, convertPattern } from '@hobbygrid/color';
+import { colorsPerRow, compatibleCatalogues, convertPattern, floatCheck } from '@hobbygrid/color';
 import {
   backstitchLength,
   BoardPaper,
@@ -21,6 +21,7 @@ import {
   confettiMap,
   ExportResponse,
   isDmcColor,
+  KnitMethod,
   PrintPaper,
 } from '@hobbygrid/types';
 
@@ -38,9 +39,14 @@ import {
   beadCatalogueFor,
   boardPegsFor,
   boldLineInterval,
+  cellAspectFor,
   cellNoun,
+  colorworkChecks,
   countsConfetti,
+  gaugeFor,
   hasPartialStitches,
+  hasRowInstructions,
+  paletteNote,
   paintsRegions,
   physicalUnit,
   printsBoardPages,
@@ -131,6 +137,11 @@ const WORK_MODE_OPTIONS: SegmentedToggleOption<WorkMode>[] = [
   { value: 'stitch', label: 'Stitch' },
 ];
 
+const KNIT_METHOD_OPTIONS: SegmentedToggleOption<KnitMethod>[] = [
+  { value: 'flat', label: 'Flat' },
+  { value: 'round', label: 'In the round' },
+];
+
 const ZOOM_STEP = 25;
 
 /** Fetch fresh export download links this long before the current ones expire. */
@@ -197,6 +208,7 @@ export class EditorComponent {
   protected readonly symmetryOptions = SYMMETRY_OPTIONS;
   protected readonly workModeOptions = WORK_MODE_OPTIONS;
   protected readonly paperOptions = PRINT_PAPER_OPTIONS;
+  protected readonly knitMethodOptions = KNIT_METHOD_OPTIONS;
   protected readonly shortcuts = SHORTCUTS;
   /** The font's non-alphanumeric characters, listed as a hint under the lettering box. */
   protected readonly cellNoun = cellNoun;
@@ -273,6 +285,55 @@ export class EditorComponent {
       loose: loose.length,
       pieces,
       where: shown.join('; ') + (loose.length > shown.length ? '; …' : ''),
+    };
+  });
+
+  /** One cell's width / height: from the gauge for knitting, square otherwise. */
+  protected readonly cellAspect = computed(() =>
+    cellAspectFor(this.store.type(), this.store.meta()),
+  );
+
+  /** Knitting: stitches and rows per 10 cm; null for crafts not sized by gauge. */
+  protected readonly gauge = computed(() => gaugeFor(this.store.type(), this.store.meta()));
+
+  /** Knitting: flat or in the round, for the row-by-row instructions. */
+  protected readonly knitMethod = computed<KnitMethod | null>(() =>
+    hasRowInstructions(this.store.type()) ? (this.store.meta().knitMethod ?? 'flat') : null,
+  );
+
+  /** Shown under the palette when its colours are only a reference (knitting yarn). */
+  protected readonly paletteNote = computed(() => paletteNote(this.store.type()));
+
+  /**
+   * Stranded colourwork: will it knit comfortably? Floats (a colour carried
+   * behind the work) longer than the limit snag, and rows with more than two
+   * colours get thick and uneven. Rows count from the bottom, as knitted.
+   */
+  protected readonly knitCheck = computed(() => {
+    const checks = colorworkChecks(this.store.type());
+    if (!checks) return null;
+    const maxFloat = this.store.meta().maxFloat ?? checks.maxFloat;
+    const rows = this.store.grid();
+    const palette = this.store.palette();
+    const floats = floatCheck(rows, maxFloat);
+    const busy = colorsPerRow(rows, checks.maxColorsPerRow);
+    const symbol = (i: number) => palette[i]?.symbol ?? String(i + 1);
+    const floatsShown = floats
+      .slice(0, 6)
+      .map(
+        (f) =>
+          `row ${f.row}: ${symbol(f.color)} over ${f.length} stitches from column ${f.startX + 1}`,
+      );
+    const busyShown = busy
+      .slice(0, 6)
+      .map((r) => `row ${r.row} (${r.colors.length} colours: ${r.colors.map(symbol).join(', ')})`);
+    return {
+      maxFloat,
+      maxColors: checks.maxColorsPerRow,
+      floats: floats.length,
+      floatsWhere: floatsShown.join('; ') + (floats.length > floatsShown.length ? '; …' : ''),
+      busyRows: busy.length,
+      busyWhere: busyShown.join('; ') + (busy.length > busyShown.length ? '; …' : ''),
     };
   });
 
@@ -462,6 +523,22 @@ export class EditorComponent {
     this.showConfetti.set(true);
     this.confettiFocus.set(block);
     this.canvas()?.scrollToCell(block.x + block.width / 2, block.y + block.height / 2);
+  }
+
+  /** Knitting: the longest float the colourwork check allows. */
+  setMaxFloat(value: string): void {
+    const n = Math.round(Number(value));
+    if (Number.isFinite(n) && n >= 1 && n <= 100) this.store.updateKnitSettings({ maxFloat: n });
+  }
+
+  /** Knitting: stitches or rows per 10 cm from the knitter's swatch. */
+  setGauge(key: 'stitchGauge' | 'rowGauge', value: string): void {
+    const n = Number(value);
+    if (Number.isFinite(n) && n > 0 && n <= 100) this.store.updateKnitSettings({ [key]: n });
+  }
+
+  setKnitMethod(method: KnitMethod): void {
+    this.store.updateKnitSettings({ knitMethod: method });
   }
 
   onCellEdit(cell: CellPosition): void {

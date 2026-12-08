@@ -92,6 +92,28 @@ describe('buildShoppingList', () => {
     expect(shoppingListText(list)).toContain('- Hama Midi H01 White × 2');
   });
 
+  it('lists knitting yarn by colour with stitch counts and no quantity estimate', () => {
+    const list = buildShoppingList(
+      [
+        pattern('Yoke', 'knit_colorwork', [0, 0, 1, 2]),
+        pattern('Hat', 'knit_colorwork', [0, 1]),
+        pattern('Sampler', 'cross_stitch', [0]),
+      ],
+      () => 5,
+    );
+    expect(list.yarns.map((l) => [l.key, l.count, l.needed, l.toBuy])).toEqual([
+      ['310', 3, 0, 0],
+      ['321', 2, 0, 0],
+      ['#abcdef', 1, 0, 0],
+    ]);
+    expect(list.yarns[0].patterns).toEqual(['Yoke', 'Hat']);
+    // Knitting doesn't use up floss from the thread stash.
+    expect(list.threads.map((l) => [l.key, l.count])).toEqual([['310', 1]]);
+    const text = shoppingListText(list);
+    expect(text).toContain('Yarn colours (DMC as a colour reference, choose any yarn):');
+    expect(text).toContain('- DMC 310 Black, 3 stitches');
+  });
+
   it('formats a plain-text list', () => {
     const list = buildShoppingList([pattern('A', 'cross_stitch', [1])], () => 0);
     expect(shoppingListText(list)).toContain('DMC 321 Red × 1');

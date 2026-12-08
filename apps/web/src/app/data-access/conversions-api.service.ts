@@ -72,5 +72,7 @@ function imageForm(file: Blob, fileName: string, params: AnalyzeImageParams): Fo
   if (params.subjectWeighting !== undefined) {
     formData.append('subjectWeighting', String(params.subjectWeighting));
   }
+  if (params.stitchGauge !== undefined) formData.append('stitchGauge', String(params.stitchGauge));
+  if (params.rowGauge !== undefined) formData.append('rowGauge', String(params.rowGauge));
   return formData;
 }

@@ -98,6 +98,9 @@ export interface AnalyzeImageParams {
   pixelArt?: boolean;
   /** Give detected faces more of the colours; absent = the craft's default (see ConversionParams). */
   subjectWeighting?: boolean;
+  /** Knitting only: stitches and rows per 10 cm (the pattern's grid already accounts for them). */
+  stitchGauge?: number;
+  rowGauge?: number;
 }
 
 /**

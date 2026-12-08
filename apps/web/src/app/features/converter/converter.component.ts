@@ -54,7 +54,15 @@ import {
   RgbaImage,
   Rotation,
 } from '@app/domain/image/image-ops';
-import { cellNoun, usesBeads } from '@app/domain/pattern/pattern-rules';
+import {
+  cellAspectFor,
+  cellNoun,
+  gaugeFor,
+  paletteNote,
+  rowsForWidth,
+  usesBeads,
+  widthForRows,
+} from '@app/domain/pattern/pattern-rules';
 import { PatternThumbnail } from '@app/shared/pattern/pattern-thumbnail';
 import { Button } from '@app/shared/ui/button/button';
 import { FileDrop } from '@app/shared/ui/file-drop/file-drop';
@@ -64,6 +72,7 @@ import {
   SegmentedToggle,
   SegmentedToggleOption,
 } from '@app/shared/ui/segmented-toggle/segmented-toggle';
+import { SizeReadout } from '@app/shared/ui/size-readout/size-readout';
 import { Slider } from '@app/shared/ui/slider/slider';
 
 import { LivePreview, LivePreviewClient } from './live-preview/live-preview-client';
@@ -160,6 +169,7 @@ const clampDimension = (n: number) =>
     PhotoCropper,
     Progress,
     SegmentedToggle,
+    SizeReadout,
     Slider,
   ],
   templateUrl: './converter.component.html',
@@ -208,6 +218,31 @@ export class ConverterComponent {
   protected readonly pixelArt = signal(false);
   /** The photo has a transparent background (which becomes empty cells). */
   private readonly transparentPhoto = signal(false);
+  /** Knitting: the knitter's gauge (unset means the craft's default). */
+  protected readonly stitchGauge = signal<number | undefined>(undefined);
+  protected readonly rowGauge = signal<number | undefined>(undefined);
+  /** Stitches and rows per 10 cm for crafts sized by gauge; null otherwise. */
+  protected readonly gauge = computed(() =>
+    gaugeFor(this.targetType(), { stitchGauge: this.stitchGauge(), rowGauge: this.rowGauge() }),
+  );
+  /**
+   * One cell's width / height. Knit stitches are wider than tall, so a photo
+   * needs more rows than its proportions alone suggest, or the knit comes
+   * out squashed.
+   */
+  protected readonly cellAspect = computed(() =>
+    cellAspectFor(this.targetType(), {
+      stitchGauge: this.stitchGauge(),
+      rowGauge: this.rowGauge(),
+    }),
+  );
+  /** Shown when the craft's colours are only a reference (knitting: any yarn). */
+  protected readonly paletteNote = computed(() => paletteNote(this.targetType()));
+  /** The pattern preview has one pixel per cell; stretch it back to the cells' shape. */
+  protected readonly previewAspect = computed(() => {
+    const preview = this.analysis()?.preview;
+    return preview ? (preview.width * this.cellAspect()) / preview.height : null;
+  });
   /** What one cell is, for the size labels: stitches, drills or beads. */
   protected readonly cellWord = computed(() => cellNoun(this.targetType()).toLowerCase());
   /** The chosen craft matches against a bead line, so the bead-line picker shows. */
@@ -449,11 +484,21 @@ export class ConverterComponent {
   setTargetType(type: PatternType): void {
     this.targetType.set(type);
     if (!this.ditherChosen) this.dither.set(defaultDither(type));
+    // Cell shape may differ between crafts (knit stitches), which changes the rows needed.
+    this.syncHeight();
     this.requestAnalysis();
   }
 
   setBeadCatalogue(id: string): void {
     this.beadCatalogueId.set(id);
+    this.requestAnalysis();
+  }
+
+  /** Knitting: stitches or rows per 10 cm from the knitter's swatch. */
+  setGauge(key: 'stitches' | 'rows', value: number): void {
+    if (!Number.isFinite(value) || value <= 0 || value > 100) return;
+    (key === 'stitches' ? this.stitchGauge : this.rowGauge).set(value);
+    this.syncHeight();
     this.requestAnalysis();
   }
 
@@ -471,7 +516,11 @@ export class ConverterComponent {
 
   setHeight(value: number): void {
     this.height.set(clampDimension(value));
-    if (this.keepProportions()) this.width.set(clampDimension(this.height() * this.photoAspect()));
+    if (this.keepProportions()) {
+      this.width.set(
+        clampDimension(widthForRows(this.height(), this.photoAspect(), this.cellAspect())),
+      );
+    }
     this.requestAnalysis();
   }
 
@@ -521,9 +570,16 @@ export class ConverterComponent {
     return working ? editedAspect(working.width, working.height, this.edits()) : 1;
   }
 
-  /** With "keep proportions" on, height follows width and the photo's shape. */
+  /**
+   * With "keep proportions" on, height follows width, the photo's shape and
+   * the cells' shape (rows = height in cm x rows per 10 cm / 10 for knitting).
+   */
   private syncHeight(): void {
-    if (this.keepProportions()) this.height.set(clampDimension(this.width() / this.photoAspect()));
+    if (this.keepProportions()) {
+      this.height.set(
+        clampDimension(rowsForWidth(this.width(), this.photoAspect(), this.cellAspect())),
+      );
+    }
   }
 
   // --- live preview ---------------------------------------------------------------
@@ -705,7 +761,13 @@ export class ConverterComponent {
       ...(this.pixelArt() ? { pixelArt: true } : {}),
       // Unset leaves it to the server: on for faces unless paint by number.
       ...(focusFaces !== null ? { subjectWeighting: focusFaces } : {}),
+      ...this.gaugeParams(),
     };
+  }
+
+  private gaugeParams(): Pick<AnalyzeImageParams, 'stitchGauge' | 'rowGauge'> {
+    const gauge = this.gauge();
+    return gauge ? { stitchGauge: gauge.stitches, rowGauge: gauge.rows } : {};
   }
 
   /**

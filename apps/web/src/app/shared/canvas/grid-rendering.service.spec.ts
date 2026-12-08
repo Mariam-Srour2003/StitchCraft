@@ -106,6 +106,36 @@ describe('GridRenderingService', () => {
     expect(paintedCell?.fillStyle).toBe('#FF0000');
   });
 
+  it('renderAll draws wider-than-tall cells when given a cell aspect (knit stitches)', () => {
+    const { ctx, fillRectCalls, clearRectCalls } = createMockCtx();
+    service.renderAll(ctx, baseParams({ mode: 'block', cellAspect: 1.5 }));
+
+    // 20px tall, 30px wide: the empty cell starts at x = 30.
+    expect(clearRectCalls[0]).toEqual({ x: 0, y: 0, w: 60, h: 20 });
+    expect(fillRectCalls.find((c) => c.x === 0 && c.y === 0)).toMatchObject({
+      w: 30,
+      h: 20,
+      fillStyle: '#FF0000',
+    });
+    expect(fillRectCalls.find((c) => c.x === 30 && c.y === 0)).toMatchObject({
+      w: 30,
+      h: 20,
+      fillStyle: theme.emptyCellFill,
+    });
+  });
+
+  it('renderCell repaints one wide cell at its scaled position', () => {
+    const { ctx, clearRectCalls } = createMockCtx();
+    service.renderCell(ctx, baseParams({ cellAspect: 1.4, cellSize: 10 }), 1, 0);
+    expect(clearRectCalls).toEqual([{ x: 14, y: 0, w: 14, h: 10 }]);
+  });
+
+  it('keeps square cells when no aspect is given', () => {
+    const { ctx, fillRectCalls } = createMockCtx();
+    service.renderAll(ctx, baseParams({ mode: 'block' }));
+    expect(fillRectCalls.find((c) => c.x === 0 && c.y === 0)).toMatchObject({ w: 20, h: 20 });
+  });
+
   it('renderAll fills an empty cell with the theme empty-cell color', () => {
     const { ctx, fillRectCalls } = createMockCtx();
     service.renderAll(ctx, baseParams({ mode: 'block' }));

@@ -38,6 +38,10 @@ export interface ConversionParams {
    * craft whose profile focuses on faces by default (all but paint by number).
    */
   subjectWeighting?: boolean;
+  /** Knitting only: stitches per 10 cm, remembered on the pattern so its finished size is right. */
+  stitchGauge?: number;
+  /** Knitting only: rows per 10 cm. */
+  rowGauge?: number;
 }
 
 export interface ConversionJob {

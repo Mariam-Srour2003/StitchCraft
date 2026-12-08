@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map, startWith } from 'rxjs';
 
 import { BEAD_CATALOGUES, craftProfile, DEFAULT_BEAD_CATALOGUE_ID } from '@hobbygrid/color';
-import { Pattern, PatternType, Project } from '@hobbygrid/types';
+import { KnitMethod, Pattern, PatternType, Project } from '@hobbygrid/types';
 
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
@@ -80,6 +80,16 @@ export class ProjectsListComponent {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1), Validators.max(200)],
     }),
+    // Knitting: the gauge swatch (stitches and rows per 10 cm) and flat or in the round.
+    stitchGauge: new FormControl(craftProfile('knit_colorwork').defaultGauge?.stitches ?? 20, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(1), Validators.max(100)],
+    }),
+    rowGauge: new FormControl(craftProfile('knit_colorwork').defaultGauge?.rows ?? 28, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(1), Validators.max(100)],
+    }),
+    knitMethod: new FormControl<KnitMethod>('flat', { nonNullable: true }),
   });
 
   protected readonly beadLines = BEAD_CATALOGUES;
@@ -145,9 +155,25 @@ export class ProjectsListComponent {
     const projectId = this.newPatternProjectId();
     if (!projectId || this.newPatternForm.invalid) return;
 
-    const { name, type, width, height, fabricCount, drillSizeMm, beadCatalogueId, boardPegs } =
-      this.newPatternForm.getRawValue();
-    const meta = sizingMeta(type, { fabricCount, drillSizeMm }, { beadCatalogueId, boardPegs });
+    const {
+      name,
+      type,
+      width,
+      height,
+      fabricCount,
+      drillSizeMm,
+      beadCatalogueId,
+      boardPegs,
+      stitchGauge,
+      rowGauge,
+      knitMethod,
+    } = this.newPatternForm.getRawValue();
+    const meta = sizingMeta(
+      type,
+      { fabricCount, drillSizeMm },
+      { beadCatalogueId, boardPegs },
+      { stitchGauge, rowGauge, knitMethod },
+    );
     const pattern = await firstValueFrom(
       this.patternsApi.create({ projectId, name, type, width, height, meta }),
     );

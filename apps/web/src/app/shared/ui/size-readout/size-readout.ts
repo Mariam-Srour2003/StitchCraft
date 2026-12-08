@@ -24,6 +24,8 @@ export class SizeReadout {
   readonly unitSize = input.required<number>();
   /** Fuse beads: pegs along one side of the pegboard, to show how many boards the design needs. */
   readonly boardPegs = input<number | null>(null);
+  /** Knitting: rows per 10 cm (`unitSize` is then stitches per 10 cm). */
+  readonly rowGauge = input<number | null>(null);
 
   protected readonly noun = computed(() => cellNoun(this.type()).toLowerCase());
 
@@ -35,7 +37,7 @@ export class SizeReadout {
   });
 
   protected readonly size = computed(() =>
-    computeFinishedSize(this.type(), this.width(), this.height(), this.unitSize()),
+    computeFinishedSize(this.type(), this.width(), this.height(), this.unitSize(), this.rowGauge()),
   );
 
   protected readonly unitLabel = computed(() => {
@@ -46,6 +48,8 @@ export class SizeReadout {
         return `${this.unitSize()}mm beads`;
       case 'fabric-count':
         return `${this.unitSize()}-count Aida`;
+      case 'gauge':
+        return `${this.unitSize()} sts × ${this.rowGauge() ?? this.unitSize()} rows per 10 cm`;
     }
   });
 }

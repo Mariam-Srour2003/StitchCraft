@@ -133,6 +133,8 @@ export function mirrorPointX(x: number, width: number, mirrored: boolean): numbe
  * outside the grid bounds. With `mirrored`, the canvas shows the pattern
  * flipped left-right, so the column under the pointer is mapped back to the
  * pattern's own column. Pure so it's testable without a real canvas/DOM.
+ * `cellSize` is a cell's height; with a `cellAspect` other than 1 (knit
+ * stitches, wider than tall) a cell is `cellSize * cellAspect` wide.
  */
 export function pixelToCell(
   px: number,
@@ -141,8 +143,9 @@ export function pixelToCell(
   width: number,
   height: number,
   mirrored = false,
+  cellAspect = 1,
 ): CellPosition | null {
-  const screenX = Math.floor(px / cellSize);
+  const screenX = Math.floor(px / (cellSize * cellAspect));
   const y = Math.floor(py / cellSize);
   if (screenX < 0 || y < 0 || screenX >= width || y >= height) return null;
   return { x: mirrorColumn(screenX, width, mirrored), y };

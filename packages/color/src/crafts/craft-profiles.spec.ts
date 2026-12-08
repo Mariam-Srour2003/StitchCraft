@@ -62,4 +62,41 @@ describe('craft profiles', () => {
   it('only fuse beads offer the mirrored (as ironed) view', () => {
     expect(PATTERN_TYPE_VALUES.filter((t) => craftProfile(t).mirrorView)).toEqual(['fuse_bead']);
   });
+
+  it('knitting colourwork: DMC as a colour reference, gauge sizing, yarn with no pack estimate', () => {
+    const p = craftProfile('knit_colorwork');
+    expect(p).toMatchObject({
+      label: 'Knitting colourwork',
+      shortLabel: 'Knitting',
+      cellNoun: 'Stitches',
+      sizing: 'gauge',
+      palette: 'dmc',
+      boardGuides: false,
+      partialStitches: false,
+      rowInstructions: true,
+    });
+    expect(p.paletteNote).toMatch(/colour reference.*any yarn/i);
+    expect(p.converter).toMatchObject({ defaultDither: 'none', placedPieceByPiece: false });
+    expect(p.shopping).toEqual({ group: 'yarns', unit: null, columnLabel: null });
+  });
+
+  it('knitting: stitches wider than tall, from a 20 sts x 28 rows per 10 cm gauge', () => {
+    const p = craftProfile('knit_colorwork');
+    expect(p.defaultGauge).toEqual({ stitches: 20, rows: 28 });
+    expect(p.cellAspect).toBeCloseTo(1.4);
+    expect(p.colorworkChecks).toEqual({ maxFloat: 5, maxColorsPerRow: 2 });
+  });
+
+  it('only knitting has non-square cells, gauge, row instructions and colourwork checks', () => {
+    const others = PATTERN_TYPE_VALUES.filter((t) => t !== 'knit_colorwork');
+    for (const type of others) {
+      expect(craftProfile(type)).toMatchObject({
+        cellAspect: 1,
+        defaultGauge: null,
+        rowInstructions: false,
+        colorworkChecks: null,
+        paletteNote: null,
+      });
+    }
+  });
 });

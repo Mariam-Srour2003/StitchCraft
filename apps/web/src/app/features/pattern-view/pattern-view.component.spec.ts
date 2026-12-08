@@ -118,4 +118,51 @@ describe('PatternViewComponent', () => {
     // The grid handed to the canvas is still the pattern's own, unflipped.
     expect(Array.from(canvas.grid()[0])).toEqual([0, 0, -1]);
   });
+
+  describe('knitting colourwork', () => {
+    const knit: Pattern = {
+      ...pattern,
+      type: 'knit_colorwork',
+      width: 4,
+      height: 2,
+      grid: encodeGrid([
+        [0, 1, 1, 1], // row 2
+        [0, 0, 0, 1], // row 1
+      ]),
+      meta: { createdFrom: 'blank', stitchGauge: 20, rowGauge: 28 },
+    };
+
+    it('writes the chart out row by row, flat by default, with a colour key', async () => {
+      const fixture = await setup(jest.fn().mockReturnValue(of(knit)));
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Row by row');
+      expect(text).toContain('Row 1 (RS): 1 B, 3 A');
+      expect(text).toContain('Row 2 (WS): 1 A, 3 B');
+      expect(text).toContain('DMC 310 — Black');
+      expect(fixture.componentInstance['cellAspect']()).toBeCloseTo(1.4);
+      expect(text).toContain('20 sts × 28 rows per 10 cm');
+    });
+
+    it('switches to rounds, all read right to left', async () => {
+      const fixture = await setup(jest.fn().mockReturnValue(of(knit)));
+      fixture.componentInstance['knitMethod'].set('round');
+      fixture.detectChanges();
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Round 1: 1 B, 3 A');
+      expect(text).toContain('Round 2: 3 B, 1 A');
+    });
+
+    it('starts in the round when the pattern says so', async () => {
+      const fixture = await setup(
+        jest.fn().mockReturnValue(of({ ...knit, meta: { ...knit.meta, knitMethod: 'round' } })),
+      );
+      expect(fixture.nativeElement.textContent).toContain('Round 1:');
+    });
+  });
+
+  it('has no row-by-row instructions for cross-stitch', async () => {
+    const fixture = await setup();
+    expect(fixture.nativeElement.textContent).not.toContain('Row by row');
+    expect(fixture.componentInstance['cellAspect']()).toBe(1);
+  });
 });

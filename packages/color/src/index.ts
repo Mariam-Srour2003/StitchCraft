@@ -8,6 +8,7 @@ export * from './dither/error-diffusion';
 export * from './beads';
 export * from './beads/substitutes';
 export * from './dmc';
+export * from './knitting/colorwork';
 export * from './match/nearest-color-index';
 export * from './match/nearest-dmc';
 export * from './materials/materials';

@@ -92,6 +92,7 @@
                 @if (analysis(); as result) {
                   <img
                     [src]="result.preview.dataUrl"
+                    [style.aspect-ratio]="previewAspect()"
                     [class.converter-page__stale]="analysisState() === 'loading'"
                     alt="Preview of the pattern in thread colours"
                   />
@@ -197,6 +198,41 @@
             </label>
           }
 
+          @if (paletteNote(); as note) {
+            <p class="converter-page__hint">{{ note }}</p>
+          }
+
+          @if (gauge(); as g) {
+            <div class="converter-page__dimensions">
+              <label class="converter-page__field">
+                <span>Stitches per 10 cm</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  step="0.5"
+                  [value]="g.stitches"
+                  (change)="setGauge('stitches', +$any($event.target).value)"
+                />
+              </label>
+              <label class="converter-page__field">
+                <span>Rows per 10 cm</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  step="0.5"
+                  [value]="g.rows"
+                  (change)="setGauge('rows', +$any($event.target).value)"
+                />
+              </label>
+            </div>
+            <small class="converter-page__hint"
+              >From your gauge swatch. Knit stitches are wider than they are tall, so the pattern
+              gets more rows than stitches to keep the picture in proportion.</small
+            >
+          }
+
           <div class="converter-page__dimensions">
             <label class="converter-page__field">
               <span>Width ({{ cellWord() }})</span>
@@ -227,6 +263,15 @@
             />
             Keep the photo's proportions
           </label>
+          @if (gauge(); as g) {
+            <sc-size-readout
+              [type]="targetType()"
+              [width]="width()"
+              [height]="height()"
+              [unitSize]="g.stitches"
+              [rowGauge]="g.rows"
+            />
+          }
 
           <sc-slider
             label="Colors"

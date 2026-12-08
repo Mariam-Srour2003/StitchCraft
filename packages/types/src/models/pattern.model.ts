@@ -3,7 +3,8 @@ import type { EncodedRow } from './grid';
 import type { PartialStitch } from './partial-stitch';
 import type { PaletteEntry } from './palette.model';
 
-export type PatternType = 'cross_stitch' | 'color_by_number' | 'diamond' | 'fuse_bead';
+export type PatternType =
+  'cross_stitch' | 'color_by_number' | 'diamond' | 'fuse_bead' | 'knit_colorwork';
 
 /** Every pattern type, in the order screens list them. */
 export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
@@ -11,7 +12,11 @@ export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
   'color_by_number',
   'diamond',
   'fuse_bead',
+  'knit_colorwork',
 ];
+
+/** How a knitted piece is worked: back and forth in rows, or in rounds on circular needles. */
+export type KnitMethod = 'flat' | 'round';
 
 /** Pegs along one side of a standard square pegboard for 5 mm beads (29 x 29). */
 export const DEFAULT_BOARD_PEGS = 29;
@@ -25,6 +30,14 @@ export interface PatternMeta {
   beadCatalogueId?: string;
   /** Fuse beads only: pegs along one side of the square pegboard the design is split across. */
   boardPegs?: number;
+  /** Knitting only: stitches per 10 cm in the knitter's gauge swatch. */
+  stitchGauge?: number;
+  /** Knitting only: rows per 10 cm in the knitter's gauge swatch. */
+  rowGauge?: number;
+  /** Knitting only: flat (rows turned at each end) or in the round. Absent means flat. */
+  knitMethod?: KnitMethod;
+  /** Knitting only: the longest float (stitches carried behind the work) before warning. */
+  maxFloat?: number;
   createdFrom: 'blank' | 'conversion';
   sourceConversionJobId?: string;
   /** What the converter's cleanup step changed, for patterns made from a photo. */
