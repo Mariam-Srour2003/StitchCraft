@@ -113,6 +113,8 @@ export interface ConfettiRenderParams {
   map: ConfettiMap | null;
   /** An area to outline, e.g. the one picked from the worst-areas list. */
   focus?: CellArea | null;
+  /** One cell's width / height, as in GridRenderParams (knit stitches are wider than tall). */
+  cellAspect?: number;
 }
 
 /**
@@ -511,8 +513,10 @@ export class GridRenderingService {
    * the focused area outlined.
    */
   renderConfetti(ctx: CanvasRenderingContext2D, params: ConfettiRenderParams): void {
-    const { width, height, cellSize, theme, map, focus } = params;
-    ctx.clearRect(0, 0, width * cellSize, height * cellSize);
+    const { width, height, theme, map, focus } = params;
+    const { cw, ch } = cellBox(params);
+    const cellSize = Math.min(cw, ch);
+    ctx.clearRect(0, 0, width * cw, height * ch);
 
     if (map && map.width === width && map.height === height) {
       const steps = theme.confettiHeat;
@@ -520,23 +524,17 @@ export class GridRenderingService {
         const step = confettiHeatStep(block.density);
         if (step < 0) continue;
         ctx.fillStyle = steps[Math.min(step, steps.length - 1)];
-        ctx.fillRect(
-          block.x * cellSize,
-          block.y * cellSize,
-          block.width * cellSize,
-          block.height * cellSize,
-        );
+        ctx.fillRect(block.x * cw, block.y * ch, block.width * cw, block.height * ch);
       }
 
       if (map.count > 0) {
         // One path for every dot, so thousands of them cost one fill and one stroke.
         const radius = Math.max(1.5, cellSize * 0.22);
-        const half = cellSize / 2;
         ctx.beginPath();
         for (let i = 0; i < map.lone.length; i++) {
           if (map.lone[i] === 0) continue;
-          const cx = (i % width) * cellSize + half;
-          const cy = Math.floor(i / width) * cellSize + half;
+          const cx = (i % width) * cw + cw / 2;
+          const cy = Math.floor(i / width) * ch + ch / 2;
           ctx.moveTo(cx + radius, cy);
           ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         }
@@ -554,10 +552,10 @@ export class GridRenderingService {
       ctx.lineWidth = 3;
       ctx.setLineDash([6, 4]);
       ctx.strokeRect(
-        focus.x * cellSize + inset,
-        focus.y * cellSize + inset,
-        focus.width * cellSize - inset * 2,
-        focus.height * cellSize - inset * 2,
+        focus.x * cw + inset,
+        focus.y * ch + inset,
+        focus.width * cw - inset * 2,
+        focus.height * ch - inset * 2,
       );
       ctx.setLineDash([]);
     }

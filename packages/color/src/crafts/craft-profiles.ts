@@ -220,11 +220,13 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     view: { edit: 'block', read: 'block' },
     boardGuides: false,
     partialStitches: false,
+    mirrorView: false,
     converter: {
       defaultDither: 'none',
       allowsDither: true,
       placedPieceByPiece: false,
       paintRegions: false,
+      focusFacesByDefault: true,
     },
     shopping: { group: 'yarns', unit: null, columnLabel: null },
   },

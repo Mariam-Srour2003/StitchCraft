@@ -294,6 +294,7 @@ export class GridCanvas {
       const width = this.width();
       const height = this.height();
       const cellSize = this.cellSize();
+      const cellAspect = this.cellAspect();
       const map = this.confettiOverlay();
       const focus = this.focusArea();
       const theme = this.resolvedTheme();
@@ -302,13 +303,21 @@ export class GridCanvas {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       const dpr = Math.max(1, Math.min(3, globalThis.devicePixelRatio || 1));
-      const bitmapWidth = Math.round(width * cellSize * dpr);
+      const bitmapWidth = Math.round(width * cellSize * cellAspect * dpr);
       const bitmapHeight = Math.round(height * cellSize * dpr);
       if (canvas.width !== bitmapWidth) canvas.width = bitmapWidth;
       if (canvas.height !== bitmapHeight) canvas.height = bitmapHeight;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      this.renderer.renderConfetti(ctx, { width, height, cellSize, theme, map, focus });
+      this.renderer.renderConfetti(ctx, {
+        width,
+        height,
+        cellSize,
+        cellAspect,
+        theme,
+        map,
+        focus,
+      });
     });
   }
 
@@ -319,9 +328,8 @@ export class GridCanvas {
    */
   scrollToCell(x: number, y: number): void {
     const scroller = this.scrollerRef().nativeElement;
-    const cellSize = this.cellSize();
-    const left = Math.max(0, x * cellSize - scroller.clientWidth / 2);
-    const top = Math.max(0, y * cellSize - scroller.clientHeight / 2);
+    const left = Math.max(0, x * this.cellWidth() - scroller.clientWidth / 2);
+    const top = Math.max(0, y * this.cellSize() - scroller.clientHeight / 2);
     if (typeof scroller.scrollTo === 'function') {
       scroller.scrollTo({ left, top, behavior: 'smooth' });
     } else {
