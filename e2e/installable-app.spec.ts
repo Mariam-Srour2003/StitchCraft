@@ -16,7 +16,8 @@ import type { Pattern, User } from '@hobbygrid/types';
  *   npx nx run web:build
  *   E2E_BASE_URL=http://localhost:4521 npx playwright test e2e/installable-app.spec.ts
  *
- * Runs in Playwright's bundled Chromium, which has service workers and the
+ * Runs in Playwright's bundled Chromium (full browser, new headless mode;
+ * `npx playwright install chromium`), which has service workers and the
  * same installability checks (read here through the DevTools protocol) as
  * Google Chrome. To run it in an installed Google Chrome instead:
  *
@@ -75,7 +76,10 @@ function mockApi(req: IncomingMessage, res: ServerResponse): void {
 let server: Server;
 
 test.use({
-  ...(process.env.E2E_BROWSER_CHANNEL ? { channel: process.env.E2E_BROWSER_CHANNEL } : {}),
+  // 'chromium' is Playwright's bundled full Chromium in new headless mode. The
+  // default headless shell doesn't report network emulation to the page
+  // (navigator.onLine stays true, no 'offline' event), so the offline test fails there.
+  channel: process.env.E2E_BROWSER_CHANNEL || 'chromium',
   baseURL: ORIGIN,
   serviceWorkers: 'allow',
 });
