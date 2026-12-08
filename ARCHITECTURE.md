@@ -126,9 +126,23 @@ packages, `@hobbygrid/*`, `@app/*`, then `./local`.
   (`pattern_reports`, unique per reporter). At `REPORT_HIDE_THRESHOLD` (3)
   open reports the listing gets `hiddenAt` and drops out of the gallery
   pending review; republishing does not clear it while those reports are
-  open. The share link itself keeps working. Resolving reports
-  (`status` → dismissed/actioned, clearing `hiddenAt`) has no endpoint yet
-  because there is no admin role.
+  open. The share link itself keeps working.
+- **Roles**: `users.role` is `user`, `moderator` or `admin`. No endpoint or
+  DTO can set it (granted with SQL, or `ADMIN_EMAILS` promoting existing
+  accounts at start-up). `@Roles()` + `RolesGuard` (after `JwtAuthGuard`)
+  protect routes; the guard reads the role from the database on each request
+  rather than from the JWT, so demotions apply immediately. The web app only
+  uses `User.role` to show the Moderation link and guard `/moderation`.
+- **Review queue** (`/api/moderation`, moderators and admins): open reports
+  grouped by pattern, oldest open report first, keyset-paged on
+  (oldest open report, pattern id). Resolving records `resolvedAt`,
+  `resolvedById`, an optional note and whether the link was revoked on each
+  report. _Dismissed_ closes the chosen (or all) open reports and recomputes
+  visibility with the same threshold: the listing comes back once fewer than
+  3 stay open. _Removed_ marks every open report `actioned`, deletes the
+  listing and sets `patterns.galleryRemovedAt`, which stops the owner from
+  republishing; the share link keeps working unless the moderator also
+  revokes it. Undoing a removal is an SQL change for now.
 
 ## Testing
 

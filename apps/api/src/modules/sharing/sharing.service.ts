@@ -40,6 +40,7 @@ type ListingRow = GalleryListingRow & { id: string };
 type OwnedPatternRow = SharedPatternRow & {
   id: string;
   sharedAt: Date | null;
+  galleryRemovedAt?: Date | null;
   project: { userId: string };
   galleryListing: ListingRow | null;
 };
@@ -96,6 +97,11 @@ export class SharingService {
       );
     }
     let pattern = await this.getOwned(userId, patternId);
+    if (pattern.galleryRemovedAt) {
+      throw new ForbiddenException(
+        'A moderator removed this pattern from the gallery, so it cannot be published again',
+      );
+    }
     if (!pattern.shareToken) pattern = await this.assignNewToken(pattern);
 
     // Re-publishing does not clear a hide: if enough reports are still open,

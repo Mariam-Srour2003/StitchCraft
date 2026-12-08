@@ -137,6 +137,27 @@ secrets, CORS origin, local storage path, optional AI service URL).
 `docker-compose.yml` sets these directly for containerized services;
 `.env` is only read when running `apps/api` on the host.
 
+## Moderators and admins
+
+Every account starts as `user`. `moderator` and `admin` accounts get a
+**Moderation** link and the `/moderation` review queue (both roles can do
+the same things there today). There is deliberately no API for changing a
+role, so nobody can promote themselves. Grant one with SQL:
+
+```sh
+psql "$DATABASE_URL" -c "UPDATE users SET role = 'moderator' WHERE email = 'someone@example.com';"
+# back to normal:  ... SET role = 'user' ...
+```
+
+Or, for bootstrapping the first admin, list addresses in `ADMIN_EMAILS`
+(comma-separated). When the API starts it promotes those **existing**
+accounts to admin; it never creates accounts, never promotes at sign-up or
+sign-in (emails are not verified, so that would let anyone who registers a
+listed address first become admin), and never demotes - removing an address
+later leaves the account an admin until you change it with SQL. The role is
+checked against the database on every moderation request, so a change
+takes effect immediately; the web app picks it up on the next page load.
+
 ## What's implemented
 
 Everything in PLAN.md's milestone list (M0-M12) is built. How the code is

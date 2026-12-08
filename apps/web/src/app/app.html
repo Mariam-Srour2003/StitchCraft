@@ -12,6 +12,12 @@
         >{{ link.label }}</a
       >
       }
+      <!-- Only a convenience: the API refuses moderation requests from other roles. -->
+      @if (authStore.isModerator()) {
+      <a routerLink="/moderation" routerLinkActive="app-shell__link--active" class="app-shell__link"
+        >Moderation</a
+      >
+      }
     </nav>
     <div class="app-shell__account">
       @if (authStore.isAuthenticated()) {

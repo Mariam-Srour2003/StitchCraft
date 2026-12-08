@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { AuthResponse, LoginDto, RegisterDto, User } from '@hobbygrid/types';
+import { AuthResponse, canModerate, LoginDto, RegisterDto, User } from '@hobbygrid/types';
 
 import { ApiClient } from '@app/core/api/api-client.service';
 
@@ -20,6 +20,11 @@ export class AuthStore {
 
   readonly currentUser = this.currentUserSignal.asReadonly();
   readonly isAuthenticated = computed(() => this.currentUserSignal() !== null);
+  /**
+   * Whether to show moderation tools. Only a UI hint: the API checks the
+   * role from the database on every moderation request.
+   */
+  readonly isModerator = computed(() => canModerate(this.currentUserSignal()?.role));
 
   async register(dto: RegisterDto): Promise<void> {
     const response = await firstValueFrom(this.api.post<AuthResponse>('/auth/register', dto));
