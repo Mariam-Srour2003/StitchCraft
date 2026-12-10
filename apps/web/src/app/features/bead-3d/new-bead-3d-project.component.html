@@ -1,0 +1,154 @@
+<div class="b3d-page">
+  <a routerLink="/projects" class="b3d-page__back">← Projects</a>
+  <h1>New 3D bead project</h1>
+  <p class="b3d-page__lede">
+    Build a box, a house or a standing ornament from flat fused pieces. Pick a template and its size
+    in beads; each piece becomes its own pattern, sized so the joints fit.
+  </p>
+
+  <div class="b3d-page__columns">
+    <form class="b3d-form" (submit)="$event.preventDefault(); create()">
+      <fieldset class="b3d-form__templates">
+        <legend>Template</legend>
+        @for (t of templates; track t.id) {
+          <label
+            class="b3d-form__template"
+            [class.b3d-form__template--active]="t.id === template().id"
+          >
+            <input
+              type="radio"
+              name="template"
+              [value]="t.id"
+              [checked]="t.id === template().id"
+              (change)="selectTemplate(t.id)"
+            />
+            <strong>{{ t.label }}</strong>
+            <span>{{ t.description }}</span>
+          </label>
+        }
+      </fieldset>
+
+      <label>
+        Project name
+        <input type="text" [value]="name()" (input)="name.set($any($event.target).value)" />
+      </label>
+
+      <div class="b3d-form__params">
+        @for (field of template().fields; track field.key) {
+          @switch (field.kind) {
+            @case ('number') {
+              <label>
+                {{ field.label }} (beads)
+                <input
+                  type="number"
+                  [attr.min]="field.min"
+                  [attr.max]="field.max"
+                  [value]="param(field)"
+                  [attr.data-param]="field.key"
+                  (input)="setParam(field, $any($event.target).value)"
+                />
+              </label>
+            }
+            @case ('boolean') {
+              <label class="b3d-form__check">
+                <input
+                  type="checkbox"
+                  [checked]="param(field)"
+                  [attr.data-param]="field.key"
+                  (change)="setParam(field, $any($event.target).checked)"
+                />
+                {{ field.label }}
+              </label>
+            }
+            @case ('shape') {
+              <label>
+                {{ field.label }}
+                <select
+                  [value]="param(field)"
+                  (change)="setParam(field, $any($event.target).value)"
+                >
+                  <option value="tree">Tree</option>
+                  <option value="rectangle">Rectangle</option>
+                </select>
+              </label>
+            }
+          }
+        }
+      </div>
+
+      <label>
+        Bead line
+        <select [value]="beadCatalogueId()" (change)="setBeadLine($any($event.target).value)">
+          @for (line of beadLines; track line.id) {
+            <option [value]="line.id">{{ line.line }} ({{ line.beadSizeMm }} mm)</option>
+          }
+        </select>
+      </label>
+
+      @if (problem(); as p) {
+        <p class="b3d-form__problem" role="alert">Check the size: {{ p }}.</p>
+      } @else {
+        <h2>Pieces and colours</h2>
+        <table class="b3d-table">
+          <thead>
+            <tr>
+              <th>Piece</th>
+              <th>Size</th>
+              <th>Beads</th>
+              <th>Colour</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of pieces(); track p.piece.id) {
+              <tr [attr.data-piece]="p.piece.id">
+                <td>
+                  {{ p.label }}
+                  <div class="b3d-table__note">{{ p.piece.role }}</div>
+                </td>
+                <td>{{ p.piece.width }} × {{ p.piece.height }}</td>
+                <td>{{ p.beads * p.piece.quantity }}</td>
+                <td>
+                  <span class="b3d-swatch" [style.background]="p.color.hex"></span>
+                  <select
+                    [attr.aria-label]="'Colour for ' + p.label"
+                    (change)="setFill(p.piece.id, $any($event.target).value)"
+                  >
+                    @for (c of colors(); track c.code) {
+                      <option [value]="c.code" [selected]="c.code === p.color.code">
+                        {{ c.code }} {{ c.name }}
+                      </option>
+                    }
+                  </select>
+                </td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2">Total</td>
+              <td>{{ totalBeads() }}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+        <p class="b3d-page__note">
+          Each piece starts in one colour. After creating the project you can draw on any piece in
+          the editor, or fill a piece from a photo.
+        </p>
+      }
+
+      @if (error(); as e) {
+        <p class="b3d-form__problem" role="alert">{{ e }}</p>
+      }
+      <sc-button type="submit" [disabled]="!!problem() || saving() || !name().trim()">
+        {{ saving() ? 'Creating…' : 'Create project' }}
+      </sc-button>
+    </form>
+
+    @if (!problem()) {
+      <aside class="b3d-page__preview">
+        <sc-bead-3d-preview [spec]="spec()" [pieces]="previewPieces()" [size]="340" />
+      </aside>
+    }
+  </div>
+</div>

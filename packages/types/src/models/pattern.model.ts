@@ -1,4 +1,5 @@
 import type { Backstitch } from './backstitch';
+import type { Bead3dPieceMeta } from './bead-3d';
 import type { EncodedRow } from './grid';
 import type { PartialStitch } from './partial-stitch';
 import type { PaletteEntry } from './palette.model';
@@ -43,6 +44,8 @@ export interface PatternMeta {
   backstitches?: Backstitch[];
   /** Half and quarter stitches. Optional; absent means none. */
   partialStitches?: PartialStitch[];
+  /** Fuse beads only: this pattern is one flat piece of a 3D project (box, house, ornament). */
+  piece3d?: Bead3dPieceMeta;
 }
 
 export interface Pattern {

@@ -11,6 +11,7 @@
       />
       <sc-button type="submit" [disabled]="createForm.invalid">Create project</sc-button>
     </form>
+    <a class="projects-page__new-3d" routerLink="/projects/new-3d">New 3D bead project</a>
   </header>
 
   @if (loading()) {
@@ -29,6 +30,11 @@
               {{ project.name }}
             </button>
             <span class="projects-page__count">{{ project.patternIds.length }} pattern(s)</span>
+            @if (project.bead3d) {
+              <a class="projects-page__3d" [routerLink]="['/projects', project.id, '3d']"
+                >3D view &amp; guide</a
+              >
+            }
             <sc-button variant="secondary" (pressed)="openNewPattern(project.id)"
               >New pattern</sc-button
             >

@@ -1,8 +1,24 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
-import { Project } from '@hobbygrid/types';
+import {
+  buildBead3dPieces,
+  defaultBoardPegs,
+  DEFAULT_BEAD_CATALOGUE_ID,
+  findBead3dSpecProblem,
+  findBeadCatalogue,
+  pieceLabel,
+  piecePatternContent,
+  suggestedBeadColor,
+} from '@hobbygrid/color';
+import { Bead3dPieceMeta, PatternMeta, Project } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
+import { CreateBead3dProjectDto } from './dto/create-bead-3d-project.dto';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { toProjectDto } from './projects.mapper';
@@ -28,6 +44,73 @@ export class ProjectsService {
   async create(userId: string, dto: CreateProjectDto): Promise<Project> {
     const project = await this.prisma.project.create({
       data: { userId, name: dto.name },
+      include: { patterns: true },
+    });
+    return toProjectDto(project);
+  }
+
+  /**
+   * Creates a project from a 3D template with one fuse-bead pattern per
+   * distinct flat piece, named with its quantity ("Wall A (×2)") and filled
+   * in one colour - the user's pick for that piece, or the template's
+   * suggestion matched to the bead line - so the outline, doorway and slots
+   * show in the editor. The template is stored on every piece's meta, so no
+   * schema change is needed. Project and patterns are created in one write.
+   */
+  async createBead3d(userId: string, dto: CreateBead3dProjectDto): Promise<Project> {
+    const problem = findBead3dSpecProblem(dto.spec);
+    if (problem) throw new BadRequestException(`Invalid 3D template: ${problem}`);
+    const catalogue = findBeadCatalogue(dto.beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID);
+    if (!catalogue) throw new BadRequestException('Unknown bead line');
+    const pieces = buildBead3dPieces(dto.spec);
+
+    const fills = dto.fills ?? {};
+    for (const [pieceId, code] of Object.entries(fills)) {
+      if (!pieces.some((p) => p.id === pieceId)) {
+        throw new BadRequestException(
+          `The ${dto.spec.templateId} template has no piece ${pieceId}`,
+        );
+      }
+      if (!catalogue.colors.some((c) => c.code === code)) {
+        throw new BadRequestException(`${catalogue.line} has no colour ${String(code)}`);
+      }
+    }
+
+    const boardPegs = dto.boardPegs ?? defaultBoardPegs(catalogue.beadSizeMm);
+    const project = await this.prisma.project.create({
+      data: {
+        userId,
+        name: dto.name,
+        patterns: {
+          create: pieces.map((piece, order) => {
+            const color =
+              catalogue.colors.find((c) => c.code === fills[piece.id]) ??
+              suggestedBeadColor(piece, catalogue);
+            const { palette, grid } = piecePatternContent(piece, color);
+            const piece3d: Bead3dPieceMeta = {
+              spec: dto.spec,
+              pieceId: piece.id,
+              quantity: piece.quantity,
+              order,
+            };
+            const meta: PatternMeta = {
+              createdFrom: 'blank',
+              beadCatalogueId: catalogue.id,
+              boardPegs,
+              piece3d,
+            };
+            return {
+              name: pieceLabel(piece),
+              type: 'fuse_bead' as const,
+              width: piece.width,
+              height: piece.height,
+              palette: palette as unknown as object[],
+              grid: grid as unknown as object,
+              meta: meta as unknown as object,
+            };
+          }),
+        },
+      },
       include: { patterns: true },
     });
     return toProjectDto(project);

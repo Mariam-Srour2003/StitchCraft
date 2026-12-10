@@ -4,6 +4,7 @@ export * from './crafts/craft-profiles';
 export * from './difference/ciede2000';
 export * from './dither/error-diffusion';
 export * from './beads';
+export * from './bead-3d';
 export * from './dmc';
 export * from './match/nearest-color-index';
 export * from './match/nearest-dmc';

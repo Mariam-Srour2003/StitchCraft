@@ -30,6 +30,33 @@ export const routes: Routes = [
       import('@app/features/projects/projects-list.component').then((m) => m.ProjectsListComponent),
   },
   {
+    path: 'projects/new-3d',
+    title: 'New 3D bead project · Hobbygrid',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('@app/features/bead-3d/new-bead-3d-project.component').then(
+        (m) => m.NewBead3dProjectComponent,
+      ),
+  },
+  {
+    path: 'projects/:id/3d',
+    title: '3D bead project · Hobbygrid',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('@app/features/bead-3d/bead-3d-project.component').then(
+        (m) => m.Bead3dProjectComponent,
+      ),
+  },
+  {
+    path: 'projects/:id/3d/guide',
+    title: 'Assembly guide · Hobbygrid',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('@app/features/bead-3d/assembly-guide.component').then(
+        (m) => m.AssemblyGuideComponent,
+      ),
+  },
+  {
     path: 'templates',
     title: 'Templates · Hobbygrid',
     loadComponent: () =>
