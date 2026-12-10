@@ -1,0 +1,177 @@
+<div class="simple-editor">
+  <div class="simple-editor__bar" role="toolbar" aria-label="Tools">
+    <div class="simple-editor__group" role="group" aria-label="Drawing tool">
+      @for (t of tools; track t.tool) {
+        <button
+          type="button"
+          class="simple-editor__button"
+          [class.simple-editor__button--on]="store.tool() === t.tool"
+          [attr.aria-pressed]="store.tool() === t.tool"
+          (click)="selectTool(t.tool)"
+        >
+          <span class="simple-editor__icon" aria-hidden="true">{{ t.icon }}</span>
+          {{ t.label }}
+        </button>
+      }
+    </div>
+    <div class="simple-editor__group" role="group" aria-label="Undo and redo">
+      <button
+        type="button"
+        class="simple-editor__button"
+        [disabled]="!store.canUndo()"
+        (click)="store.undo()"
+      >
+        <span class="simple-editor__icon" aria-hidden="true">↶</span>
+        Undo
+      </button>
+      <button
+        type="button"
+        class="simple-editor__button"
+        [disabled]="!store.canRedo()"
+        (click)="store.redo()"
+      >
+        <span class="simple-editor__icon" aria-hidden="true">↷</span>
+        Redo
+      </button>
+    </div>
+    <div class="simple-editor__group" role="group" aria-label="Zoom">
+      <button type="button" class="simple-editor__button" (click)="zoom(-1)">
+        <span class="simple-editor__icon" aria-hidden="true">−</span>
+        Smaller
+      </button>
+      <button type="button" class="simple-editor__button" (click)="zoom(1)">
+        <span class="simple-editor__icon" aria-hidden="true">+</span>
+        Bigger
+      </button>
+    </div>
+    <div class="simple-editor__group simple-editor__group--end">
+      <button
+        type="button"
+        class="simple-editor__button simple-editor__button--primary"
+        [disabled]="store.saving() || !store.dirty()"
+        (click)="store.save()"
+      >
+        {{ store.saving() ? 'Saving…' : store.dirty() ? 'Save' : 'Saved' }}
+      </button>
+      <button type="button" class="simple-editor__link-button" (click)="showAllTools.emit()">
+        Show all tools
+      </button>
+    </div>
+  </div>
+
+  <div class="simple-editor__body">
+    <div class="simple-editor__canvas-area">
+      <div
+        #canvasWrap
+        class="simple-editor__canvas"
+        tabindex="0"
+        role="group"
+        aria-label="Your pattern"
+        aria-describedby="simple-editor-canvas-help"
+        (focus)="onCanvasFocus()"
+        (blur)="onCanvasBlur()"
+        (keydown)="onCanvasKeydown($event)"
+      >
+        <sc-grid-canvas
+          [width]="store.width()"
+          [height]="store.height()"
+          [grid]="store.grid()"
+          [palette]="store.palette()"
+          [mode]="store.renderMode()"
+          [zoomPercent]="store.zoomPercent()"
+          [tool]="store.tool()"
+          [progress]="store.progress()"
+          [boldEvery]="boldEvery()"
+          [theme]="theme()"
+          (cellEdit)="store.applyTool($event.x, $event.y)"
+          (strokeEnd)="store.endStroke()"
+        />
+        @if (cursorShown() && cursorBox(); as box) {
+          <span
+            class="simple-editor__cursor"
+            aria-hidden="true"
+            [style.left.px]="box.left"
+            [style.top.px]="box.top"
+            [style.width.px]="box.size"
+            [style.height.px]="box.size"
+          ></span>
+        }
+      </div>
+      <p id="simple-editor-canvas-help" class="simple-editor__help">
+        Click or drag on the pattern. With a keyboard: arrow keys to move, Space to use the tool.
+      </p>
+      <p class="sc-visually-hidden" aria-live="polite">{{ announcement() }}</p>
+    </div>
+
+    <aside class="simple-editor__side">
+      <section class="simple-editor__panel" aria-labelledby="simple-progress-title">
+        <h2 id="simple-progress-title">Your progress</h2>
+        <sc-progress [value]="summary().percent" label="Finished" />
+        <p class="simple-editor__progress-text">
+          {{ summary().done }} of {{ summary().total }} {{ unitWord() }} finished ({{
+            summary().percent
+          }}%)
+        </p>
+        <div aria-live="polite">
+          @if (allDone()) {
+            <p class="simple-editor__celebrate">
+              <span class="simple-editor__celebrate-burst" aria-hidden="true">★</span>
+              <span><strong>You did it!</strong> Every colour is finished. Amazing work!</span>
+            </p>
+          }
+        </div>
+      </section>
+
+      <section class="simple-editor__panel" aria-labelledby="simple-colours-title">
+        <h2 id="simple-colours-title">Your colours</h2>
+        <p class="simple-editor__hint">
+          Pick a colour to paint with. Tick it when you've finished that colour.
+        </p>
+        <ul class="simple-editor__colours">
+          @for (colour of colours(); track colour.index) {
+            <li
+              class="simple-editor__colour"
+              [class.simple-editor__colour--selected]="
+                store.selectedPaletteIndex() === colour.index
+              "
+            >
+              <button
+                type="button"
+                class="simple-editor__swatch-button"
+                [attr.aria-pressed]="store.selectedPaletteIndex() === colour.index"
+                (click)="selectColour(colour.index)"
+              >
+                <span
+                  class="simple-editor__swatch"
+                  aria-hidden="true"
+                  [style.background]="colour.hex"
+                  [style.color]="colour.tickColor"
+                  >{{ store.selectedPaletteIndex() === colour.index ? '✎' : '' }}</span
+                >
+                <span class="simple-editor__colour-name">
+                  <span class="sc-visually-hidden">Paint with </span>{{ colour.name }}
+                </span>
+                <span class="simple-editor__colour-count">{{ colour.count }}</span>
+              </button>
+              <label class="simple-editor__done">
+                <input
+                  type="checkbox"
+                  [checked]="colour.finished"
+                  (change)="setFinished(colour.index, $any($event.target).checked)"
+                />
+                <span aria-hidden="true">Done</span>
+                <span class="sc-visually-hidden">{{ colour.name }} finished</span>
+              </label>
+            </li>
+          } @empty {
+            <li class="simple-editor__hint">No colours yet.</li>
+          }
+        </ul>
+      </section>
+
+      @if (hasHowTo()) {
+        <sc-how-to-card [type]="store.type()" />
+      }
+    </aside>
+  </div>
+</div>

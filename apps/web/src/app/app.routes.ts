@@ -80,7 +80,7 @@ export const routes: Routes = [
     title: 'Convert an image · Hobbygrid',
     canActivate: [authGuard],
     loadComponent: () =>
-      import('@app/features/converter/converter.component').then((m) => m.ConverterComponent),
+      import('@app/features/converter/converter-page').then((m) => m.ConverterPage),
   },
   {
     path: 'patterns/:id',

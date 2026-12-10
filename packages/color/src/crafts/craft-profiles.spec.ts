@@ -1,6 +1,6 @@
 import { PATTERN_TYPE_VALUES } from '@hobbygrid/types';
 
-import { CRAFT_PROFILES, craftProfile } from './craft-profiles';
+import { BEGINNER_CRAFTS, BEGINNER_SIZES, CRAFT_PROFILES, craftProfile } from './craft-profiles';
 
 describe('craft profiles', () => {
   it('has exactly one profile per pattern type, keyed by its own type', () => {
@@ -50,5 +50,32 @@ describe('craft profiles', () => {
       PATTERN_TYPE_VALUES.filter((t) => craftProfile(t)[key]);
     expect(with_('boardGuides')).toEqual(['fuse_bead']);
     expect(with_('partialStitches')).toEqual(['cross_stitch']);
+  });
+
+  describe('beginner mode', () => {
+    it('offers fuse beads, cross-stitch and diamond painting, easiest first', () => {
+      expect(BEGINNER_CRAFTS).toEqual(['fuse_bead', 'cross_stitch', 'diamond']);
+      expect(craftProfile('color_by_number').beginner).toBeUndefined();
+    });
+
+    it('has growing sizes, 8 to 12 colours and a 3-4 step how-to for each craft', () => {
+      for (const type of BEGINNER_CRAFTS) {
+        const beginner = craftProfile(type).beginner!;
+        const widths = BEGINNER_SIZES.map((size) => beginner.widths[size]);
+        expect([...widths].sort((a, b) => a - b)).toEqual(widths);
+        expect(new Set(widths).size).toBe(3);
+        expect(beginner.maxColors).toBeGreaterThanOrEqual(8);
+        expect(beginner.maxColors).toBeLessThanOrEqual(12);
+        expect(beginner.howTo.steps.length).toBeGreaterThanOrEqual(3);
+        expect(beginner.howTo.steps.length).toBeLessThanOrEqual(4);
+      }
+    });
+
+    it('fuse beads: one board, then two boards across; a grown-up irons', () => {
+      const beginner = craftProfile('fuse_bead').beginner!;
+      expect(beginner.widths.medium).toBe(29);
+      expect(beginner.widths.large).toBe(58);
+      expect(beginner.howTo.safety).toMatch(/grown-up should do the ironing/);
+    });
   });
 });
