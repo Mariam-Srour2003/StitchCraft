@@ -34,6 +34,10 @@ model User {
   comments       PatternComment[]
   commentReports CommentReport[] @relation("CommentReportReporter")
   resolvedCommentReports CommentReport[] @relation("CommentReportResolver")
+  challengeEntries  ChallengeEntry[] @relation("ChallengeEntrant")
+  authoredChallenges Challenge[]    @relation("ChallengeCreator")
+  hostedSals        StitchAlong[]
+  salParticipations SalParticipant[]
 
   @@map("users")
 }
@@ -100,6 +104,8 @@ model Pattern {
   reports        PatternReport[]
   likes          PatternLike[]
   comments       PatternComment[]
+  challengeEntries ChallengeEntry[]
+  stitchAlongs   StitchAlong[]
 
   @@index([projectId])
   @@map("patterns")
@@ -241,6 +247,145 @@ model CommentReport {
   @@index([commentId, status])
   @@index([status, createdAt])
   @@map("comment_reports")
+}
+
+/// A themed, time-boxed challenge set by a moderator or admin. Open from
+/// startsAt (inclusive) to endsAt (exclusive), both UTC; the API decides
+/// open/closed from its own clock. CHECKs keep endsAt after startsAt and
+/// maxEntriesPerUser in 1..10.
+model Challenge {
+  id                String        @id @default(uuid())
+  title             String
+  theme             String
+  description       String
+  /// Crafts that may enter; empty means any craft.
+  allowedCrafts     PatternType[] @default([])
+  maxEntriesPerUser Int           @default(1)
+  startsAt          DateTime
+  endsAt            DateTime
+  /// Null once the creating moderator's account is deleted; never shown publicly.
+  createdById       String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  createdBy User?            @relation("ChallengeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  entries   ChallengeEntry[]
+
+  @@index([startsAt])
+  @@index([endsAt])
+  @@map("challenges")
+}
+
+/// One gallery-published pattern entered in a challenge. A pattern enters a
+/// challenge once; a trigger (see the add_challenges_and_sals migration)
+/// refuses more than the challenge's maxEntriesPerUser per user.
+model ChallengeEntry {
+  id          String   @id @default(uuid())
+  challengeId String
+  patternId   String
+  userId      String
+  submittedAt DateTime @default(now())
+
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  pattern   Pattern   @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  user      User      @relation("ChallengeEntrant", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, patternId])
+  @@index([challengeId, submittedAt])
+  @@index([challengeId, userId])
+  @@index([userId])
+  @@index([patternId])
+  @@map("challenge_entries")
+}
+
+/// A stitch-along: a host shares one of their own patterns in parts (bands of
+/// rows of equal height), each unlocking on its own date.
+model StitchAlong {
+  id          String   @id @default(uuid())
+  hostId      String
+  patternId   String
+  title       String
+  description String?
+  /// How the host is credited; their account name is never shown.
+  creditName  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  host         User             @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  pattern      Pattern          @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  parts        SalPart[]
+  participants SalParticipant[]
+  updates      SalHostUpdate[]
+
+  @@index([hostId])
+  @@index([patternId])
+  @@index([createdAt])
+  @@map("stitch_alongs")
+}
+
+/// One part of a stitch-along: chart rows [rowStart, rowEnd), unlocking at
+/// unlocksAt (UTC). A trigger keeps unlock dates in part order.
+model SalPart {
+  id        String   @id @default(uuid())
+  salId     String
+  index     Int
+  rowStart  Int
+  rowEnd    Int
+  unlocksAt DateTime
+
+  sal      StitchAlong       @relation(fields: [salId], references: [id], onDelete: Cascade)
+  progress SalPartProgress[]
+
+  @@unique([salId, index])
+  @@unique([id, salId])
+  @@index([salId, unlocksAt])
+  @@map("sal_parts")
+}
+
+/// Someone who joined a stitch-along. Leaving deletes the row and, through
+/// the foreign key, all of their progress.
+model SalParticipant {
+  salId    String
+  userId   String
+  /// Opt-in: show their display name next to the parts they finished.
+  showName Boolean  @default(false)
+  joinedAt DateTime @default(now())
+
+  sal      StitchAlong       @relation(fields: [salId], references: [id], onDelete: Cascade)
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  progress SalPartProgress[]
+
+  @@id([salId, userId])
+  @@index([userId])
+  @@map("sal_participants")
+}
+
+/// A participant's "done" tick on one part.
+model SalPartProgress {
+  partId String
+  salId  String
+  userId String
+  doneAt DateTime @default(now())
+
+  part        SalPart        @relation(fields: [partId, salId], references: [id, salId], onDelete: Cascade)
+  participant SalParticipant @relation(fields: [salId, userId], references: [salId, userId], onDelete: Cascade)
+
+  @@id([partId, userId])
+  @@index([salId, userId])
+  @@map("sal_part_progress")
+}
+
+/// A host's short plain-text post on the stitch-along page (comment rules).
+model SalHostUpdate {
+  id        String   @id @default(uuid())
+  salId     String
+  body      String
+  createdAt DateTime @default(now())
+
+  sal StitchAlong @relation(fields: [salId], references: [id], onDelete: Cascade)
+
+  @@index([salId, createdAt])
+  @@map("sal_updates")
 }
 
 enum PaletteKind {
