@@ -2,12 +2,13 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { findDmcByCode } from '@stitchcraft/color';
-import type { Pattern } from '@stitchcraft/types';
-import { encodeGrid } from '@stitchcraft/types';
+import { findDmcByCode } from '@hobbygrid/color';
+import type { Pattern } from '@hobbygrid/types';
+import { encodeGrid } from '@hobbygrid/types';
 
 import { AuthStore } from '@app/core/auth/auth.store';
 import { PatternLibraryService } from '@app/data-access/pattern-library.service';
+import { SettingsStore } from '@app/core/settings/settings.store';
 import { StashStore } from '@app/data-access/stash.store';
 
 import { ShoppingComponent } from './shopping.component';
@@ -98,5 +99,50 @@ describe('ShoppingComponent', () => {
     expect(fixture.componentInstance['list']().threads).toEqual([]);
     fixture.componentInstance.selectAll(true);
     expect(fixture.componentInstance['selected']().size).toBe(2);
+  });
+
+  it('offers buy links that open shop searches in a new tab, safely', async () => {
+    const fixture = await setup();
+    TestBed.inject(SettingsStore).update({ shopRegion: 'US' });
+    fixture.detectChanges();
+    const links = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+        '.shopping__buy a',
+      ),
+    ];
+    expect(links.map((a) => a.href)).toContain('https://www.target.com/s/DMC+310+floss');
+    expect(links.map((a) => a.href)).toContain('https://www.etsy.com/market/dmc_321_floss');
+    for (const a of links) {
+      expect(a.target).toBe('_blank');
+      expect(a.rel).toBe('noopener noreferrer');
+    }
+    expect(fixture.nativeElement.textContent).toContain("doesn't endorse");
+  });
+
+  it('follows the region setting', async () => {
+    const fixture = await setup();
+    TestBed.inject(SettingsStore).update({ shopRegion: 'UK' });
+    fixture.detectChanges();
+    const shops = fixture.componentInstance['buyLinks']()
+      .get('310')!
+      .map((l) => l.shop.id);
+    expect(shops).toEqual(['ebay-uk', 'pricespy-uk', 'etsy']);
+  });
+
+  it('marks stash-covered threads and copies an order list without them by default', async () => {
+    const fixture = await setup();
+    TestBed.inject(StashStore).add('310', 3);
+    fixture.componentInstance['hideOwned'].set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.shopping__stash')).toHaveLength(1);
+
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await fixture.componentInstance.copyOrderList();
+    expect(writeText).toHaveBeenLastCalledWith('DMC 321 Red, 1 skein\n');
+
+    fixture.componentInstance['includeCovered'].set(true);
+    await fixture.componentInstance.copyOrderList();
+    expect(writeText).toHaveBeenLastCalledWith('DMC 310 Black, 1 skein\nDMC 321 Red, 1 skein\n');
   });
 });

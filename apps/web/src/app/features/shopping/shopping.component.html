@@ -8,6 +8,9 @@
       </p>
     </div>
     <div class="sc-actions sc-no-print">
+      <sc-button variant="secondary" (pressed)="copyOrderList()" [disabled]="!orderText()">{{
+        orderCopied() ? 'Order list copied' : 'Copy order list'
+      }}</sc-button>
       <sc-button variant="secondary" (pressed)="copy()">{{
         copied() ? 'Copied' : 'Copy as text'
       }}</sc-button>
@@ -79,6 +82,49 @@
           }
         </section>
 
+        <section class="sc-card sc-no-print shopping__order" aria-label="Where to buy">
+          <div class="shopping__section-head">
+            <h2>Where to buy</h2>
+            <label class="shopping__toggle">
+              <input
+                type="checkbox"
+                [checked]="includeCovered()"
+                (change)="includeCovered.set($any($event.target).checked); orderCopied.set(false)"
+              />
+              Include colors already in my stash
+            </label>
+          </div>
+          <p class="sc-muted shopping__note">
+            "Buy" links open a search for that color at shops in
+            {{ regionLabels[settings.shopRegion()] }}
+            (<a routerLink="/settings">change</a>) and at shops that ship worldwide. They're plain
+            searches: prices, stock and exact matches vary, and Hobbygrid doesn't endorse or earn
+            from any shop. "Copy order list" copies brand, code, name and quantity, one per line,
+            for pasting into a shop's quick-order box.
+          </p>
+        </section>
+
+        <ng-template #buyMenu let-line>
+          @if (buyLinks().get(line.key); as links) {
+            @if (links.length > 0) {
+              <details class="shopping__buy sc-no-print">
+                <summary [attr.aria-label]="'Buy ' + line.brandLabel + ' ' + line.shopItem.code">
+                  Buy
+                </summary>
+                <ul>
+                  @for (link of links; track link.shop.id) {
+                    <li>
+                      <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{
+                        link.shop.name
+                      }}</a>
+                    </li>
+                  }
+                </ul>
+              </details>
+            }
+          }
+        </ng-template>
+
         <section class="sc-card">
           <div class="shopping__section-head">
             <h2>Floss</h2>
@@ -105,6 +151,9 @@
                   <th scope="col" class="sc-num">Need</th>
                   <th scope="col" class="sc-num">Have</th>
                   <th scope="col" class="sc-num">Buy</th>
+                  <th scope="col" class="sc-no-print">
+                    <span class="sc-visually-hidden">Where to buy</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -121,6 +170,9 @@
                     <td>
                       <span class="sc-chip" [style.background]="line.hex"></span>
                       {{ lineLabel(line) }} {{ line.label }}
+                      @if (covered(line)) {
+                        <span class="shopping__stash">In your stash</span>
+                      }
                       <div class="sc-muted">{{ line.patterns.join(', ') }}</div>
                     </td>
                     <td class="sc-num">{{ line.count }}</td>
@@ -128,6 +180,9 @@
                     <td class="sc-num">{{ line.dmc ? line.owned : '–' }}</td>
                     <td class="sc-num">
                       <strong>{{ line.toBuy }}</strong>
+                    </td>
+                    <td class="sc-no-print">
+                      <ng-container *ngTemplateOutlet="buyMenu; context: { $implicit: line }" />
                     </td>
                   </tr>
                 }
@@ -152,6 +207,9 @@
                   <th scope="col">Drill</th>
                   <th scope="col" class="sc-num">Drills</th>
                   <th scope="col" class="sc-num">Bags of 200</th>
+                  <th scope="col" class="sc-no-print">
+                    <span class="sc-visually-hidden">Where to buy</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -164,6 +222,9 @@
                     <td class="sc-num">{{ line.count }}</td>
                     <td class="sc-num">
                       <strong>{{ line.needed }}</strong>
+                    </td>
+                    <td class="sc-no-print">
+                      <ng-container *ngTemplateOutlet="buyMenu; context: { $implicit: line }" />
                     </td>
                   </tr>
                 }
@@ -181,6 +242,9 @@
                   <th scope="col">Bead</th>
                   <th scope="col" class="sc-num">Beads</th>
                   <th scope="col" class="sc-num">Packs of 1,000</th>
+                  <th scope="col" class="sc-no-print">
+                    <span class="sc-visually-hidden">Where to buy</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -193,6 +257,9 @@
                     <td class="sc-num">{{ line.count }}</td>
                     <td class="sc-num">
                       <strong>{{ line.needed }}</strong>
+                    </td>
+                    <td class="sc-no-print">
+                      <ng-container *ngTemplateOutlet="buyMenu; context: { $implicit: line }" />
                     </td>
                   </tr>
                 }

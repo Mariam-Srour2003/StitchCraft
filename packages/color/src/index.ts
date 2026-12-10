@@ -1,5 +1,6 @@
 export * from './cleanup/merge-rare-colors';
 export * from './contrast/contrast-text-color';
+export * from './crafts/craft-profiles';
 export * from './difference/ciede2000';
 export * from './dither/error-diffusion';
 export * from './beads';
@@ -10,5 +11,6 @@ export * from './materials/materials';
 export * from './palette/fill-palette';
 export * from './quantize/k-means';
 export * from './quantize/median-cut';
+export * from './shops/shops';
 export * from './space/srgb-lab';
 export * from './symbols/symbol-assign';

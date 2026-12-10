@@ -1,5 +1,7 @@
 import { computed, Injectable, signal } from '@angular/core';
 
+import { regionFromLocale, SHOP_REGIONS, type ShopRegion } from '@hobbygrid/color';
+
 import { readJson, writeJson } from '@app/core/browser/browser-storage';
 
 export type CanvasThemePreference = 'auto' | 'light' | 'dark';
@@ -14,6 +16,8 @@ export interface UserSettings {
   /** Personal stitching speed, for time estimates. */
   stitchesPerHour: number;
   canvasTheme: CanvasThemePreference;
+  /** Which shops "where to buy" links search; 'auto' guesses from the browser's locale. */
+  shopRegion: ShopRegion | 'auto';
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -22,9 +26,15 @@ export const DEFAULT_SETTINGS: UserSettings = {
   strands: 'auto',
   stitchesPerHour: 80,
   canvasTheme: 'auto',
+  shopRegion: 'auto',
 };
 
-const STORAGE_KEY = 'stitchcraft.settings.v1';
+/** The browser's locale, e.g. "en-GB"; undefined outside a browser. */
+export function browserLocale(): string | undefined {
+  return globalThis.navigator?.languages?.[0] ?? globalThis.navigator?.language;
+}
+
+const STORAGE_KEY = 'hobbygrid.settings.v1';
 
 /**
  * Per-browser preferences. Kept client-side on purpose: they're display and
@@ -42,6 +52,13 @@ export class SettingsStore {
   readonly drillSizeMm = computed(() => this.state().drillSizeMm);
   readonly stitchesPerHour = computed(() => this.state().stitchesPerHour);
   readonly canvasTheme = computed(() => this.state().canvasTheme);
+  /** Region guessed from the browser, used while the setting is 'auto'. */
+  readonly detectedShopRegion = regionFromLocale(browserLocale());
+  /** The region "where to buy" links are for. */
+  readonly shopRegion = computed<ShopRegion>(() => {
+    const region = this.state().shopRegion;
+    return region === 'auto' ? this.detectedShopRegion : region;
+  });
   /** Strands to pass to estimators: undefined means "use the fabric's usual default". */
   readonly strands = computed(() => {
     const strands = this.state().strands;
@@ -82,6 +99,9 @@ function sanitize(settings: UserSettings): UserSettings {
     ),
     canvasTheme: ['auto', 'light', 'dark'].includes(settings.canvasTheme)
       ? settings.canvasTheme
+      : 'auto',
+    shopRegion: SHOP_REGIONS.includes(settings.shopRegion as ShopRegion)
+      ? settings.shopRegion
       : 'auto',
   };
 }

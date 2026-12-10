@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
-import { stitchesPerSkein } from '@stitchcraft/color';
+import { SHOP_REGION_LABELS, SHOP_REGIONS, stitchesPerSkein } from '@hobbygrid/color';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import {
@@ -28,12 +28,19 @@ export class SettingsComponent {
     { value: 'dark', label: 'Dark' },
   ];
 
+  protected readonly shopRegions = SHOP_REGIONS.map((value) => ({
+    value,
+    label: SHOP_REGION_LABELS[value],
+  }));
+  protected readonly regionLabels = SHOP_REGION_LABELS;
+
   protected stitchesPerSkeinPreview(): number {
     return stitchesPerSkein(this.store.fabricCount(), this.store.strands());
   }
 
   set<K extends keyof UserSettings>(key: K, raw: string): void {
-    const numeric = key !== 'canvasTheme' && !(key === 'strands' && raw === 'auto');
+    const numeric =
+      key !== 'canvasTheme' && key !== 'shopRegion' && !(key === 'strands' && raw === 'auto');
     this.store.update({ [key]: numeric ? Number(raw) : raw } as Partial<UserSettings>);
     this.saved.set(true);
   }

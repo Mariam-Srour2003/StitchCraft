@@ -76,6 +76,26 @@
     </label>
   </section>
 
+  <section class="sc-card">
+    <h2>Shopping</h2>
+    <label class="sc-field">
+      Where to buy: shops in
+      <select (change)="set('shopRegion', $any($event.target).value)">
+        <option value="auto" [selected]="store.settings().shopRegion === 'auto'">
+          Based on my browser ({{ regionLabels[store.detectedShopRegion] }})
+        </option>
+        @for (region of shopRegions; track region.value) {
+          <option [value]="region.value" [selected]="store.settings().shopRegion === region.value">
+            {{ region.label }}
+          </option>
+        }
+      </select>
+    </label>
+    <p class="sc-muted">
+      The shopping list links to searches at shops in this region, plus shops that ship worldwide.
+    </p>
+  </section>
+
   <div class="sc-actions">
     <sc-button variant="ghost" (pressed)="reset()">Reset to defaults</sc-button>
     @if (saved()) {
