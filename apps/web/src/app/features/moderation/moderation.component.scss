@@ -1,4 +1,14 @@
 .moderation {
+  &__section {
+    margin-top: var(--sc-space-5);
+  }
+
+  &__heading,
+  &__section h2 {
+    font-size: var(--sc-font-size-lg);
+    margin: 0 0 var(--sc-space-2);
+  }
+
   &__list {
     list-style: none;
     margin: 0;

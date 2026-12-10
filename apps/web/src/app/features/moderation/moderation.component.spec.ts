@@ -53,7 +53,15 @@ describe('ModerationComponent', () => {
       imports: [ModerationComponent],
       providers: [
         provideRouter([]),
-        { provide: ModerationApiService, useValue: { queue, resolve } },
+        {
+          provide: ModerationApiService,
+          useValue: {
+            queue,
+            resolve,
+            commentQueue: jest.fn(() => of({ items: [], nextCursor: null })),
+            resolveComment: jest.fn(),
+          },
+        },
         { provide: ConfirmService, useValue: { confirm } },
       ],
     }).compileComponents();
@@ -91,6 +99,16 @@ describe('ModerationComponent', () => {
   it('shows an empty state when nothing is reported', async () => {
     const fixture = await setup([{ items: [], nextCursor: null }]);
     expect(fixture.nativeElement.textContent).toContain('Nothing to review');
+    expect(fixture.nativeElement.textContent).toContain('No reported comments');
+  });
+
+  it('lists reported comments under the reported patterns', async () => {
+    const fixture = await setup([{ items: [item(1)], nextCursor: null }]);
+    const root = fixture.nativeElement as HTMLElement;
+    const headings = Array.from(root.querySelectorAll('h2')).map((h) => h.textContent?.trim());
+    expect(headings).toContain('Reported patterns');
+    expect(headings).toContain('Reported comments');
+    expect(root.querySelector('sc-moderation-comments')).not.toBeNull();
   });
 
   it('dismisses without asking and drops the pattern from the queue', async () => {

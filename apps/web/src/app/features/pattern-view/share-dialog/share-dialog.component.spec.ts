@@ -4,16 +4,43 @@ import { of, throwError } from 'rxjs';
 import type { ShareStatus } from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
+import { CommunityApiService } from '@app/data-access/community-api.service';
 import { SharingApiService } from '@app/data-access/sharing-api.service';
 
 import { ShareDialogComponent } from './share-dialog.component';
 
 const TOKEN = 'A'.repeat(32);
-const notShared: ShareStatus = { token: null, sharedAt: null, listing: null };
-const shared: ShareStatus = { token: TOKEN, sharedAt: '2026-01-01T00:00:00Z', listing: null };
+const notShared: ShareStatus = {
+  token: null,
+  sharedAt: null,
+  listing: null,
+  commentsEnabled: true,
+  likeCount: 0,
+};
+const shared: ShareStatus = {
+  token: TOKEN,
+  sharedAt: '2026-01-01T00:00:00Z',
+  listing: null,
+  commentsEnabled: true,
+  likeCount: 0,
+};
+const published: ShareStatus = {
+  ...shared,
+  likeCount: 3,
+  listing: {
+    title: 'Roses',
+    description: null,
+    craftType: 'fuse_bead',
+    licence: 'cc_by_4',
+    creditName: null,
+    publishedAt: '2026-01-02T00:00:00Z',
+    hiddenPendingReview: false,
+  },
+};
 
 describe('ShareDialogComponent', () => {
   let api: Record<string, jest.Mock>;
+  let community: { likers: jest.Mock };
   let confirm: jest.Mock;
 
   const setup = async (initial: ShareStatus) => {
@@ -24,12 +51,17 @@ describe('ShareDialogComponent', () => {
       revokeLink: jest.fn().mockReturnValue(of(notShared)),
       publish: jest.fn(),
       unpublish: jest.fn(),
+      setCommentsEnabled: jest.fn((_id: string, enabled: boolean) =>
+        of({ ...initial, commentsEnabled: enabled }),
+      ),
     };
+    community = { likers: jest.fn() };
     confirm = jest.fn().mockReturnValue(true);
     await TestBed.configureTestingModule({
       imports: [ShareDialogComponent],
       providers: [
         { provide: SharingApiService, useValue: api },
+        { provide: CommunityApiService, useValue: community },
         { provide: ConfirmService, useValue: { confirm } },
       ],
     }).compileComponents();
@@ -129,5 +161,67 @@ describe('ShareDialogComponent', () => {
     await fixture.componentInstance.publish();
     fixture.detectChanges();
     expect(el.textContent).toContain('A moderator removed this pattern from the gallery');
+  });
+
+  describe('likes and comments', () => {
+    const commentsBox = (el: HTMLElement) =>
+      el.querySelector<HTMLInputElement>('[data-testid="comments-enabled"]');
+
+    it('turns comments off and on', async () => {
+      const fixture = await setup(published);
+      const el = fixture.nativeElement as HTMLElement;
+      expect(commentsBox(el)?.checked).toBe(true);
+
+      commentsBox(el)?.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(api['setCommentsEnabled']).toHaveBeenCalledWith('p1', false);
+      expect(commentsBox(el)?.checked).toBe(false);
+
+      commentsBox(el)?.click();
+      await fixture.whenStable();
+      expect(api['setCommentsEnabled']).toHaveBeenLastCalledWith('p1', true);
+    });
+
+    it('shows the like count and, on request, who liked it by display name', async () => {
+      const fixture = await setup(published);
+      community.likers
+        .mockReturnValueOnce(
+          of({
+            items: [
+              { name: 'Bob', likedAt: '2026-01-03T00:00:00Z' },
+              { name: 'Carol', likedAt: '2026-01-02T00:00:00Z' },
+            ],
+            nextCursor: 'more',
+            likeCount: 3,
+          }),
+        )
+        .mockReturnValueOnce(
+          of({
+            items: [{ name: 'Dan', likedAt: '2026-01-01T00:00:00Z' }],
+            nextCursor: null,
+            likeCount: 3,
+          }),
+        );
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="likes"]')?.textContent).toContain('3 likes');
+      expect(el.querySelector('[data-testid="likers"]')).toBeNull();
+
+      await fixture.componentInstance.loadLikers();
+      fixture.detectChanges();
+      expect(community.likers).toHaveBeenCalledWith('p1', undefined);
+      expect(el.querySelector('[data-testid="likers"]')?.textContent).toContain('Bob');
+      expect(el.querySelector('[data-testid="likers"]')?.textContent).toContain('Carol');
+
+      await fixture.componentInstance.loadLikers();
+      fixture.detectChanges();
+      expect(community.likers).toHaveBeenLastCalledWith('p1', 'more');
+      expect(el.querySelectorAll('[data-testid="likers"] li')).toHaveLength(3);
+    });
+
+    it('shows no like count before the pattern is in the gallery', async () => {
+      const fixture = await setup(shared);
+      expect(fixture.nativeElement.querySelector('[data-testid="likes"]')).toBeNull();
+    });
   });
 });

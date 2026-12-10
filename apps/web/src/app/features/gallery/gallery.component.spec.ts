@@ -19,6 +19,7 @@ function card(n: number): GalleryCard {
     licence: 'cc_by_4',
     creditName: null,
     copyCount: n,
+    likeCount: n * 10,
     publishedAt: '2026-01-01T00:00:00Z',
     preview: { width: 1, height: 1, colors: ['#000000'], grid: encodeGrid([[0]]) },
   };
@@ -102,5 +103,27 @@ describe('GalleryComponent', () => {
     const fixture = await setup([{ items: [], nextCursor: null }]);
     await fixture.componentInstance.setSort('most_copied');
     expect(gallery).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'most_copied' }));
+  });
+
+  it('shows like counts and sorts by most liked', async () => {
+    const fixture = await setup([{ items: [card(1), card(2)], nextCursor: null }]);
+    const counts = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '[data-testid="like-count"]',
+      ) as NodeListOf<HTMLElement>,
+    ).map((p) => p.textContent?.trim());
+    expect(counts).toEqual(['10 likes', '20 likes']);
+
+    const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent?.trim())).toContain('Most liked');
+    select.value = 'most_liked';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(gallery).toHaveBeenLastCalledWith({
+      craft: undefined,
+      sort: 'most_liked',
+      cursor: undefined,
+      limit: GALLERY_PAGE_SIZE,
+    });
   });
 });

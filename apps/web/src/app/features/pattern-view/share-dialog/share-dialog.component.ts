@@ -10,10 +10,11 @@ import {
 } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
 
-import type { GalleryLicence, PatternType, ShareStatus } from '@hobbygrid/types';
+import type { GalleryLicence, PatternLiker, PatternType, ShareStatus } from '@hobbygrid/types';
 import { GALLERY_LICENCE_VALUES, GALLERY_LICENCES } from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
+import { CommunityApiService } from '@app/data-access/community-api.service';
 import { SharingApiService } from '@app/data-access/sharing-api.service';
 import { PATTERN_TYPE_LABELS, PATTERN_TYPES } from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
@@ -22,7 +23,8 @@ import { Modal } from '@app/shared/ui/modal/modal';
 /**
  * Owner controls for one pattern: share it by an unguessable link (copy,
  * regenerate, stop sharing) and, on top of that, publish it to the public
- * gallery under a licence.
+ * gallery under a licence, with likes (and who gave them) and a switch for
+ * comments.
  */
 @Component({
   selector: 'sc-share-dialog',
@@ -39,6 +41,7 @@ export class ShareDialogComponent implements OnInit {
   readonly closed = output<void>();
 
   private readonly api = inject(SharingApiService);
+  private readonly community = inject(CommunityApiService);
   private readonly confirmer = inject(ConfirmService);
 
   protected readonly crafts = PATTERN_TYPES.map((type) => ({
@@ -54,6 +57,11 @@ export class ShareDialogComponent implements OnInit {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly copied = signal(false);
+
+  // Who liked it (display names only), loaded on request
+  protected readonly likers = signal<PatternLiker[] | null>(null);
+  protected readonly likersCursor = signal<string | null>(null);
+  protected readonly likersError = signal(false);
 
   // Publish form
   protected readonly title = signal('');
@@ -125,6 +133,23 @@ export class ShareDialogComponent implements OnInit {
     if (!this.confirmer.confirm('Remove this pattern from the gallery? The link keeps working.'))
       return;
     await this.run(this.api.unpublish(this.patternId()));
+  }
+
+  setCommentsEnabled(enabled: boolean): Promise<void> {
+    return this.run(this.api.setCommentsEnabled(this.patternId(), enabled));
+  }
+
+  async loadLikers(): Promise<void> {
+    this.likersError.set(false);
+    try {
+      const page = await firstValueFrom(
+        this.community.likers(this.patternId(), this.likersCursor() ?? undefined),
+      );
+      this.likers.update((names) => [...(names ?? []), ...page.items]);
+      this.likersCursor.set(page.nextCursor);
+    } catch {
+      this.likersError.set(true);
+    }
   }
 
   protected licenceLabel(licence: GalleryLicence): string {

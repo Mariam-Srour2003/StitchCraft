@@ -19,6 +19,8 @@ import { Badge } from '@app/shared/ui/badge/badge';
 import { Button } from '@app/shared/ui/button/button';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
 
+import { ModerationCommentsComponent } from './moderation-comments.component';
+
 export const MODERATION_PAGE_SIZE = 20;
 
 export type ModerationAction = 'dismiss' | 'remove' | 'remove_and_revoke';
@@ -47,11 +49,22 @@ const LISTING_TONES: Readonly<Record<ModerationListingState, BadgeTone>> = {
   not_listed: 'neutral',
 };
 
-/** The report review queue: reported patterns, their reports, and what to do about them. */
+/**
+ * The report review queue: reported patterns, their reports, and what to do
+ * about them, then reported comments (ModerationCommentsComponent).
+ */
 @Component({
   selector: 'sc-moderation',
   standalone: true,
-  imports: [DatePipe, RouterLink, Badge, Button, EmptyState, PatternThumbnail],
+  imports: [
+    DatePipe,
+    RouterLink,
+    Badge,
+    Button,
+    EmptyState,
+    PatternThumbnail,
+    ModerationCommentsComponent,
+  ],
   templateUrl: './moderation.component.html',
   styleUrl: './moderation.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

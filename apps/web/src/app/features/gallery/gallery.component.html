@@ -79,6 +79,9 @@
         <p class="sc-muted gallery__meta">
           {{ licenceLabel(card) }} · copied {{ card.copyCount }}×
         </p>
+        <p class="sc-muted gallery__meta" data-testid="like-count">
+          {{ card.likeCount }} {{ card.likeCount === 1 ? 'like' : 'likes' }}
+        </p>
       </li>
     }
   </ul>

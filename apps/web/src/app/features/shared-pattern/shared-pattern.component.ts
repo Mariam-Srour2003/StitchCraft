@@ -43,15 +43,29 @@ import { Legend, LegendRow } from '@app/shared/ui/legend/legend';
 import { SizeReadout } from '@app/shared/ui/size-readout/size-readout';
 import { Slider } from '@app/shared/ui/slider/slider';
 
+import { LikeButtonComponent } from './like-button/like-button.component';
+import { PatternCommentsComponent } from './pattern-comments/pattern-comments.component';
+
 /**
  * Public, read-only page for a pattern shared by link (`/p/:token`): the
  * chart, colour key and materials, the licence, "Make a copy" for signed-in
- * visitors when the licence allows it, and a report button.
+ * visitors when the licence allows it, and a report button. Patterns in the
+ * gallery also get likes and comments.
  */
 @Component({
   selector: 'sc-shared-pattern',
   standalone: true,
-  imports: [RouterLink, Button, EmptyState, GridCanvas, Legend, SizeReadout, Slider],
+  imports: [
+    RouterLink,
+    Button,
+    EmptyState,
+    GridCanvas,
+    Legend,
+    SizeReadout,
+    Slider,
+    LikeButtonComponent,
+    PatternCommentsComponent,
+  ],
   templateUrl: './shared-pattern.component.html',
   styleUrl: './shared-pattern.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
