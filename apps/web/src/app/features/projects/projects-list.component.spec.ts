@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 
-import type { Pattern, Project } from '@stitchcraft/types';
+import type { Pattern, Project } from '@hobbygrid/types';
 
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import { ProjectsApiService } from '@app/data-access/projects-api.service';
@@ -171,5 +171,25 @@ describe('ProjectsListComponent', () => {
     await fixture.componentInstance.duplicatePattern('proj-1', 'pat-1');
     expect(patternsApi.duplicate).toHaveBeenCalledWith('pat-1');
     expect(patternsApi.listForProject).toHaveBeenCalledWith('proj-1');
+  });
+
+  it('links to the 3D builder, and to the 3D view only for 3D projects', async () => {
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('a[href="/projects/new-3d"]')?.textContent).toContain(
+      'New 3D bead project',
+    );
+    expect(el.querySelector('a[href="/projects/proj-1/3d"]')).toBeNull();
+
+    projectsApi.list.mockReturnValue(
+      of([
+        {
+          ...project,
+          bead3d: { templateId: 'box', params: { width: 8, depth: 8, height: 8, lid: false } },
+        },
+      ]),
+    );
+    await fixture.componentInstance.refresh();
+    fixture.detectChanges();
+    expect(el.querySelector('a[href="/projects/proj-1/3d"]')?.textContent).toContain('3D view');
   });
 });

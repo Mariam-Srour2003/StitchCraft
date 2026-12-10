@@ -11,7 +11,7 @@ import {
   findGridProblem,
   findPartialStitchProblem,
   Pattern,
-} from '@stitchcraft/types';
+} from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreatePatternDto } from './dto/create-pattern.dto';
@@ -88,11 +88,15 @@ export class PatternsService {
    * Copies a pattern (grid, palette, sizing) into the same project as
    * "<name> (copy)". Stitching progress is deliberately not copied: a
    * duplicate is a fresh start, e.g. to try a colorway or stitch it again.
+   * Neither is a 3D piece's place in its build: a copy of "Wall A (×2)" is
+   * a variation to try, not a third wall, so it doesn't count in the build's
+   * materials or preview.
    */
   async duplicate(userId: string, id: string): Promise<Pattern> {
     const source = await this.getOwned(userId, id);
     const meta = { ...((source.meta ?? {}) as Record<string, unknown>) };
     delete meta['progress'];
+    delete meta['piece3d'];
     const pattern = await this.prisma.pattern.create({
       data: {
         projectId: source.projectId,

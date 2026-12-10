@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
-import { decodeGrid } from '@stitchcraft/types';
+import { decodeGrid } from '@hobbygrid/types';
 
 import type { PrismaService } from '../../prisma/prisma.service';
 import { PatternsService } from './patterns.service';
@@ -191,6 +191,22 @@ describe('PatternsService', () => {
       });
       expect(data.meta).toEqual({ createdFrom: 'blank', fabricCount: 16 });
       expect(copy.id).toBe('pat-2');
+    });
+
+    it("doesn't make the copy of a 3D piece part of the build", async () => {
+      const piece3d = { spec: { templateId: 'box' }, pieceId: 'wall-a', quantity: 2, order: 1 };
+      prisma.pattern.findUnique.mockResolvedValueOnce({
+        ...source,
+        meta: { createdFrom: 'blank', beadCatalogueId: 'perler', piece3d },
+      });
+      prisma.pattern.create.mockImplementationOnce(({ data }) =>
+        Promise.resolve({ ...source, ...data, id: 'pat-2' }),
+      );
+      await service.duplicate('user-1', 'pat-1');
+      expect(prisma.pattern.create.mock.calls[0][0].data.meta).toEqual({
+        createdFrom: 'blank',
+        beadCatalogueId: 'perler',
+      });
     });
 
     it("refuses to duplicate someone else's pattern", async () => {
