@@ -99,6 +99,59 @@ export const routes: Routes = [
       import('@app/features/gallery/gallery.component').then((m) => m.GalleryComponent),
   },
   {
+    path: 'challenges',
+    title: 'Challenges · Hobbygrid',
+    loadComponent: () =>
+      import('@app/features/challenges/challenges-list.component').then(
+        (m) => m.ChallengesListComponent,
+      ),
+  },
+  {
+    path: 'challenges/new',
+    title: 'New challenge · Hobbygrid',
+    canActivate: [moderatorGuard],
+    loadComponent: () =>
+      import('@app/features/challenges/challenge-form.component').then(
+        (m) => m.ChallengeFormComponent,
+      ),
+  },
+  {
+    path: 'challenges/:id',
+    title: 'Challenge · Hobbygrid',
+    loadComponent: () =>
+      import('@app/features/challenges/challenge-detail.component').then(
+        (m) => m.ChallengeDetailComponent,
+      ),
+  },
+  {
+    path: 'challenges/:id/edit',
+    title: 'Edit challenge · Hobbygrid',
+    canActivate: [moderatorGuard],
+    loadComponent: () =>
+      import('@app/features/challenges/challenge-form.component').then(
+        (m) => m.ChallengeFormComponent,
+      ),
+  },
+  {
+    path: 'sals',
+    title: 'Stitch-alongs · Hobbygrid',
+    loadComponent: () =>
+      import('@app/features/sals/sals-list.component').then((m) => m.SalsListComponent),
+  },
+  {
+    path: 'sals/new',
+    title: 'Host a stitch-along · Hobbygrid',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('@app/features/sals/sal-create.component').then((m) => m.SalCreateComponent),
+  },
+  {
+    path: 'sals/:id',
+    title: 'Stitch-along · Hobbygrid',
+    loadComponent: () =>
+      import('@app/features/sals/sal-detail.component').then((m) => m.SalDetailComponent),
+  },
+  {
     // Public page for a pattern shared by link; the component sets its own title and description.
     path: 'p/:token',
     title: 'Shared pattern · Hobbygrid',
