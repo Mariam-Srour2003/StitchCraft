@@ -1,4 +1,5 @@
 export * from './dto/auth.dto';
+export * from './dto/challenge.dto';
 export * from './dto/community.dto';
 export * from './dto/conversion.dto';
 export * from './dto/export.dto';
@@ -8,6 +9,7 @@ export * from './dto/palette.dto';
 export * from './dto/pattern.dto';
 export * from './dto/project.dto';
 export * from './dto/sharing.dto';
+export * from './dto/stitch-along.dto';
 export * from './models/color.model';
 export * from './models/conversion.model';
 export * from './models/grid';

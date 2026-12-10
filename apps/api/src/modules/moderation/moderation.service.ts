@@ -32,7 +32,10 @@ import {
 } from './moderation-queue';
 
 /** The delegates the resolution transaction uses. */
-type ModerationTx = Pick<PrismaService, 'pattern' | 'patternReport' | 'galleryListing'>;
+type ModerationTx = Pick<
+  PrismaService,
+  'pattern' | 'patternReport' | 'galleryListing' | 'challengeEntry'
+>;
 
 /** Open reports loaded for the single-pattern review view. */
 const REPORTS_PER_VIEW = 100;
@@ -163,7 +166,8 @@ export class ModerationService {
    * - `dismissed`: the chosen (or all) open reports are closed; the listing
    *   becomes visible again once fewer than REPORT_HIDE_THRESHOLD stay open.
    * - `removed`: every open report is marked actioned, the gallery listing is
-   *   deleted and the owner can no longer republish. The share link keeps
+   *   deleted, the pattern is withdrawn from any challenges it was entered
+   *   in, and the owner can no longer republish. The share link keeps
    *   working unless `revokeLink` is set.
    */
   async resolve(
@@ -219,6 +223,7 @@ export class ModerationService {
 
       if (removing) {
         await tx.galleryListing.deleteMany({ where: { patternId } });
+        await tx.challengeEntry.deleteMany({ where: { patternId } });
         await tx.pattern.update({
           where: { id: patternId },
           data: {
