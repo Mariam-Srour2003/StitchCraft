@@ -2,8 +2,11 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import type {
+  ModerationCommentPage,
   ModerationPatternView,
   ModerationQueuePage,
+  ResolveCommentReportsDto,
+  ResolveCommentReportsResult,
   ResolveReportsDto,
   ResolveReportsResult,
 } from '@hobbygrid/types';
@@ -28,6 +31,20 @@ export class ModerationApiService {
   resolve(patternId: string, dto: ResolveReportsDto): Observable<ResolveReportsResult> {
     return this.api.post<ResolveReportsResult>(
       `/moderation/patterns/${encodeURIComponent(patternId)}/resolve`,
+      dto,
+    );
+  }
+
+  commentQueue(query: { cursor?: string; limit?: number } = {}): Observable<ModerationCommentPage> {
+    return this.api.get<ModerationCommentPage>('/moderation/comment-reports', { ...query });
+  }
+
+  resolveComment(
+    commentId: string,
+    dto: ResolveCommentReportsDto,
+  ): Observable<ResolveCommentReportsResult> {
+    return this.api.post<ResolveCommentReportsResult>(
+      `/moderation/comments/${encodeURIComponent(commentId)}/resolve`,
       dto,
     );
   }

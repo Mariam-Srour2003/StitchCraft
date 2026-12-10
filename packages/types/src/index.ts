@@ -1,4 +1,5 @@
 export * from './dto/auth.dto';
+export * from './dto/community.dto';
 export * from './dto/conversion.dto';
 export * from './dto/export.dto';
 export * from './dto/image-analysis.dto';

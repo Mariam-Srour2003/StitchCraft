@@ -158,6 +158,11 @@ later leaves the account an admin until you change it with SQL. The role is
 checked against the database on every moderation request, so a change
 takes effect immediately; the web app picks it up on the next page load.
 
+The queue lists reported patterns and, below them, reported comments. A
+comment with 3 open reports is hidden until someone dismisses the reports
+(it shows again) or removes it (hidden for good, kept for the audit trail).
+Moderators and admins can also delete any comment from the pattern page.
+
 ## What's implemented
 
 Everything in PLAN.md's milestone list (M0-M12) is built. How the code is

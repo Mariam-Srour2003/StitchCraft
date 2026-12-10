@@ -38,7 +38,41 @@
           Hidden from the gallery after several reports, pending review. The link still works.
         </p>
       }
-    } @else {
+      <div class="share__community" data-testid="likes">
+        <p>
+          {{ status()?.likeCount ?? 0 }} {{ status()?.likeCount === 1 ? 'like' : 'likes' }}
+          @if ((status()?.likeCount ?? 0) > 0 && likers() === null) {
+            · <a href="" (click)="$event.preventDefault(); loadLikers()">See who liked it</a>
+          }
+        </p>
+        @if (likers(); as names) {
+          <ul class="share__likers" data-testid="likers">
+            @for (l of names; track $index) {
+              <li>{{ l.name }}</li>
+            }
+          </ul>
+          @if (likersCursor()) {
+            <a href="" (click)="$event.preventDefault(); loadLikers()">More</a>
+          }
+        }
+        @if (likersError()) {
+          <p class="share__error" role="alert">Could not load who liked it.</p>
+        }
+      </div>
+    }
+    @if (status(); as s) {
+      <label class="share__rights">
+        <input
+          type="checkbox"
+          [checked]="s.commentsEnabled"
+          [disabled]="busy()"
+          (change)="setCommentsEnabled(checked($event))"
+          data-testid="comments-enabled"
+        />
+        Allow comments on the gallery listing
+      </label>
+    }
+    @if (!status()?.listing) {
       <p class="sc-muted">
         Publish to let anyone find this pattern in the gallery. It uses the share link.
       </p>

@@ -42,6 +42,8 @@ function patternRow(overrides: Record<string, unknown> = {}) {
     meta: { fabricCount: 14, progress: encodeGrid([[1, null]]) },
     shareToken: 'A'.repeat(32) as string | null,
     copyCount: 0,
+    likeCount: 0,
+    commentsEnabled: true,
     galleryRemovedAt: null as Date | null,
     galleryListing: listing() as ReturnType<typeof listing> | null,
     reports: [report(1), report(2), report(3)],
