@@ -27,4 +27,10 @@ describe('App', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Sign in');
   });
+
+  it('shows the beginner mode switch in the header', () => {
+    fixture.detectChanges();
+    const toggle = (fixture.nativeElement as HTMLElement).querySelector('header [role="switch"]');
+    expect(toggle?.textContent).toContain('Beginner mode');
+  });
 });

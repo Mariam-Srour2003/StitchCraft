@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthStore } from '@app/core/auth/auth.store';
+import { BeginnerToggle } from '@app/shared/beginner/beginner-toggle/beginner-toggle';
 import { Button } from '@app/shared/ui/button/button';
 
 export const NAV_LINKS: readonly { path: string; label: string }[] = [
@@ -19,7 +20,7 @@ export const NAV_LINKS: readonly { path: string; label: string }[] = [
 @Component({
   selector: 'sc-root',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Button],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, BeginnerToggle, Button],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

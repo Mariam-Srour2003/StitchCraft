@@ -10,8 +10,9 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { backstitchLength, ExportResponse, isDmcColor } from '@stitchcraft/types';
+import { backstitchLength, ExportResponse, isDmcColor } from '@hobbygrid/types';
 
+import { BeginnerModeStore } from '@app/core/beginner/beginner-mode.store';
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { ExportApiService } from '@app/data-access/export-api.service';
@@ -25,8 +26,12 @@ import {
   boardPegsFor,
   boldLineInterval,
   cellNoun,
+  hasPartialStitches,
+  paintsRegions,
   physicalUnit,
+  usesBeads,
 } from '@app/domain/pattern/pattern-rules';
+import { beadStructure } from '@app/domain/pattern/bead-structure';
 import { BeadColorSearchComponent } from '@app/shared/bead-color-search/bead-color-search.component';
 import { GridCanvas, GridCanvasTool } from '@app/shared/canvas/grid-canvas';
 import {
@@ -52,6 +57,7 @@ import { SizeReadout } from '@app/shared/ui/size-readout/size-readout';
 import { Slider } from '@app/shared/ui/slider/slider';
 import { Toolbar } from '@app/shared/ui/toolbar/toolbar';
 
+import { BEGINNER_TOOLS, BeginnerEditor } from './beginner-editor.component';
 import { EditorStore } from './editor.store';
 
 const DRAW_TOOLS: SegmentedToggleOption<EditorTool>[] = [
@@ -111,6 +117,7 @@ const ZOOM_STEP = 25;
   standalone: true,
   imports: [
     BeadColorSearchComponent,
+    BeginnerEditor,
     Button,
     ColorPicker,
     DmcThreadSearchComponent,
@@ -142,6 +149,12 @@ export class EditorComponent {
   private readonly confirmer = inject(ConfirmService);
   private readonly exportApi = inject(ExportApiService);
   private readonly settings = inject(SettingsStore);
+  private readonly beginner = inject(BeginnerModeStore);
+
+  /** "Show all tools" was pressed in beginner mode on this visit. */
+  protected readonly showAllTools = signal(false);
+  /** Beginner mode: the simplified editor (bigger buttons, fewer tools). */
+  protected readonly simplified = computed(() => this.beginner.enabled() && !this.showAllTools());
 
   /** Canvas theme from Settings; null lets the canvas follow the OS light/dark setting. */
   protected readonly canvasTheme = computed<GridTheme | null>(() => {
@@ -177,14 +190,38 @@ export class EditorComponent {
     boldLineInterval(this.store.type(), this.store.meta()),
   );
 
+  /** Half and quarter stitches exist only for crafts that have them (cross-stitch). */
+  protected readonly hasPartialStitches = computed(() => hasPartialStitches(this.store.type()));
+  /** Paint-by-number patterns get the region tidy controls. */
+  protected readonly paintsRegions = computed(() => paintsRegions(this.store.type()));
+
   /** Fuse beads: pegs along one side of the pegboard; null for other crafts. */
   protected readonly boardPegs = computed(() =>
-    this.store.type() === 'fuse_bead' ? boardPegsFor(this.store.meta()) : null,
+    usesBeads(this.store.type()) ? boardPegsFor(this.store.meta()) : null,
   );
+
+  /**
+   * Fuse beads: will it hold together once ironed? Beads fuse only where
+   * their sides touch, so lone and corner-only beads fall off.
+   */
+  protected readonly beadCheck = computed(() => {
+    if (!usesBeads(this.store.type())) return null;
+    const { loose, pieces } = beadStructure(
+      this.store.grid(),
+      this.store.width(),
+      this.store.height(),
+    );
+    const shown = loose.slice(0, 6).map((c) => `column ${c.x + 1}, row ${c.y + 1}`);
+    return {
+      loose: loose.length,
+      pieces,
+      where: shown.join('; ') + (loose.length > shown.length ? '; …' : ''),
+    };
+  });
 
   /** The bead line a fuse-bead pattern draws its colours from. */
   protected readonly beadCatalogue = computed(() =>
-    this.store.type() === 'fuse_bead' ? beadCatalogueFor(this.store.meta()) : null,
+    usesBeads(this.store.type()) ? beadCatalogueFor(this.store.meta()) : null,
   );
 
   protected readonly paletteDmcCodes = computed(() =>
@@ -408,7 +445,9 @@ export class EditorComponent {
         return this.save();
       case 'tool':
         // D/Q (half/quarter stitch) only exist for cross-stitch patterns, like their buttons.
-        if (isPartialTool(action.tool) && this.store.type() !== 'cross_stitch') return;
+        if (isPartialTool(action.tool) && !hasPartialStitches(this.store.type())) return;
+        // Beginner mode's shortcuts reach only the tools it shows.
+        if (this.simplified() && !BEGINNER_TOOLS.some((t) => t.tool === action.tool)) return;
         return this.selectTool(action.tool);
       case 'toggle-highlight': {
         const index = this.store.selectedPaletteIndex();
@@ -416,6 +455,7 @@ export class EditorComponent {
         return;
       }
       case 'toggle-stitch-mode':
+        if (this.simplified()) return;
         return this.store.setStitchMode(!this.store.stitchMode());
       case 'zoom':
         return this.store.setZoomPercent(this.store.zoomPercent() + action.direction * ZOOM_STEP);

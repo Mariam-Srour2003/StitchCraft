@@ -1,13 +1,14 @@
 import {
   backstitchSkeinFraction,
   beadPacksNeeded,
+  craftProfile,
   drillBagsNeeded,
   skeinFraction,
-} from '@stitchcraft/color';
-import type { DmcColor, Pattern } from '@stitchcraft/types';
-import { backstitchLengthByIndex, isDmcColor, partialThreadByIndex } from '@stitchcraft/types';
+} from '@hobbygrid/color';
+import type { DmcColor, Pattern } from '@hobbygrid/types';
+import { backstitchLengthByIndex, isDmcColor, partialThreadByIndex } from '@hobbygrid/types';
 
-import { beadCatalogueFor } from '@app/domain/pattern/pattern-rules';
+import { beadCatalogueFor, usesBeads } from '@app/domain/pattern/pattern-rules';
 import { patternStats } from '@app/domain/pattern/pattern-stats';
 
 export interface ShoppingLine {
@@ -67,15 +68,8 @@ export function buildShoppingList(
 
   for (const pattern of patterns) {
     const stats = patternStats(pattern);
-    const group =
-      pattern.type === 'diamond'
-        ? groups.drills
-        : pattern.type === 'fuse_bead'
-          ? groups.beads
-          : pattern.type === 'cross_stitch'
-            ? groups.threads
-            : groups.paints;
-    const beadLine = pattern.type === 'fuse_bead' ? beadCatalogueFor(pattern.meta).line : null;
+    const group = groups[craftProfile(pattern.type).shopping.group];
+    const beadLine = usesBeads(pattern.type) ? beadCatalogueFor(pattern.meta).line : null;
     const fabricCount = pattern.meta.fabricCount ?? options.defaultFabricCount ?? 14;
     const lineLengths = backstitchLengthByIndex(pattern.meta.backstitches, pattern.palette.length);
     const partials = partialThreadByIndex(pattern.meta.partialStitches, pattern.palette.length);
