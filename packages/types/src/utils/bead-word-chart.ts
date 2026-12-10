@@ -37,10 +37,14 @@ export function beadLetter(index: number): string {
  * Peyote (`columns`, odd columns half a bead lower), flat even-count,
  * worked from the top of the chart: each worked row is every other bead
  * across. Rows 1 and 2 are picked up together as one string - the top bead
- * of every column, left to right (1-drop: one bead per stitch from then on).
- * Row 3 then adds a bead between each pair, right to left, into the even
- * columns' second bead; row 4 left to right into the odd columns; and so on,
- * turning at each edge.
+ * of every column, RIGHT to left, so the last bead strung is column 0's.
+ * Row 3 starts at that edge: pick up a bead, skip the last bead strung and
+ * go through the next. The skipped beads (the last strung, then every other
+ * one back) are the raised beads, and each row-3 bead stacks on one of them,
+ * so they must be the high (even) columns: stringing left to right would
+ * mirror the stagger and shift row 3 by a column. Row 3 then runs left to
+ * right into the even columns' second bead; row 4 right to left into the odd
+ * columns; and so on, turning at each edge (1-drop: one bead per stitch).
  *
  * Brick (`rows`, odd rows half a bead to the right): row 1 is the ladder
  * row, left to right; each following row is worked back the other way.
@@ -73,16 +77,17 @@ export function wordChart(
     return rows;
   }
 
-  // Peyote. Grid row 0, read left to right, is rows 1 and 2 strung together:
-  // even columns' top beads are row 1, odd columns' (half a bead lower) row 2.
-  line(width > 1 ? 'Row 1&2' : 'Row 1', width > 1 ? [1, 2] : [1], 'ltr', Array.from(grid[0]), true);
+  // Peyote. Grid row 0, read right to left, is rows 1 and 2 strung together:
+  // even columns' top beads (the high ones, skipped when row 3 starts) are
+  // row 1, odd columns' (half a bead lower) row 2.
+  line(width > 1 ? 'Row 1&2' : 'Row 1', width > 1 ? [1, 2] : [1], 'rtl', Array.from(grid[0]), true);
   for (let y = 1; y < height; y++) {
     const evens: number[] = [];
     const odds: number[] = [];
     for (let x = 0; x < width; x++) (x % 2 === 0 ? evens : odds).push(grid[y][x]);
     const evenRow = 2 * y + 1;
-    line(`Row ${evenRow}`, [evenRow], 'rtl', evens);
-    if (odds.length > 0) line(`Row ${evenRow + 1}`, [evenRow + 1], 'ltr', odds);
+    line(`Row ${evenRow}`, [evenRow], 'ltr', evens);
+    if (odds.length > 0) line(`Row ${evenRow + 1}`, [evenRow + 1], 'rtl', odds);
   }
   return rows;
 }
@@ -99,7 +104,7 @@ function toRuns(cells: readonly number[]): WordChartRun[] {
 }
 
 /**
- * One word-chart line, e.g. "Row 1&2 (L→R): 3 A, 2 B". `ascii` spells the
+ * One word-chart line, e.g. "Row 1&2 (R→L): 1 C, 2 B, 3 A". `ascii` spells the
  * direction "L-R"/"R-L" for fonts without arrows (the PDF's standard fonts).
  */
 export function formatWordChartRow(row: WordChartRow, options: { ascii?: boolean } = {}): string {

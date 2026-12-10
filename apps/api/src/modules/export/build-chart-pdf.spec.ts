@@ -124,9 +124,9 @@ describe('buildChartPdf', () => {
       // chart, legend, word chart
       expect((buffer.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length).toBe(3);
       expect(text).toContain('Word chart');
-      expect(text).toContain('Row 1&2 (L-R): 3 A, 1 B');
-      expect(text).toContain('Row 3 (R-L): 2 B');
-      expect(text).toContain('Row 6 (L-R): 2 B');
+      expect(text).toContain('Row 1&2 (R-L): 1 B, 3 A');
+      expect(text).toContain('Row 3 (L-R): 2 B');
+      expect(text).toContain('Row 6 (R-L): 2 B');
       // grams in the legend: 3 beads + 5% -> 1 g
       expect(text).toContain('about 1 g');
     });
