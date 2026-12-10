@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 
 import {
+  c2cRowStarts,
   colorLetter,
   contrastTextColor,
   craftProfile,
@@ -23,6 +24,15 @@ const PAGE_MARGIN = 36;
 const RULER_SIZE = 18;
 const TITLE_HEIGHT = 24;
 const CELL_PT = 14;
+/** Palette numbers sit at this offset from a cell's top (7 pt text spans about 3-8 pt). */
+const SYMBOL_TOP_PT = 3;
+/**
+ * C2C row numbers: smaller, bold, on a white tab along the bottom of the
+ * row's first cell, below the palette number (which ends about 8 pt down),
+ * so both read on any colour.
+ */
+export const ROW_NUMBER_FONT_PT = 4.5;
+export const ROW_NUMBER_TOP_PT = 9.4;
 const CELLS_PER_TILE_X = Math.floor((PAGE_WIDTH - 2 * PAGE_MARGIN - RULER_SIZE) / CELL_PT);
 const CELLS_PER_TILE_Y = Math.floor(
   (PAGE_HEIGHT - 2 * PAGE_MARGIN - RULER_SIZE - TITLE_HEIGHT) / CELL_PT,
@@ -147,9 +157,13 @@ function drawTilePage(doc: PdfDoc, pattern: Pattern, decoded: Int16Array[], tile
       doc
         .fontSize(7)
         .fillColor(contrastTextColor(entry.color.rgb))
-        .text(String(paletteIndex + 1), px, py + 3, { width: CELL_PT, align: 'center' });
+        .text(String(paletteIndex + 1), px, py + SYMBOL_TOP_PT, {
+          width: CELL_PT,
+          align: 'center',
+        });
     }
   }
+  drawC2cRowNumbers(doc, pattern, tile, originX, originY);
 
   const tileWidthPt = (endX - startX) * CELL_PT;
   const tileHeightPt = (endY - startY) * CELL_PT;
@@ -175,6 +189,52 @@ function drawTilePage(doc: PdfDoc, pattern: Pattern, decoded: Int16Array[], tile
       .lineTo(originX + tileWidthPt, py)
       .stroke();
   }
+}
+
+/**
+ * Corner-to-corner crochet: each diagonal's row number in the cell where
+ * that row starts, as the web viewer's overlay places it (`c2cRowStarts`:
+ * along the bottom edge, then up the left edge). The viewer draws it over
+ * the cell's centre; on paper the cell's palette number must stay readable,
+ * so here it goes on a small white tab along the bottom of that cell,
+ * beneath the palette number.
+ */
+function drawC2cRowNumbers(
+  doc: PdfDoc,
+  pattern: Pattern,
+  tile: Tile,
+  originX: number,
+  originY: number,
+): void {
+  if (craftProfile(pattern.type).instructions?.layout !== 'diagonals') return;
+  const starts = c2cRowStarts(pattern.width, pattern.height).filter(
+    (s) => s.x >= tile.startX && s.x < tile.endX && s.y >= tile.startY && s.y < tile.endY,
+  );
+  if (starts.length === 0) return;
+  doc.save();
+  doc.font('Helvetica-Bold').fontSize(ROW_NUMBER_FONT_PT);
+  for (const start of starts) {
+    const label = String(start.row);
+    const px = originX + (start.x - tile.startX) * CELL_PT;
+    const py = originY + (start.y - tile.startY) * CELL_PT;
+    const width = Math.min(CELL_PT - 1, doc.widthOfString(label) + 1.6);
+    doc
+      .roundedRect(
+        px + (CELL_PT - width) / 2,
+        py + ROW_NUMBER_TOP_PT - 0.6,
+        width,
+        ROW_NUMBER_FONT_PT,
+        1,
+      )
+      .fill('#ffffff');
+    doc.fillColor('#1f1b17').text(label, px, py + ROW_NUMBER_TOP_PT, {
+      width: CELL_PT,
+      align: 'center',
+      lineBreak: false,
+    });
+  }
+  doc.restore();
+  doc.font('Helvetica');
 }
 
 /** Half and quarter stitches in this tile: a thick stroke in the thread colour, edged darker. */
