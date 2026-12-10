@@ -131,6 +131,26 @@ describe('buildChartPdf', () => {
       expect(text).toContain('about 1 g');
     });
 
+    it('odd-count peyote: says so, explains the turns and marks the rows that turn', async () => {
+      const text = pdfText(await buildChartPdf(weave('peyote', 5, 3)));
+      expect(text).toContain('Flat odd-count peyote (5 beads across)');
+      expect(text).not.toContain('even-count');
+      expect(text).toContain('Figure-8 turn (end of row 3 only)');
+      expect(text).toContain('Modified turn (end of rows 5, 7, 9...)');
+      // Grid row 0 is A A A B B; rows 1 and 2 are all B.
+      expect(text).toContain('Row 1&2 (L-R): 3 A, 2 B');
+      expect(text).toContain('Row 3 (R-L): 3 B, then figure-8 turn');
+      expect(text).toContain('Row 4 (L-R): 2 B');
+      expect(text).toContain('Row 5 (R-L): 3 B, then modified turn');
+    });
+
+    it('even-count peyote has no turn notes', async () => {
+      const text = pdfText(await buildChartPdf(weave('peyote')));
+      expect(text).toContain('Flat even-count peyote');
+      expect(text).not.toContain('turn (end of');
+      expect(text).not.toContain('then figure-8');
+    });
+
     it('brick reads row by row, back and forth', async () => {
       const text = pdfText(await buildChartPdf(weave('brick')));
       expect(text).toContain('Row 1 (L-R): 3 A, 1 B');
