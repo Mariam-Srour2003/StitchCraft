@@ -377,6 +377,7 @@
         <section class="editor-page__panel">
           <sc-legend
             [rows]="store.legendRows()"
+            [title]="legendTitle(store.type())"
             [countLabel]="cellNoun(store.type())"
             [buyLabel]="store.buyLabel()"
             [showProgress]="store.stitchMode()"

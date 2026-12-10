@@ -17,6 +17,8 @@ export interface CraftProfile {
   shortLabel: string;
   /** What a counted cell is called, capitalised plural: "Stitches", "Beads". */
   cellNoun: 'Stitches' | 'Drills' | 'Beads' | 'Tiles' | 'Squares';
+  /** Heading of the colour legend, named after what each colour is bought as. */
+  legendTitle: string;
   /**
    * How the finished piece is measured: by fabric count (stitches per inch),
    * by the drill's size in mm, by the bead line's bead size in mm, by tile
@@ -46,6 +48,16 @@ export interface CraftProfile {
   chartPages?: readonly ChartPage[];
   /** Half and quarter stitches can be drawn. */
   partialStitches: boolean;
+  /**
+   * Whether "hours left at your pace" means anything: true where the work
+   * is one cell after another at a roughly steady rate (stitches, drills,
+   * beads), so cells left divided by the per-hour pace from Settings is a
+   * fair estimate. False where time isn't spent cell by cell: painting
+   * fills whole regions, a mosaic's time goes into cutting, setting whole
+   * sheets, grouting and curing, and a quilt's into cutting strips and
+   * sewing seams, pressing, quilting and binding.
+   */
+  paceEstimate: boolean;
   converter: {
     /** Blending the converter starts with. */
     defaultDither: DitherMode;
@@ -89,6 +101,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     label: 'Cross-stitch',
     shortLabel: 'Cross-Stitch',
     cellNoun: 'Stitches',
+    legendTitle: 'Floss legend',
     sizing: 'fabric-count',
     palette: 'dmc',
     // Editing uses solid blocks (easiest to draw on); reading uses the
@@ -96,6 +109,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     view: { edit: 'block', read: 'symbol' },
     boardGuides: false,
     partialStitches: true,
+    paceEstimate: true,
     converter: {
       defaultDither: 'none',
       allowsDither: true,
@@ -110,11 +124,13 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     label: 'Paint by number',
     shortLabel: 'Color by Number',
     cellNoun: 'Stitches',
+    legendTitle: 'Paint legend',
     sizing: 'fabric-count',
     palette: 'dmc',
     view: { edit: 'paint-by-number', read: 'paint-by-number' },
     boardGuides: false,
     partialStitches: false,
+    paceEstimate: false,
     converter: {
       defaultDither: 'none',
       allowsDither: false,
@@ -129,11 +145,13 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     label: 'Diamond painting',
     shortLabel: 'Diamond',
     cellNoun: 'Drills',
+    legendTitle: 'Drill legend',
     sizing: 'drill-size',
     palette: 'dmc',
     view: { edit: 'diamond', read: 'diamond' },
     boardGuides: false,
     partialStitches: false,
+    paceEstimate: true,
     converter: {
       defaultDither: 'light',
       allowsDither: true,
@@ -148,11 +166,13 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     label: 'Fuse beads',
     shortLabel: 'Fuse Beads',
     cellNoun: 'Beads',
+    legendTitle: 'Bead legend',
     sizing: 'bead-line',
     palette: 'beads',
     view: { edit: 'bead', read: 'bead' },
     boardGuides: 'pegboard',
     partialStitches: false,
+    paceEstimate: true,
     converter: {
       defaultDither: 'light',
       allowsDither: true,
@@ -167,6 +187,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     label: 'Mosaic',
     shortLabel: 'Mosaic',
     cellNoun: 'Tiles',
+    legendTitle: 'Tile legend',
     sizing: 'tile-size',
     palette: 'dmc',
     paletteNote: DMC_AS_REFERENCE('tile', 'tiles'),
@@ -175,6 +196,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     boardGuides: 'tile-sheet',
     chartPages: ['sheet-map'],
     partialStitches: false,
+    paceEstimate: false,
     converter: {
       // Solid areas: a blended tile is still one whole tile of one colour,
       // and every lone colour is another sheet to buy, so blending starts
@@ -192,6 +214,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     label: 'Pixel quilt',
     shortLabel: 'Pixel Quilt',
     cellNoun: 'Squares',
+    legendTitle: 'Fabric legend',
     sizing: 'quilt-square',
     palette: 'dmc',
     paletteNote: DMC_AS_REFERENCE('fabric', 'fabrics'),
@@ -199,6 +222,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     boardGuides: false,
     chartPages: ['cutting-list', 'piecing-order'],
     partialStitches: false,
+    paceEstimate: false,
     converter: {
       // Every colour is another fabric to buy and every lone square more
       // seams, so: no blending, cleanup on, few colours.

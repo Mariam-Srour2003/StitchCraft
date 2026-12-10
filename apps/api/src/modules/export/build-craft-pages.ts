@@ -26,6 +26,8 @@ type PdfDoc = InstanceType<typeof PDFDocument>;
 const PAGE_WIDTH = 612; // US Letter, points
 const MARGIN = 36;
 const CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN;
+/** pdfkit's standard fonts have ¼ ½ ¾ but no ⅛ ⅜ ⅝ ⅞, so yards are spelled out (3/8 yd). */
+const PDF_YARDS = { ascii: true } as const;
 
 /** How a colour is named in lists: "#1" like the chart cells, then its catalogue name. */
 const colourName = (pattern: Pattern, index: number) =>
@@ -159,7 +161,7 @@ function drawCuttingList(doc: PdfDoc, pattern: Pattern, counts: number[]): void 
     const cutting = quiltCutting(count, finished);
     totalYards += cutting.yards;
     doc.text(
-      `${cuttingInstruction(colourName(pattern, index), cutting)} - buy ${formatYards(cutting.yards)}`,
+      `${cuttingInstruction(colourName(pattern, index), cutting)} - buy ${formatYards(cutting.yards, PDF_YARDS)}`,
       { width: CONTENT_WIDTH },
     );
     doc.moveDown(0.2);
@@ -167,7 +169,7 @@ function drawCuttingList(doc: PdfDoc, pattern: Pattern, counts: number[]): void 
   doc
     .moveDown(0.6)
     .fontSize(10)
-    .text(`Fabric in all: ${formatYards(totalYards)}`, {
+    .text(`Fabric in all: ${formatYards(totalYards, PDF_YARDS)}`, {
       width: CONTENT_WIDTH,
     });
   noteDmcReference(doc, pattern);

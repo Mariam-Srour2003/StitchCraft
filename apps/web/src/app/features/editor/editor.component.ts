@@ -27,6 +27,7 @@ import {
   cellNoun,
   groutMmFor,
   hasPartialStitches,
+  legendTitle,
   paintsRegions,
   physicalUnit,
   tileStyleFor,
@@ -170,6 +171,7 @@ export class EditorComponent {
   protected readonly shortcuts = SHORTCUTS;
   /** The font's non-alphanumeric characters, listed as a hint under the lettering box. */
   protected readonly cellNoun = cellNoun;
+  protected readonly legendTitle = legendTitle;
   protected readonly lettering = SUPPORTED_CHARACTERS.replace(/[A-Z0-9 ]/g, '');
 
   protected readonly unitSize = computed(() =>

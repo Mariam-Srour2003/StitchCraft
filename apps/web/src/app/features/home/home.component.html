@@ -101,8 +101,11 @@
                   [label]="item.pattern.name + ' progress'"
                 />
                 <span class="sc-muted"
-                  >{{ item.stats.percent }}% · about {{ hoursLeft(item.stats) }}h left</span
-                >
+                  >{{ item.stats.percent }}%
+                  @if (hoursLeft(item) !== null) {
+                    · about {{ hoursLeft(item) }}h left
+                  }
+                </span>
                 <div class="sc-actions">
                   <a [routerLink]="['/editor', item.pattern.id]" [queryParams]="{ mode: 'stitch' }"
                     >Stitch</a

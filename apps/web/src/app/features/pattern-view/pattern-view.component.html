@@ -56,10 +56,12 @@
             <span class="sc-stat__value">{{ s.percent }}%</span>
             <span class="sc-stat__label">Done ({{ s.done }})</span>
           </div>
-          <div class="sc-stat">
-            <span class="sc-stat__value">{{ hoursLeft() }}h</span>
-            <span class="sc-stat__label">Left at your pace (est.)</span>
-          </div>
+          @if (hoursLeft() !== null) {
+            <div class="sc-stat">
+              <span class="sc-stat__value">{{ hoursLeft() }}h</span>
+              <span class="sc-stat__label">Left at your pace (est.)</span>
+            </div>
+          }
         </section>
       }
 
@@ -120,6 +122,7 @@
         <aside class="view__legend">
           <sc-legend
             [rows]="legendRows()"
+            [title]="legendTitle(p.type)"
             [countLabel]="cellNoun(p.type)"
             [buyLabel]="buyLabel()"
           />
@@ -161,7 +164,7 @@
           <p class="sc-muted">
             {{ quilt.finished }}" finished squares, cut {{ quilt.cut }}" (¼" seam allowance each
             side), from strips across a 42" usable width of fabric (WOF). Fabric is rounded up to
-            the next 1/8 yard.
+            the next ⅛ yard.
           </p>
           <ul class="view__list">
             @for (line of quilt.cutting; track line.symbol) {
