@@ -8,11 +8,14 @@ import {
   decodeGrid,
   catalogueLabel,
   formatWordChartRow,
+  isOddCountPeyote,
   isOffsetLattice,
   latticeCellBox,
   latticeGuideLines,
+  ODD_COUNT_TURNS,
   PART_SEGMENT,
   partialCountByIndex,
+  peyoteIntro,
   wordChart,
 } from '@hobbygrid/types';
 
@@ -394,15 +397,16 @@ function drawWordChart(
   doc.moveDown(0.5).fontSize(9);
   doc.text(
     lattice.offset === 'columns'
-      ? 'Flat even-count peyote, worked from the top of the chart. Pick up the beads for rows 1 and 2 ' +
-          'together as one string, right to left, so the last bead strung is the top-left bead. ' +
-          'Start row 3 at that edge: pick up a bead, skip the last bead strung and go through the ' +
-          'next. Then add one bead per stitch (1-drop), turning at each edge. ' +
-          'L-R means left to right.'
+      ? `${peyoteIntro(pattern.width, { ascii: true })} L-R means left to right.`
       : 'Brick stitch, worked from the top of the chart: row 1 is the ladder row; each following ' +
           'row is worked back the other way. L-R means left to right.',
     { width: textWidth },
   );
+  if (lattice.offset === 'columns' && isOddCountPeyote(pattern.width)) {
+    for (const note of [ODD_COUNT_TURNS['figure-8'], ODD_COUNT_TURNS.modified]) {
+      doc.moveDown(0.3).text(note, { width: textWidth });
+    }
+  }
   doc.moveDown(0.5);
   doc.fontSize(11).text('Key', { width: textWidth });
   doc.fontSize(9);
