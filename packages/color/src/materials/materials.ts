@@ -1,7 +1,7 @@
 import type { PatternType } from '@hobbygrid/types';
 
 import { craftProfile, type CraftProfile } from '../crafts/craft-profiles';
-import { DEFAULT_QUILT_SQUARE_IN, quiltYardsNeeded } from '../crafts/pixel-quilt';
+import { DEFAULT_QUILT_SQUARE_IN, formatYards, quiltYardsNeeded } from '../crafts/pixel-quilt';
 import { DEFAULT_TILE_SIZE_MM, tileSheetsNeeded } from '../crafts/tile-mosaic';
 
 /**
@@ -134,6 +134,14 @@ export function estimateMaterial(
 export function skeinFraction(stitchCount: number, fabricCount: number, strands?: number): number {
   if (stitchCount <= 0) return 0;
   return stitchCount / stitchesPerSkein(fabricCount, strands);
+}
+
+/**
+ * A quantity to buy as people read it: whole units as a number ("3"),
+ * fabric in eighths of a yard ("⅜ yd") rather than a decimal (0.375).
+ */
+export function formatMaterialQuantity(estimate: MaterialEstimate): string {
+  return estimate.unit === 'yard' ? formatYards(estimate.quantity) : String(estimate.quantity);
 }
 
 /** Column header for shopping quantities by pattern type; null when the type isn't bought by count. */

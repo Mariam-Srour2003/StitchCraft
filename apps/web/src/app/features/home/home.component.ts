@@ -11,7 +11,7 @@ import { RouterLink } from '@angular/router';
 import { AuthStore } from '@app/core/auth/auth.store';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { LibraryPattern, PatternLibraryService } from '@app/data-access/pattern-library.service';
-import { PATTERN_TYPE_LABELS } from '@app/domain/pattern/pattern-rules';
+import { hasPaceEstimate, PATTERN_TYPE_LABELS } from '@app/domain/pattern/pattern-rules';
 import { hoursRemaining, PatternStats, patternStats } from '@app/domain/pattern/pattern-stats';
 import { PatternThumbnail } from '@app/shared/pattern/pattern-thumbnail';
 import { Progress } from '@app/shared/ui/progress/progress';
@@ -68,10 +68,11 @@ export class HomeComponent {
     let done = 0;
     let hours = 0;
     let finished = 0;
-    for (const { stats } of this.patterns()) {
+    for (const { pattern, stats } of this.patterns()) {
       stitches += stats.total;
       done += stats.done;
-      hours += hoursRemaining(stats, speed);
+      // Only crafts worked cell by cell at a steady pace count towards the hours left.
+      if (hasPaceEstimate(pattern.type)) hours += hoursRemaining(stats, speed);
       if (stats.total > 0 && stats.done === stats.total) finished++;
     }
     return { stitches, done, hours, finished };
@@ -100,7 +101,9 @@ export class HomeComponent {
     }
   }
 
-  protected hoursLeft(stats: PatternStats): number {
-    return hoursRemaining(stats, this.settings.stitchesPerHour());
+  /** Hours left at your pace, or null for crafts where a per-cell pace means nothing. */
+  protected hoursLeft(item: DashboardPattern): number | null {
+    if (!hasPaceEstimate(item.pattern.type)) return null;
+    return hoursRemaining(item.stats, this.settings.stitchesPerHour());
   }
 }

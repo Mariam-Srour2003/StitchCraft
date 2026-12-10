@@ -129,7 +129,7 @@ describe('buildShoppingList', () => {
       patterns: ['a', 'b'],
     });
     expect(shoppingListText(list)).toContain(
-      '- DMC 310 Black, 2" squares: 1/4 yd - cut 3 strips 2½" × WOF, subcut 46 squares',
+      '- DMC 310 Black, 2" squares: ¼ yd - cut 3 strips 2½" × WOF, subcut 46 squares',
     );
   });
 

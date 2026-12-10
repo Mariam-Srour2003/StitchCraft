@@ -99,4 +99,23 @@ describe('craft profiles', () => {
       expect(craftProfile(type).paletteNote).toBeUndefined();
     }
   });
+
+  it('names each legend after what its colours are bought as', () => {
+    const titles = Object.fromEntries(
+      PATTERN_TYPE_VALUES.map((t) => [t, craftProfile(t).legendTitle]),
+    );
+    expect(titles).toEqual({
+      cross_stitch: 'Floss legend',
+      color_by_number: 'Paint legend',
+      diamond: 'Drill legend',
+      fuse_bead: 'Bead legend',
+      mosaic: 'Tile legend',
+      pixel_quilt: 'Fabric legend',
+    });
+  });
+
+  it('estimates hours at your pace only for crafts worked one cell at a time', () => {
+    const paced = PATTERN_TYPE_VALUES.filter((t) => craftProfile(t).paceEstimate);
+    expect(paced.sort()).toEqual(['cross_stitch', 'diamond', 'fuse_bead']);
+  });
 });

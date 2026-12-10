@@ -103,12 +103,23 @@ export function formatInches(inches: number): string {
   return whole === 0 ? fraction : `${whole}${fraction}`;
 }
 
-/** Yards in eighths, plain ASCII: 0.375 -> "3/8 yd", 1.25 -> "1 1/4 yd". */
-export function formatYards(yards: number): string {
+const EIGHTHS = ['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'];
+
+/**
+ * Yards in eighths, as quilt shops write them: 0.375 -> "⅜ yd",
+ * 1.25 -> "1¼ yd" (the same vulgar fractions as `formatInches`).
+ *
+ * `ascii` spells the fraction out instead (0.375 -> "3/8 yd", 1.25 ->
+ * "1 1/4 yd") for output whose font has no ⅛/⅜/⅝/⅞ glyphs: the PDF uses
+ * pdfkit's standard fonts, whose WinAnsi encoding has only ¼, ½ and ¾.
+ */
+export function formatYards(yards: number, options: { ascii?: boolean } = {}): string {
   const eighths = Math.round(yards * 8);
-  if (eighths === 0) return '0 yd';
+  if (eighths <= 0) return '0 yd';
   const whole = Math.floor(eighths / 8);
-  let num = eighths % 8;
+  const rest = eighths % 8;
+  if (!options.ascii) return `${whole > 0 ? whole : ''}${EIGHTHS[rest]} yd`;
+  let num = rest;
   let den = 8;
   while (num > 0 && num % 2 === 0) {
     num /= 2;

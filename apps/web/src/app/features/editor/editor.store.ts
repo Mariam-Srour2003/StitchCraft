@@ -4,8 +4,11 @@ import { firstValueFrom } from 'rxjs';
 import {
   assignSymbols,
   estimateMaterial,
+  formatMaterialQuantity,
   materialColumnLabel,
+  mosaicSettings,
   planRareColorMerge,
+  quiltSquareFor,
   srgbToLab,
 } from '@hobbygrid/color';
 import {
@@ -209,21 +212,31 @@ export class EditorStore {
       palette.length,
     );
     const type = this.typeSignal();
-    const fabricCount = this.metaSignal().fabricCount;
+    const meta = this.metaSignal();
+    const fabricCount = meta.fabricCount;
+    const tileSizeMm = mosaicSettings(meta).tileSizeMm;
+    const quiltSquareIn = quiltSquareFor(meta);
     const strands = this.settings.strands();
     const lineLengths = backstitchLengthByIndex(this.backstitchesSignal(), palette.length);
     const partials = partialThreadByIndex(this.partialsSignal(), palette.length);
-    return palette.map((entry, i) => ({
-      entry,
-      count: counts[i],
-      done: done[i],
-      buy: estimateMaterial(type, counts[i], {
+    return palette.map((entry, i) => {
+      // Tile and square sizes matter too: they set tiles per sheet and strips per yard.
+      const estimate = estimateMaterial(type, counts[i], {
         fabricCount,
         strands,
         backstitchLength: lineLengths[i],
         partialStitches: partials[i],
-      })?.quantity,
-    }));
+        tileSizeMm,
+        quiltSquareIn,
+      });
+      return {
+        entry,
+        count: counts[i],
+        done: done[i],
+        buy: estimate?.quantity,
+        buyText: estimate ? formatMaterialQuantity(estimate) : undefined,
+      };
+    });
   });
 
   /** Overall stitching progress across every painted cell. */

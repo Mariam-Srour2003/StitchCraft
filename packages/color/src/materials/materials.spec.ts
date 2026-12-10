@@ -4,6 +4,7 @@ import {
   defaultStrandsForCount,
   drillBagsNeeded,
   estimateMaterial,
+  formatMaterialQuantity,
   materialColumnLabel,
   skeinFraction,
   skeinsNeeded,
@@ -116,5 +117,12 @@ describe('materials', () => {
       quantity: 1.25,
       unit: 'yard',
     });
+  });
+
+  it('formats quantities as people read them: yards in eighths, the rest as numbers', () => {
+    expect(formatMaterialQuantity({ quantity: 0.375, unit: 'yard' })).toBe('⅜ yd');
+    expect(formatMaterialQuantity({ quantity: 1.25, unit: 'yard' })).toBe('1¼ yd');
+    expect(formatMaterialQuantity({ quantity: 3, unit: 'skein' })).toBe('3');
+    expect(formatMaterialQuantity({ quantity: 2, unit: 'sheet' })).toBe('2');
   });
 });

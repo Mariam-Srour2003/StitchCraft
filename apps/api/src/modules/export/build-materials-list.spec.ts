@@ -160,10 +160,20 @@ describe('buildMaterialsListCsv', () => {
     const grid = encodeGrid([[...new Array(46).fill(0), 1]]);
     const csv = buildMaterialsListCsv(makePattern({ type: 'pixel_quilt', width: 47, grid }));
     const lines = csv.trim().split('\r\n');
-    expect(lines[0]).toBe('Symbol,DMC Code,Name,Hex,Count,Yards,"Cutting (2"" finished squares)"');
+    expect(lines[0]).toBe(
+      'Symbol,DMC Code,Name,Hex,Count,Yards,Fabric to buy,"Cutting (2"" finished squares)"',
+    );
     expect(lines[1]).toBe(
-      'A,310,Black,#000000,46,0.25,"A: cut 3 strips 2½"" × WOF, subcut 46 squares"',
+      'A,310,Black,#000000,46,0.25,¼ yd,"A: cut 3 strips 2½"" × WOF, subcut 46 squares"',
     );
     expect(lines[2]).toContain('B: cut 1 strip 2½"" × WOF, subcut 1 square');
+  });
+
+  it('pixel quilt: yards in eighths next to the numeric column, never only as a decimal', () => {
+    // 120 squares at 2" finished, 16 a strip -> 8 strips of 2½" = 20" = 0.56 yd -> ⅝ yd.
+    const grid = encodeGrid([new Array(120).fill(0)]);
+    const csv = buildMaterialsListCsv(makePattern({ type: 'pixel_quilt', width: 120, grid }));
+    const row = csv.trim().split('\r\n')[1];
+    expect(row).toContain(',0.625,⅝ yd,');
   });
 });

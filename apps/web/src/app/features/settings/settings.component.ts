@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
-import { stitchesPerSkein } from '@hobbygrid/color';
+import { CRAFT_PROFILES, stitchesPerSkein } from '@hobbygrid/color';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import {
@@ -21,6 +21,12 @@ export class SettingsComponent {
   protected readonly store = inject(SettingsStore);
   private readonly confirmer = inject(ConfirmService);
   protected readonly saved = signal(false);
+  /** Crafts the pace applies to, from their profiles: "cross-stitch, diamond painting and fuse beads". */
+  protected readonly paceCrafts = listCrafts(
+    Object.values(CRAFT_PROFILES)
+      .filter((profile) => profile.paceEstimate)
+      .map((profile) => profile.label.toLowerCase()),
+  );
 
   protected readonly themes: { value: CanvasThemePreference; label: string }[] = [
     { value: 'auto', label: 'Match my device' },
@@ -41,4 +47,10 @@ export class SettingsComponent {
   reset(): void {
     if (this.confirmer.confirm('Reset all settings to their defaults?')) this.store.reset();
   }
+}
+
+function listCrafts(labels: string[]): string {
+  return labels.length <= 1
+    ? (labels[0] ?? '')
+    : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
 }

@@ -46,6 +46,16 @@ export function cellNoun(type: PatternType): CraftProfile['cellNoun'] {
   return craftProfile(type).cellNoun;
 }
 
+/** The colour legend's heading: "Floss legend", "Tile legend", "Fabric legend"... */
+export function legendTitle(type: PatternType): string {
+  return craftProfile(type).legendTitle;
+}
+
+/** Whether an "hours left at your pace" estimate applies (see `CraftProfile.paceEstimate`). */
+export function hasPaceEstimate(type: PatternType): boolean {
+  return craftProfile(type).paceEstimate;
+}
+
 /** The bead line a fuse-bead pattern uses (Perler when it doesn't say). */
 export function beadCatalogueFor(meta: Pick<PatternMeta, 'beadCatalogueId'>): BeadCatalogue {
   const catalogue =
