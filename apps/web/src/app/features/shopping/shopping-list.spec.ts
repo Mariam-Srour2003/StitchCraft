@@ -2,7 +2,12 @@ import { findBeadCatalogue, findDmcByCode } from '@hobbygrid/color';
 import type { Pattern } from '@hobbygrid/types';
 import { encodeGrid } from '@hobbygrid/types';
 
-import { buildShoppingList, shoppingListText } from './shopping-list';
+import {
+  buildShoppingList,
+  coveredByStash,
+  orderListText,
+  shoppingListText,
+} from './shopping-list';
 
 const black = findDmcByCode('310')!;
 const red = findDmcByCode('321')!;
@@ -104,5 +109,67 @@ describe('buildShoppingList', () => {
     const list = buildShoppingList([p], () => 0);
     const red = list.threads.find((l) => l.key === '321');
     expect(red).toMatchObject({ count: 0, needed: 1, toBuy: 1 });
+  });
+});
+
+describe('orderListText', () => {
+  const beadPattern = (beadCatalogueId: string, code: string, cells: number): Pattern => {
+    const color = findBeadCatalogue(beadCatalogueId)!.colors.find((c) => c.code === code)!;
+    return {
+      ...pattern(beadCatalogueId, 'fuse_bead', Array(cells).fill(0)),
+      palette: [{ index: 0, symbol: 'A', color }],
+      meta: { createdFrom: 'blank', beadCatalogueId },
+    };
+  };
+
+  it('cross-stitch: brand, code, name and skeins; custom colors skipped', () => {
+    const list = buildShoppingList(
+      [pattern('A', 'cross_stitch', new Array(3000).fill(0).concat([1, 2]))],
+      () => 0,
+      {
+        strands: 2,
+      },
+    );
+    expect(orderListText(list)).toBe('DMC 310 Black, 2 skeins\nDMC 321 Red, 1 skein\n');
+  });
+
+  it('diamond painting: drills in bags', () => {
+    const list = buildShoppingList([pattern('D', 'diamond', new Array(300).fill(1))], () => 0);
+    expect(orderListText(list)).toBe('DMC diamond drill 321 Red, 2 bags\n');
+    expect(list.drills[0].shopItem).toEqual({ brand: 'dmc-drill', code: '321', name: 'Red' });
+  });
+
+  it('fuse beads: bead line, code and packs; brand from the catalogue', () => {
+    const list = buildShoppingList(
+      [beadPattern('hama-midi', 'H18', 1200), beadPattern('artkal-s', 'S01', 10)],
+      () => 0,
+    );
+    const text = orderListText(list);
+    expect(text).toContain('Hama Midi H18 Black, 2 packs\n');
+    expect(text).toContain('Artkal S S01 White, 1 pack\n');
+    expect(list.beads.map((l) => l.shopItem)).toEqual([
+      { brand: 'hama', code: 'H18', name: 'Black', catalogueId: 'hama-midi' },
+      { brand: 'artkal', code: 'S01', name: 'White', catalogueId: 'artkal-s' },
+    ]);
+  });
+
+  it('paint by number has nothing to order by code', () => {
+    const list = buildShoppingList([pattern('P', 'color_by_number', [0, 1])], () => 0);
+    expect(list.paints.every((l) => l.shopItem === null)).toBe(true);
+    expect(orderListText(list)).toBe('');
+  });
+
+  it('leaves out what the stash covers unless asked, and lists the rest net of it', () => {
+    const p = pattern('A', 'cross_stitch', new Array(3000).fill(0).concat([1]));
+    const list = buildShoppingList([p], (code) => (code === '321' ? 1 : code === '310' ? 1 : 0), {
+      strands: 2,
+    });
+    const byKey = Object.fromEntries(list.threads.map((l) => [l.key, l]));
+    expect(coveredByStash(byKey['321'])).toBe(true);
+    expect(coveredByStash(byKey['310'])).toBe(false);
+    expect(orderListText(list)).toBe('DMC 310 Black, 1 skein\n');
+    expect(orderListText(list, { includeCovered: true })).toBe(
+      'DMC 310 Black, 2 skeins\nDMC 321 Red, 1 skein\n',
+    );
   });
 });

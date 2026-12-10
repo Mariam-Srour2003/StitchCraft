@@ -75,4 +75,42 @@
     gap: var(--sc-space-2);
     font-size: var(--sc-font-size-sm);
   }
+
+  &__note {
+    margin: 0;
+  }
+
+  &__stash {
+    margin-left: var(--sc-space-2);
+    padding: 0 var(--sc-space-2);
+    border-radius: 999px;
+    background: var(--sc-color-surface-muted, rgba(0, 0, 0, 0.06));
+    color: var(--sc-color-text-muted);
+    font-size: var(--sc-font-size-sm);
+  }
+
+  &__buy {
+    position: relative;
+
+    summary {
+      cursor: pointer;
+      color: var(--sc-color-primary);
+      font-size: var(--sc-font-size-sm);
+    }
+
+    ul {
+      position: absolute;
+      right: 0;
+      z-index: 1;
+      min-width: 10rem;
+      margin: var(--sc-space-1) 0 0;
+      padding: var(--sc-space-2);
+      list-style: none;
+      background: var(--sc-color-surface);
+      border: 1px solid var(--sc-color-border);
+      border-radius: var(--sc-radius-md);
+      display: grid;
+      gap: var(--sc-space-2);
+    }
+  }
 }

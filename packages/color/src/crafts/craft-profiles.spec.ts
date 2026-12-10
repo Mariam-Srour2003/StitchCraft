@@ -15,13 +15,18 @@ describe('craft profiles', () => {
     expect(p.view).toEqual({ edit: 'block', read: 'symbol' });
     expect(p.partialStitches).toBe(true);
     expect(p.converter).toMatchObject({ defaultDither: 'none', placedPieceByPiece: false });
-    expect(p.shopping).toEqual({ group: 'threads', unit: 'skein', columnLabel: 'Skeins' });
+    expect(p.shopping).toEqual({
+      group: 'threads',
+      unit: 'skein',
+      columnLabel: 'Skeins',
+      buyAs: 'dmc-thread',
+    });
   });
 
   it('paint by number: never blends, merges paint regions, not bought by count', () => {
     const p = craftProfile('color_by_number');
     expect(p.converter).toMatchObject({ allowsDither: false, paintRegions: true });
-    expect(p.shopping).toEqual({ group: 'paints', unit: null, columnLabel: null });
+    expect(p.shopping).toEqual({ group: 'paints', unit: null, columnLabel: null, buyAs: null });
   });
 
   it('diamond and fuse beads are placed piece by piece with light blending', () => {
@@ -31,7 +36,7 @@ describe('craft profiles', () => {
         placedPieceByPiece: true,
       });
     }
-    expect(craftProfile('diamond').shopping.unit).toBe('bag');
+    expect(craftProfile('diamond').shopping).toMatchObject({ unit: 'bag', buyAs: 'dmc-drill' });
   });
 
   it('fuse beads: bead colours, bead sizing, board guides, packs', () => {
@@ -42,7 +47,7 @@ describe('craft profiles', () => {
       palette: 'beads',
       boardGuides: true,
     });
-    expect(p.shopping.unit).toBe('pack');
+    expect(p.shopping).toMatchObject({ unit: 'pack', buyAs: 'bead-line' });
   });
 
   it('only fuse beads draw board guides, only cross-stitch has partial stitches', () => {

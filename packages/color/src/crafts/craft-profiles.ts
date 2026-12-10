@@ -51,6 +51,12 @@ export interface CraftProfile {
     /** Unit bought, or null when the craft isn't bought by count (paints). */
     unit: 'skein' | 'bag' | 'pack' | null;
     columnLabel: 'Skeins' | 'Drill bags' | 'Bead packs' | null;
+    /**
+     * What shops list it as, for "where to buy" links: DMC floss, DMC-numbered
+     * diamond drills, the pattern's bead line (brand from its catalogue), or
+     * null when there's nothing to search for by code (paints).
+     */
+    buyAs: 'dmc-thread' | 'dmc-drill' | 'bead-line' | null;
   };
 }
 
@@ -76,7 +82,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       placedPieceByPiece: false,
       paintRegions: false,
     },
-    shopping: { group: 'threads', unit: 'skein', columnLabel: 'Skeins' },
+    shopping: { group: 'threads', unit: 'skein', columnLabel: 'Skeins', buyAs: 'dmc-thread' },
   },
   color_by_number: {
     type: 'color_by_number',
@@ -94,7 +100,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       placedPieceByPiece: false,
       paintRegions: true,
     },
-    shopping: { group: 'paints', unit: null, columnLabel: null },
+    shopping: { group: 'paints', unit: null, columnLabel: null, buyAs: null },
   },
   diamond: {
     type: 'diamond',
@@ -112,7 +118,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       placedPieceByPiece: true,
       paintRegions: false,
     },
-    shopping: { group: 'drills', unit: 'bag', columnLabel: 'Drill bags' },
+    shopping: { group: 'drills', unit: 'bag', columnLabel: 'Drill bags', buyAs: 'dmc-drill' },
   },
   fuse_bead: {
     type: 'fuse_bead',
@@ -130,7 +136,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       placedPieceByPiece: true,
       paintRegions: false,
     },
-    shopping: { group: 'beads', unit: 'pack', columnLabel: 'Bead packs' },
+    shopping: { group: 'beads', unit: 'pack', columnLabel: 'Bead packs', buyAs: 'bead-line' },
   },
 };
 

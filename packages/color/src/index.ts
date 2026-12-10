@@ -11,5 +11,6 @@ export * from './materials/materials';
 export * from './palette/fill-palette';
 export * from './quantize/k-means';
 export * from './quantize/median-cut';
+export * from './shops/shops';
 export * from './space/srgb-lab';
 export * from './symbols/symbol-assign';
