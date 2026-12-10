@@ -77,7 +77,7 @@ export class SharingService {
    * cards link through the token, the pattern also leaves the gallery.
    */
   async revokeLink(userId: string, patternId: string): Promise<ShareStatus> {
-    await this.getOwned(userId, patternId);
+    const pattern = await this.getOwned(userId, patternId);
     await this.prisma.$transaction([
       this.prisma.galleryListing.deleteMany({ where: { patternId } }),
       this.prisma.pattern.update({
@@ -85,7 +85,7 @@ export class SharingService {
         data: { shareToken: null, sharedAt: null },
       }),
     ]);
-    return { token: null, sharedAt: null, listing: null };
+    return this.toStatus({ ...pattern, shareToken: null, sharedAt: null, galleryListing: null });
   }
 
   // ---- Owner: gallery ------------------------------------------------------
@@ -135,6 +135,23 @@ export class SharingService {
     const pattern = await this.getOwned(userId, patternId);
     await this.prisma.galleryListing.deleteMany({ where: { patternId } });
     return this.toStatus({ ...pattern, galleryListing: null });
+  }
+
+  /**
+   * Turns comments on or off. Off keeps existing comments but shows none and
+   * takes no new ones; turning it back on shows them again.
+   */
+  async setCommentsEnabled(
+    userId: string,
+    patternId: string,
+    enabled: boolean,
+  ): Promise<ShareStatus> {
+    const pattern = await this.getOwned(userId, patternId);
+    await this.prisma.pattern.update({
+      where: { id: patternId },
+      data: { commentsEnabled: enabled },
+    });
+    return this.toStatus({ ...pattern, commentsEnabled: enabled });
   }
 
   // ---- Public --------------------------------------------------------------
@@ -271,6 +288,8 @@ export class SharingService {
             meta: true,
             shareToken: true,
             copyCount: true,
+            likeCount: true,
+            commentsEnabled: true,
           },
         },
       },
@@ -329,6 +348,8 @@ export class SharingService {
     return {
       token: pattern.shareToken,
       sharedAt: pattern.sharedAt ? pattern.sharedAt.toISOString() : null,
+      commentsEnabled: pattern.commentsEnabled,
+      likeCount: pattern.likeCount,
       listing: listing
         ? {
             title: listing.title,

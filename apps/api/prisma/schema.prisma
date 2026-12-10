@@ -30,6 +30,10 @@ model User {
   conversionJobs ConversionJob[]
   patternReports PatternReport[] @relation("ReportReporter")
   resolvedReports PatternReport[] @relation("ReportResolver")
+  patternLikes   PatternLike[]
+  comments       PatternComment[]
+  commentReports CommentReport[] @relation("CommentReportReporter")
+  resolvedCommentReports CommentReport[] @relation("CommentReportResolver")
 
   @@map("users")
 }
@@ -80,6 +84,12 @@ model Pattern {
   /// Set when a moderator removes the pattern from the gallery; the owner
   /// cannot republish it while set. Who and when are on the resolved reports.
   galleryRemovedAt DateTime?
+  /// Number of pattern_likes rows. Maintained by a database trigger (see the
+  /// add_likes_and_comments migration) so cascades from deleted users keep it
+  /// right; never written by the application.
+  likeCount  Int      @default(0)
+  /// The owner can turn comments off; existing comments are kept but hidden.
+  commentsEnabled Boolean @default(true)
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
@@ -88,6 +98,8 @@ model Pattern {
   copies         Pattern[]       @relation("PatternCopies")
   galleryListing GalleryListing?
   reports        PatternReport[]
+  likes          PatternLike[]
+  comments       PatternComment[]
 
   @@index([projectId])
   @@map("patterns")
@@ -166,6 +178,69 @@ model PatternReport {
   @@index([patternId, status])
   @@index([status, createdAt])
   @@map("pattern_reports")
+}
+
+/// One user's like on a published pattern. The primary key makes liking idempotent.
+model PatternLike {
+  patternId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  pattern Pattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([patternId, userId])
+  @@index([patternId, createdAt])
+  @@index([userId])
+  @@map("pattern_likes")
+}
+
+/// A plain-text comment on a published pattern (1-1000 characters, checked
+/// by the API and a CHECK constraint).
+model PatternComment {
+  id        String    @id @default(uuid())
+  patternId String
+  /// Null once the author's account is deleted: the comment stays, shown as
+  /// "Deleted user", so replies around it still make sense.
+  authorId  String?
+  body      String
+  createdAt DateTime  @default(now())
+  editedAt  DateTime?
+  /// Set automatically at COMMENT_REPORT_HIDE_THRESHOLD open reports.
+  hiddenAt  DateTime?
+  /// Set when a moderator removes it; kept (invisible) for the report audit trail.
+  removedAt DateTime?
+
+  pattern Pattern         @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  author  User?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  reports CommentReport[]
+
+  @@index([patternId, createdAt, id])
+  @@index([authorId])
+  @@map("pattern_comments")
+}
+
+/// A user's report about a comment. One per user per comment.
+model CommentReport {
+  id             String       @id @default(uuid())
+  commentId      String
+  reporterId     String
+  reason         ReportReason
+  details        String?
+  status         ReportStatus @default(open)
+  createdAt      DateTime     @default(now())
+  resolvedAt     DateTime?
+  resolvedById   String?
+  resolutionNote String?
+
+  comment    PatternComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  reporter   User           @relation("CommentReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy User?          @relation("CommentReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@unique([commentId, reporterId])
+  @@index([commentId, status])
+  @@index([status, createdAt])
+  @@map("comment_reports")
 }
 
 enum PaletteKind {
