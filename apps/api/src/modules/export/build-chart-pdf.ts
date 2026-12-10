@@ -395,7 +395,9 @@ function drawWordChart(
   doc.text(
     lattice.offset === 'columns'
       ? 'Flat even-count peyote, worked from the top of the chart. Pick up the beads for rows 1 and 2 ' +
-          'together as one string, then add one bead per stitch (1-drop), turning at each edge. ' +
+          'together as one string, right to left, so the last bead strung is the top-left bead. ' +
+          'Start row 3 at that edge: pick up a bead, skip the last bead strung and go through the ' +
+          'next. Then add one bead per stitch (1-drop), turning at each edge. ' +
           'L-R means left to right.'
       : 'Brick stitch, worked from the top of the chart: row 1 is the ladder row; each following ' +
           'row is worked back the other way. L-R means left to right.',

@@ -157,8 +157,8 @@ describe('EditorComponent', () => {
       const rows = Array.from(el.querySelectorAll('.sc-word-chart__rows li')).map((li) =>
         li.textContent?.trim(),
       );
-      expect(rows[0]).toBe('Row 1&2 (L→R): 4 A (4)');
-      expect(rows[1]).toBe('Row 3 (R→L): 2 A (2)');
+      expect(rows[0]).toBe('Row 1&2 (R→L): 4 A (4)');
+      expect(rows[1]).toBe('Row 3 (L→R): 2 A (2)');
       expect(rows).toHaveLength(7);
     });
 
@@ -180,7 +180,7 @@ describe('EditorComponent', () => {
       expect(Array.from(store.grid()[1])).toEqual([0, 0, 0, 0]);
       expect(store.canUndo()).toBe(true);
       expect(el.querySelector('.sc-word-chart__rows li')?.textContent).toContain(
-        'Row 1&2 (L→R): 1 A, 1 B, 2 A',
+        'Row 1&2 (R→L): 2 A, 1 B, 1 A',
       );
     });
 
