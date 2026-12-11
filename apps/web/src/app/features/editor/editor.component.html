@@ -412,6 +412,21 @@
             >Floss/drill shopping list (CSV)</a
           >
         </li>
+        @if (result.embroidery; as embroidery) {
+          <li>
+            Machine embroidery:
+            <a [href]="embroidery.dstUrl" target="_blank" rel="noopener" download>DST</a>,
+            <a [href]="embroidery.expUrl" target="_blank" rel="noopener" download>EXP</a>
+            and the
+            <a [href]="embroidery.threadListUrl" target="_blank" rel="noopener"
+              >thread order (text)</a
+            >
+            <span class="editor-page__export-note"
+              >Full crosses only. These files don't store colours, so thread the machine in the
+              listed order.</span
+            >
+          </li>
+        }
       </ul>
     </sc-modal>
   } @else if (exportError()) {

@@ -64,8 +64,8 @@ describe('ExportService', () => {
     expect(storage.put).not.toHaveBeenCalled();
   });
 
-  it('stores all five export artifacts under a per-pattern prefix and returns their URLs', async () => {
-    prisma.pattern.findUnique.mockResolvedValueOnce(ownedPattern);
+  it('stores the chart artifacts under a per-pattern prefix and returns their URLs', async () => {
+    prisma.pattern.findUnique.mockResolvedValueOnce({ ...ownedPattern, type: 'diamond' });
 
     const result = await service.generate('user-1', 'pattern-1');
 
@@ -86,8 +86,27 @@ describe('ExportService', () => {
     });
   });
 
-  it('stores the SVG/PNG/PDF/CSV with correct MIME types', async () => {
+  it('adds machine embroidery files for cross-stitch only', async () => {
     prisma.pattern.findUnique.mockResolvedValueOnce(ownedPattern);
+    const result = await service.generate('user-1', 'pattern-1');
+    const putKeys = storage.put.mock.calls.map((call) => call[0]);
+    expect(putKeys.slice(5)).toEqual([
+      'exports/pattern-1/embroidery.dst',
+      'exports/pattern-1/embroidery.exp',
+      'exports/pattern-1/embroidery-threads.txt',
+    ]);
+    expect(result.embroidery).toEqual({
+      dstUrl: 'https://storage.local/exports/pattern-1/embroidery.dst',
+      expUrl: 'https://storage.local/exports/pattern-1/embroidery.exp',
+      threadListUrl: 'https://storage.local/exports/pattern-1/embroidery-threads.txt',
+    });
+    const dst = storage.put.mock.calls[5][1] as Buffer;
+    expect(dst.subarray(0, 3).toString()).toBe('LA:');
+    expect(Array.from(dst.subarray(-3))).toEqual([0x00, 0x00, 0xf3]);
+  });
+
+  it('stores the SVG/PNG/PDF/CSV with correct MIME types', async () => {
+    prisma.pattern.findUnique.mockResolvedValueOnce({ ...ownedPattern, type: 'diamond' });
     await service.generate('user-1', 'pattern-1');
 
     const mimeTypes = storage.put.mock.calls.map((call) => call[2]);

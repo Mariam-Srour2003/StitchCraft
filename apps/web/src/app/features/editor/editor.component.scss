@@ -89,6 +89,12 @@
     }
   }
 
+  &__export-note {
+    display: block;
+    font-size: 0.875em;
+    color: var(--sc-color-text-muted);
+  }
+
   &__hint {
     margin: 0;
     padding: var(--sc-space-2) var(--sc-space-3);

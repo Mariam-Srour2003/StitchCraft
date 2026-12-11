@@ -30,6 +30,11 @@ export interface CraftProfile {
   boardGuides: boolean;
   /** Half and quarter stitches can be drawn. */
   partialStitches: boolean;
+  /**
+   * Exports include machine embroidery files (DST, EXP) that sew each full
+   * cell as a cross. Only for crafts sewn with thread on fabric.
+   */
+  machineEmbroidery: boolean;
   converter: {
     /** Blending the converter starts with. */
     defaultDither: DitherMode;
@@ -70,6 +75,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     view: { edit: 'block', read: 'symbol' },
     boardGuides: false,
     partialStitches: true,
+    machineEmbroidery: true,
     converter: {
       defaultDither: 'none',
       allowsDither: true,
@@ -88,6 +94,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     view: { edit: 'paint-by-number', read: 'paint-by-number' },
     boardGuides: false,
     partialStitches: false,
+    machineEmbroidery: false,
     converter: {
       defaultDither: 'none',
       allowsDither: false,
@@ -106,6 +113,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     view: { edit: 'diamond', read: 'diamond' },
     boardGuides: false,
     partialStitches: false,
+    machineEmbroidery: false,
     converter: {
       defaultDither: 'light',
       allowsDither: true,
@@ -124,6 +132,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     view: { edit: 'bead', read: 'bead' },
     boardGuides: true,
     partialStitches: false,
+    machineEmbroidery: false,
     converter: {
       defaultDither: 'light',
       allowsDither: true,

@@ -189,6 +189,26 @@ describe('EditorComponent', () => {
       expect(fixture.componentInstance['exporting']()).toBe(false);
     });
 
+    it('offers the machine embroidery files when the export has them', async () => {
+      exportApi.create.mockReturnValueOnce(
+        of({
+          ...result,
+          embroidery: {
+            dstUrl: 'https://storage.local/embroidery.dst',
+            expUrl: 'https://storage.local/embroidery.exp',
+            threadListUrl: 'https://storage.local/embroidery-threads.txt',
+          },
+        }),
+      );
+      await fixture.componentInstance.exportPattern();
+      fixture.detectChanges();
+      const modal = document.body.textContent ?? '';
+      const links = Array.from(document.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+      expect(links).toContain('https://storage.local/embroidery.dst');
+      expect(links).toContain('https://storage.local/embroidery.exp');
+      expect(modal).toContain('thread the machine in the');
+    });
+
     it('sets an error message and clears it on close if the export request fails', async () => {
       exportApi.create.mockReturnValueOnce(throwError(() => new Error('boom')));
 

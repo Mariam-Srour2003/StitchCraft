@@ -8,6 +8,7 @@ import { toPatternDto } from '../patterns/patterns.mapper';
 import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage-adapter';
 import { buildChartPdf } from './build-chart-pdf';
 import { buildChartSvg } from './build-chart-svg';
+import { buildEmbroideryFiles } from './build-embroidery';
 import { buildMaterialsListCsv } from './build-materials-list';
 import { buildPaintByNumberPdf } from './build-paint-by-number-pdf';
 
@@ -36,13 +37,32 @@ export class ExportService {
       this.storage.put(`${prefix}/materials.csv`, Buffer.from(csv), 'text/csv'),
     ]);
 
-    return {
+    const result: ExportResponse = {
       svgUrl: this.storage.urlFor(svgKey),
       pngUrl: this.storage.urlFor(pngKey),
       pdfUrl: this.storage.urlFor(pdfKey),
       paintByNumberPdfUrl: this.storage.urlFor(pbnKey),
       materialsListUrl: this.storage.urlFor(csvKey),
     };
+
+    const embroidery = buildEmbroideryFiles(pattern);
+    if (embroidery) {
+      const [dstKey, expKey, listKey] = await Promise.all([
+        this.storage.put(`${prefix}/embroidery.dst`, embroidery.dst, 'application/octet-stream'),
+        this.storage.put(`${prefix}/embroidery.exp`, embroidery.exp, 'application/octet-stream'),
+        this.storage.put(
+          `${prefix}/embroidery-threads.txt`,
+          Buffer.from(embroidery.threadList),
+          'text/plain; charset=utf-8',
+        ),
+      ]);
+      result.embroidery = {
+        dstUrl: this.storage.urlFor(dstKey),
+        expUrl: this.storage.urlFor(expKey),
+        threadListUrl: this.storage.urlFor(listKey),
+      };
+    }
+    return result;
   }
 
   private async getOwnedPattern(userId: string, patternId: string): Promise<Pattern> {
