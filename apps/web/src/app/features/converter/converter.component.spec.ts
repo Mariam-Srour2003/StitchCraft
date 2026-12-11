@@ -22,10 +22,10 @@ const loadImage = loadImageFile as jest.Mock;
 const encode = encodeJpeg as jest.Mock;
 
 /** A 300x200 photo (3:2). */
-const photo = (): RgbaImage => ({
-  width: 300,
-  height: 200,
-  data: new Uint8ClampedArray(300 * 200 * 4).fill(128),
+const photo = (width = 300, height = 200): RgbaImage => ({
+  width,
+  height,
+  data: new Uint8ClampedArray(width * height * 4).fill(128),
 });
 
 function makeJob(overrides: Partial<ConversionJob> = {}): ConversionJob {
@@ -99,6 +99,8 @@ describe('ConverterComponent', () => {
     analyze: jest.Mock;
     visionAdviceStatus: jest.Mock;
     visionAdvice: jest.Mock;
+    textDesignStatus: jest.Mock;
+    textDesign: jest.Mock;
   };
   let router: { navigate: jest.Mock };
 
@@ -112,6 +114,8 @@ describe('ConverterComponent', () => {
       analyze: jest.fn(() => of(makeAnalysis())),
       visionAdviceStatus: jest.fn(() => of({ enabled: false })),
       visionAdvice: jest.fn(),
+      textDesignStatus: jest.fn(() => of({ enabled: false })),
+      textDesign: jest.fn(),
     };
     router = { navigate: jest.fn() };
 
@@ -529,6 +533,66 @@ describe('ConverterComponent', () => {
 
       expect(component['phase']()).toBe('failed');
       expect(component['errorMessage']()).toBe('Unsupported image');
+    });
+  });
+  describe('describe a design', () => {
+    const design = {
+      title: 'Sleepy fox',
+      width: 24,
+      height: 16,
+      colors: [
+        { key: 'A', hex: '#FFFFFF', name: 'white' },
+        { key: 'B', hex: '#E07020', name: 'orange' },
+        { key: 'C', hex: '#202020', name: 'black' },
+      ],
+      pngBase64: btoa('png-bytes'),
+    };
+
+    it('is not offered unless the server has it switched on', () => {
+      expect(fixture.nativeElement.querySelector('sc-describe-design')).toBeNull();
+    });
+
+    it('is offered on the first screen when switched on', () => {
+      conversionsApi.textDesignStatus.mockReturnValue(of({ enabled: true }));
+      fixture = TestBed.createComponent(ConverterComponent);
+      fixture.componentRef.setInput('projectId', 'proj-1');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('sc-describe-design')).not.toBeNull();
+      expect(fixture.nativeElement.textContent).toContain(
+        "sends your description to Anthropic's AI",
+      );
+    });
+
+    it('opens the design like a photo, set to keep every cell as drawn', async () => {
+      loadImage.mockResolvedValue(photo(24, 16));
+      await component.onDesigned({
+        file: new File(['png'], 'Sleepy-fox.png', { type: 'image/png' }),
+        design,
+        targetType: 'fuse_bead',
+        description: 'a sleepy fox',
+      });
+      fixture.detectChanges();
+      expect(component['phase']()).toBe('configure');
+      expect(component['targetType']()).toBe('fuse_bead');
+      expect([component['width'](), component['height']()]).toEqual([24, 16]);
+      expect(component['colorCount']()).toBe(3);
+      expect(component['dither']()).toBe('none');
+      expect(component['cleanup']()).toBe(false);
+      const note = fixture.nativeElement.querySelector('[data-testid="ai-design-note"]');
+      expect(note.textContent).toContain('Sleepy fox');
+      expect(note.textContent).toContain('a sleepy fox');
+    });
+
+    it('drops the AI note when a real photo is chosen instead', async () => {
+      loadImage.mockResolvedValue(photo(24, 16));
+      await component.onDesigned({
+        file: new File(['png'], 'x.png', { type: 'image/png' }),
+        design,
+        targetType: 'cross_stitch',
+        description: 'a fox',
+      });
+      await selectPhoto();
+      expect(fixture.nativeElement.querySelector('[data-testid="ai-design-note"]')).toBeNull();
     });
   });
 });

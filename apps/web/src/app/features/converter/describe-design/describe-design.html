@@ -1,0 +1,71 @@
+<section class="describe-design" aria-labelledby="describe-design-title">
+  <h2 id="describe-design-title">Or describe a design</h2>
+  <p class="describe-design__lede">
+    No photo? Say what you'd like and the AI draws it cell by cell at your size. You can then adjust
+    it like any converted photo. Pressing the button sends your description to Anthropic's AI.
+  </p>
+  <form (submit)="$event.preventDefault(); submit()">
+    <label class="describe-design__field">
+      <span>What should it show?</span>
+      <textarea
+        rows="2"
+        [maxLength]="limits.maxDescription"
+        placeholder="A fox curled up asleep in autumn leaves"
+        [value]="description()"
+        (input)="description.set(value($event))"
+        data-testid="describe-text"
+      ></textarea>
+      <span class="describe-design__count" aria-live="polite"
+        >{{ length() }} / {{ limits.maxDescription }}</span
+      >
+    </label>
+    <div class="describe-design__row">
+      <label class="describe-design__field">
+        <span>Craft</span>
+        <select (change)="targetType.set($any(value($event)))" data-testid="describe-craft">
+          @for (craft of crafts; track craft.type) {
+          <option [value]="craft.type" [selected]="craft.type === targetType()">
+            {{ craft.label }}
+          </option>
+          }
+        </select>
+      </label>
+      <label class="describe-design__field">
+        <span>Width</span>
+        <input
+          type="number"
+          [min]="limits.minSide"
+          [max]="limits.maxSide"
+          [value]="width()"
+          (change)="setNumber('width', $event, limits.minSide, limits.maxSide)"
+        />
+      </label>
+      <label class="describe-design__field">
+        <span>Height</span>
+        <input
+          type="number"
+          [min]="limits.minSide"
+          [max]="limits.maxSide"
+          [value]="height()"
+          (change)="setNumber('height', $event, limits.minSide, limits.maxSide)"
+        />
+      </label>
+      <label class="describe-design__field">
+        <span>Colours</span>
+        <input
+          type="number"
+          [min]="limits.minColors"
+          [max]="limits.maxColors"
+          [value]="colorCount()"
+          (change)="setNumber('colorCount', $event, limits.minColors, limits.maxColors)"
+        />
+      </label>
+    </div>
+    <sc-button type="submit" [disabled]="!canSubmit()"
+      >{{ busy() ? 'Drawing… (this can take a minute)' : 'Draw it' }}</sc-button
+    >
+    @if (error()) {
+    <p class="describe-design__error" role="alert">{{ error() }}</p>
+    }
+  </form>
+</section>

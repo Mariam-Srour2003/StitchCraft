@@ -7,6 +7,8 @@ import {
   ImageAnalysis,
   VisionAdvice,
   VisionAdviceStatus,
+  TextDesign,
+  TextDesignParams,
 } from '@hobbygrid/types';
 
 import { ApiClient } from '@app/core/api/api-client.service';
@@ -48,6 +50,16 @@ export class ConversionsApiService {
       '/conversions/vision-advice',
       imageForm(file, file instanceof File ? file.name : 'photo.jpg', params),
     );
+  }
+
+  /** Whether "Describe a design" is switched on for this server. */
+  textDesignStatus(): Observable<VisionAdviceStatus> {
+    return this.api.get<VisionAdviceStatus>('/conversions/text-design/status');
+  }
+
+  /** A design drawn by the AI from a description - sends the text to an outside model, so only on request. */
+  textDesign(params: TextDesignParams): Observable<TextDesign> {
+    return this.api.post<TextDesign>('/conversions/text-design', params);
   }
 
   get(id: string): Observable<ConversionJob> {

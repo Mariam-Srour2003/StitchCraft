@@ -8,11 +8,14 @@ import {
   DitherMode,
   ImageAnalysis,
   PatternType,
+  TextDesign,
+  TextDesignParams,
   VisionAdvice,
 } from '@hobbygrid/types';
 
 import { AI_PROVIDER, AiProvider } from './ai-provider';
 import { analyzeImage } from './analyze-image';
+import { renderTextDesign } from './render-text-design';
 import {
   buildGridFromPixels,
   BuildGridResult,
@@ -78,6 +81,20 @@ export class ImagingService {
    */
   analyze(imageBuffer: Buffer, params: AnalyzeImageParams): Promise<ImageAnalysis> {
     return analyzeImage(imageBuffer, params);
+  }
+
+  /** Whether drawing designs from a description is switched on. */
+  textDesignAvailable(): Promise<boolean> {
+    return this.aiProvider.textDesignAvailable();
+  }
+
+  /**
+   * A design drawn by the AI from a description, as a PNG of one pixel per
+   * cell. The converter then treats it like a photo of exactly that size,
+   * so its colours are matched to real threads or beads the usual way.
+   */
+  async textDesign(params: TextDesignParams): Promise<TextDesign> {
+    return renderTextDesign(await this.aiProvider.textDesign(params));
   }
 
   /** Whether the optional AI second opinion is switched on. */

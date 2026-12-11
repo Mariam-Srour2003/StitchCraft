@@ -108,3 +108,61 @@ export interface VisionAdvice {
 export interface VisionAdviceStatus {
   enabled: boolean;
 }
+
+/** Limits for a design drawn from a description (the AI draws every cell). */
+export const TEXT_DESIGN_LIMITS = {
+  minSide: 8,
+  maxSide: 64,
+  minColors: 2,
+  maxColors: 16,
+  maxDescription: 300,
+} as const;
+
+/** Crafts a description can be drawn for (square cells, one colour each). */
+export const TEXT_DESIGN_CRAFTS = [
+  'cross_stitch',
+  'diamond',
+  'fuse_bead',
+  'color_by_number',
+] as const;
+export type TextDesignCraft = (typeof TEXT_DESIGN_CRAFTS)[number];
+
+export interface TextDesignParams {
+  description: string;
+  targetType: TextDesignCraft;
+  width: number;
+  height: number;
+  colorCount: number;
+}
+
+/** One colour of an AI design, before it is matched to real threads or beads. */
+export interface TextDesignColor {
+  key: string;
+  hex: string;
+  name: string;
+}
+
+/** What the AI service answers: a grid of palette keys, exactly width x height. */
+export interface TextDesignGrid {
+  title: string;
+  palette: TextDesignColor[];
+  rows: string[];
+  width: number;
+  height: number;
+  /** Cells the service had to fill in because the model left them out or got them wrong. */
+  repaired_cells: number;
+}
+
+/**
+ * The design as the converter uses it: a PNG one pixel per cell, fed to the
+ * normal conversion at exactly this size, so colours are matched to real
+ * threads or beads the usual way.
+ */
+export interface TextDesign {
+  title: string;
+  width: number;
+  height: number;
+  colors: TextDesignColor[];
+  /** base64 PNG, width x height pixels. */
+  pngBase64: string;
+}

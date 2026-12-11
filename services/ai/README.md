@@ -34,6 +34,24 @@ app works fully without this running (see `AiProvider`/`NullAiProvider` in
   usable answer. The converter only shows its "Ask AI" button when the
   status endpoint says it's enabled, and only calls it when the user clicks.
 
+- `GET /text-design/status` → `{ "enabled": bool, "model": str }`
+- `POST /text-design` (JSON `description`, `target_type` one of `cross_stitch`,
+  `diamond`, `fuse_bead`, `color_by_number`, `width` and `height` 8-64,
+  `color_count` 2-16) → a pixel-art design drawn cell by cell from the
+  description: `{ title, palette: [{ key, hex, name }], rows: [str], width,
+height, repaired_cells }`. Claude answers with the grid itself (structured
+  JSON output), not an image to convert, so every cell is a choice at the
+  final size. The answer is checked and made exactly width x height: unknown
+  letters are filled with the main colour, and an answer that needs more
+  than 15% of its cells fixed is refused as "did not fit the grid". The API
+  renders the grid as a PNG and the converter treats it like a photo at
+  exactly that size, so colours are matched to real threads or beads the
+  usual way. **Off unless `TEXT_DESIGNER_ENABLED=1`** - it sends the
+  description to Anthropic. Model: `claude-opus-5-5` unless
+  `TEXT_DESIGNER_MODEL` is set. Errors follow the vision advice rules (503,
+  429, 422). The API also caps designs per person per hour
+  (`TEXT_DESIGNS_PER_HOUR`, default 20), since each is a paid call.
+
 ## Running locally
 
 ```sh

@@ -74,6 +74,9 @@ services:
       # AI second opinion on photos in the converter. Off unless set to 1 -
       # it sends photos to Anthropic. Needs ANTHROPIC_API_KEY in your shell.
       VISION_ADVISOR_ENABLED: ${VISION_ADVISOR_ENABLED:-0}
+      # "Describe a design": the AI draws a pattern from a description. Off
+      # unless set to 1 - it sends descriptions to Anthropic.
+      TEXT_DESIGNER_ENABLED: ${TEXT_DESIGNER_ENABLED:-0}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
 
 volumes:
