@@ -4,6 +4,9 @@
   @switch (phase()) {
     @case ('select') {
       <sc-file-drop (filesSelected)="onFilesSelected($event)" />
+      @if (textDesignEnabled()) {
+        <sc-describe-design (designed)="onDesigned($event)" />
+      }
       <section class="converter-page__tips" aria-labelledby="tips-title">
         <h2 id="tips-title">What makes a photo stitch well</h2>
         <ul>
@@ -33,6 +36,13 @@
     }
 
     @case ('configure') {
+      @if (aiDesign(); as ai) {
+        <p class="converter-page__ai-design" role="status" data-testid="ai-design-note">
+          <strong>{{ ai.title }}</strong
+          >, drawn by AI from “{{ ai.description }}”. It's set to keep every cell as drawn; check it
+          in the preview and change anything you like before converting.
+        </p>
+      }
       <div class="converter-page__workspace">
         <section class="converter-page__photo" aria-label="Prepare the photo">
           <sc-segmented-toggle
@@ -143,7 +153,7 @@
             />
           </div>
 
-          @if (targetType() === 'fuse_bead') {
+          @if (usesBeads()) {
             <label class="converter-page__field">
               <span>Bead line</span>
               <select
@@ -226,7 +236,7 @@
             >
           </label>
 
-          @if (targetType() !== 'color_by_number') {
+          @if (allowsBlending()) {
             <div class="converter-page__field">
               <span>Colour blending</span>
               <sc-segmented-toggle

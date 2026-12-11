@@ -13,7 +13,13 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 
-import { ConversionJob, ImageAnalysis, VisionAdvice, VisionAdviceStatus } from '@stitchcraft/types';
+import {
+  ConversionJob,
+  ImageAnalysis,
+  TextDesign,
+  VisionAdvice,
+  VisionAdviceStatus,
+} from '@hobbygrid/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestUser } from '../../common/types/authenticated-request';
@@ -23,6 +29,8 @@ import { ImagingService } from '../imaging/imaging.service';
 import { ConversionsService } from './conversion.service';
 import { AnalyzeImageDto } from './dto/analyze-image.dto';
 import { CreateConversionDto } from './dto/create-conversion.dto';
+import { TextDesignDto } from './dto/text-design.dto';
+import { TextDesignLimiter } from './text-design-limiter';
 
 const ACCEPTED_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
@@ -33,6 +41,7 @@ export class ConversionController {
   constructor(
     private readonly conversions: ConversionsService,
     private readonly imaging: ImagingService,
+    private readonly textDesignLimiter: TextDesignLimiter,
   ) {}
 
   /**
@@ -79,6 +88,39 @@ export class ConversionController {
     } catch (error) {
       if (error instanceof VisionAdviceError) throw new HttpException(error.message, error.status);
       throw new BadRequestException('Could not read that image');
+    }
+  }
+
+  /** Whether "Describe a design" can be offered (the converter hides it otherwise). */
+  @Get('text-design/status')
+  async textDesignStatus(): Promise<VisionAdviceStatus> {
+    return { enabled: await this.imaging.textDesignAvailable() };
+  }
+
+  /**
+   * A pixel-art design drawn by the AI from a description. Only when the
+   * user asks - the description is sent to an outside model - and only if
+   * the AI service has it enabled. Nothing is stored.
+   */
+  @Post('text-design')
+  async textDesign(
+    @CurrentUser() user: RequestUser,
+    @Body() dto: TextDesignDto,
+  ): Promise<TextDesign> {
+    if (!(await this.imaging.textDesignAvailable())) {
+      throw new HttpException('AI designs are not set up on this server', 503);
+    }
+    if (!this.textDesignLimiter.tryTake(user.id)) {
+      throw new HttpException(
+        'You have asked for a lot of designs this hour. Try again later.',
+        429,
+      );
+    }
+    try {
+      return await this.imaging.textDesign(dto);
+    } catch (error) {
+      if (error instanceof VisionAdviceError) throw new HttpException(error.message, error.status);
+      throw new HttpException('The AI design could not be used. Please try again.', 502);
     }
   }
 
