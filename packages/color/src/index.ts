@@ -12,6 +12,7 @@ export * from './difference/ciede2000';
 export * from './dither/error-diffusion';
 export * from './beads';
 export * from './beads/substitutes';
+export * from './bead-3d';
 export * from './dmc';
 export * from './crochet/crochet';
 export * from './knitting/colorwork';

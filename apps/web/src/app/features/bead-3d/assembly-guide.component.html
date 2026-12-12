@@ -1,0 +1,111 @@
+<div class="b3d-page b3d-guide">
+  <div class="b3d-guide__toolbar sc-no-print">
+    <a [routerLink]="['/projects', id(), '3d']" class="b3d-page__back">← Back to the project</a>
+    <sc-button (pressed)="print()">Print / save as PDF</sc-button>
+  </div>
+
+  @if (loading()) {
+    <p>Loading…</p>
+  }
+  @if (!loading() && guide(); as g) {
+    <h1>{{ g.title }}: assembly guide</h1>
+    <p class="b3d-page__lede">{{ g.summary }} {{ g.totalBeads }} beads in all.</p>
+
+    <section class="b3d-guide__section">
+      <h2>Pieces to make</h2>
+      <table class="b3d-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Piece</th>
+            <th>Make</th>
+            <th>Size (beads)</th>
+            <th>Beads each</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (piece of g.pieces; track piece.id) {
+            <tr [attr.data-piece]="piece.id">
+              <td>
+                @if (patternFor().get(piece.id); as pattern) {
+                  <sc-pattern-thumbnail
+                    [width]="pattern.width"
+                    [height]="pattern.height"
+                    [grid]="pattern.grid"
+                    [palette]="pattern.palette"
+                    [size]="56"
+                    [label]="pattern.name"
+                  />
+                }
+              </td>
+              <td>
+                <strong>{{ piece.label }}</strong>
+                <div class="b3d-table__note">{{ piece.role }}</div>
+                @for (slot of piece.slots; track slot) {
+                  <div class="b3d-table__note">{{ slot }}</div>
+                }
+              </td>
+              <td>{{ piece.quantity }}</td>
+              <td>{{ piece.width }} × {{ piece.height }}</td>
+              <td>{{ piece.beads }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="b3d-page__note">{{ g.thicknessNote }}</p>
+    </section>
+
+    <section class="b3d-guide__section">
+      <h2>Beads to buy</h2>
+      <table class="b3d-table b3d-materials">
+        <thead>
+          <tr>
+            <th>Colour</th>
+            <th>Beads</th>
+            <th>Packs</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of materials().lines; track line.key) {
+            <tr>
+              <td>
+                <span class="b3d-swatch" [style.background]="line.hex"></span>{{ line.label }}
+              </td>
+              <td>{{ line.count }}</td>
+              <td>{{ line.packs }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="b3d-guide__section">
+      <h2>Putting it together</h2>
+      <ol class="b3d-steps">
+        @for (step of g.steps; track step.title) {
+          <li class="b3d-steps__step">
+            <div class="b3d-steps__text">
+              <h3>{{ step.title }}</h3>
+              <p>{{ step.text }}</p>
+            </div>
+            @if (step.diagram; as d) {
+              <sc-assembly-diagram [diagram]="d" [width]="220" [caption]="step.title" />
+            }
+          </li>
+        }
+      </ol>
+    </section>
+
+    <section class="b3d-guide__section">
+      <h2>Tips</h2>
+      <ul class="b3d-tips">
+        @for (tip of g.tips; track tip) {
+          <li>{{ tip }}</li>
+        }
+      </ul>
+    </section>
+  }
+  @if (!loading() && !guide()) {
+    <p>This project wasn't made from a 3D template.</p>
+  }
+</div>

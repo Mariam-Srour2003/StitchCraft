@@ -12,6 +12,14 @@
     margin-bottom: var(--sc-space-5);
   }
 
+  &__new-3d,
+  &__3d {
+    color: var(--sc-color-primary);
+    font-weight: 600;
+    font-size: var(--sc-font-size-sm);
+    white-space: nowrap;
+  }
+
   &__create {
     display: flex;
     gap: var(--sc-space-2);
