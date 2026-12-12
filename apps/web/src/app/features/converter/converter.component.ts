@@ -112,6 +112,7 @@ import { LivePreview, LivePreviewClient } from './live-preview/live-preview-clie
 import { PREVIEW_WORKER_FACTORY } from './live-preview/preview-worker-factory';
 import { AdviceState, PhotoAdvice } from './photo-advice/photo-advice';
 import { FaceMarker, PhotoCropper } from './photo-cropper/photo-cropper';
+import { DescribeDesign, DesignedImage } from './describe-design/describe-design';
 
 /** One option per craft; crochet's styles are a second choice under it. */
 const CRAFT_OPTIONS: SegmentedToggleOption<string>[] = CRAFT_CHOICES.map((choice) => ({
@@ -206,6 +207,7 @@ const clampDimension = (n: number) =>
   standalone: true,
   imports: [
     Button,
+    DescribeDesign,
     FileDrop,
     IconButton,
     PhotoAdvice,
@@ -424,6 +426,10 @@ export class ConverterComponent {
   protected readonly visionAdvice = signal<VisionAdvice | null>(null);
   protected readonly visionState = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
   protected readonly visionError = signal('');
+  /** "Describe a design" is offered only when the server has it switched on. */
+  protected readonly textDesignEnabled = signal(false);
+  /** Set while the photo being configured is an AI design (title and the words it came from). */
+  protected readonly aiDesign = signal<{ title: string; description: string } | null>(null);
   /** True once the photo or settings changed after the AI looked. */
   protected readonly visionStale = signal(false);
   /** Which photo the pending/received AI advice belongs to. */
@@ -492,6 +498,13 @@ export class ConverterComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((sets) => this.colorSets.set(sets));
+    this.conversionsApi
+      .textDesignStatus()
+      .pipe(
+        catchError(() => of({ enabled: false })),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(({ enabled }) => this.textDesignEnabled.set(enabled));
 
     this.analysisRequests
       .pipe(
@@ -528,6 +541,7 @@ export class ConverterComponent {
   async onFilesSelected(files: File[]): Promise<void> {
     const file = files[0];
     if (!file) return;
+    this.aiDesign.set(null);
     this.phase.set('loading');
     try {
       const working = await loadImageFile(file, WORKING_SIZE);
@@ -552,7 +566,29 @@ export class ConverterComponent {
     }
   }
 
+  /**
+   * An AI design opens like a photo, set up to keep it exactly as drawn:
+   * the design's own size (one cell per pixel), its number of colours, and
+   * no blending or speck clean-up. The user can still change any setting.
+   */
+  async onDesigned(designed: DesignedImage): Promise<void> {
+    const { design } = designed;
+    this.setTargetType(designed.targetType);
+    await this.onFilesSelected([designed.file]);
+    if (this.phase() !== 'configure') return;
+    this.aiDesign.set({ title: design.title, description: designed.description });
+    this.keepProportions.set(true);
+    this.width.set(clampDimension(design.width));
+    this.height.set(clampDimension(design.height));
+    this.colorCount.set(Math.max(2, design.colors.length));
+    this.dither.set('none');
+    this.ditherChosen = true;
+    this.cleanup.set(false);
+    this.requestAnalysis();
+  }
+
   reset(): void {
+    this.aiDesign.set(null);
     this.analysisGeneration++;
     this.selectedFile.set(null);
     this.working.set(null);

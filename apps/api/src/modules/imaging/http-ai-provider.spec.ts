@@ -159,4 +159,84 @@ describe('HttpAiProvider', () => {
       });
     });
   });
+  describe('text design', () => {
+    const params = {
+      description: 'a fox',
+      targetType: 'fuse_bead' as const,
+      width: 16,
+      height: 12,
+      colorCount: 6,
+    };
+
+    it('is unavailable without AI_SERVICE_URL, and never calls out', async () => {
+      const fetchMock = jest.fn();
+      global.fetch = fetchMock as unknown as typeof fetch;
+      expect(await makeProvider(undefined).textDesignAvailable()).toBe(false);
+      await expect(makeProvider(undefined).textDesign(params)).rejects.toMatchObject({
+        status: 503,
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('checks its own status separately from vision advice', async () => {
+      const fetchMock = jest.fn((url: string) =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ enabled: url.endsWith('/text-design/status') }),
+        }),
+      );
+      global.fetch = fetchMock as unknown as typeof fetch;
+      const provider = makeProvider('http://ai:8000');
+      expect(await provider.textDesignAvailable()).toBe(true);
+      expect(await provider.visionAdviceAvailable()).toBe(false);
+      expect(await provider.textDesignAvailable()).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends the request as JSON with the service field names', async () => {
+      const grid = {
+        title: 'Fox',
+        palette: [],
+        rows: [],
+        width: 16,
+        height: 12,
+        repaired_cells: 0,
+      };
+      const fetchMock = jest
+        .fn()
+        .mockResolvedValue({ ok: true, json: () => Promise.resolve(grid) });
+      global.fetch = fetchMock as unknown as typeof fetch;
+      expect(await makeProvider('http://ai:8000/').textDesign(params)).toEqual(grid);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe('http://ai:8000/text-design');
+      expect(JSON.parse(init.body)).toEqual({
+        description: 'a fox',
+        target_type: 'fuse_bead',
+        width: 16,
+        height: 12,
+        color_count: 6,
+      });
+    });
+
+    it("passes the service's message on and maps server errors to 502", async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 422,
+        json: () => Promise.resolve({ detail: 'The AI declined to draw that.' }),
+      }) as unknown as typeof fetch;
+      await expect(makeProvider('http://ai:8000').textDesign(params)).rejects.toMatchObject({
+        message: 'The AI declined to draw that.',
+        status: 422,
+      });
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: () => Promise.reject(new Error('not json')),
+      }) as unknown as typeof fetch;
+      await expect(makeProvider('http://ai:8000').textDesign(params)).rejects.toMatchObject({
+        message: 'AI design failed',
+        status: 502,
+      });
+    });
+  });
 });

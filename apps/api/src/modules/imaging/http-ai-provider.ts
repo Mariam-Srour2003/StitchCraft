@@ -1,7 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import type { AnalyzeImageParams, VisionAdvice } from '@hobbygrid/types';
+import type {
+  AnalyzeImageParams,
+  TextDesignGrid,
+  TextDesignParams,
+  VisionAdvice,
+} from '@hobbygrid/types';
 
 import { AiProvider, VisionAdviceError } from './ai-provider';
 
@@ -36,23 +41,65 @@ export class HttpAiProvider implements AiProvider {
     return this.postImage('/upscale', image);
   }
 
-  private statusCache: { enabled: boolean; at: number } | null = null;
+  private readonly statusCache = new Map<string, { enabled: boolean; at: number }>();
 
-  async visionAdviceAvailable(): Promise<boolean> {
+  visionAdviceAvailable(): Promise<boolean> {
+    return this.featureEnabled('/vision-advice/status');
+  }
+
+  textDesignAvailable(): Promise<boolean> {
+    return this.featureEnabled('/text-design/status');
+  }
+
+  /** Asks the AI service whether an opt-in feature is on; cached for a minute. */
+  private async featureEnabled(statusPath: string): Promise<boolean> {
     const baseUrl = this.baseUrl;
     if (!baseUrl) return false;
-    if (this.statusCache && Date.now() - this.statusCache.at < STATUS_TTL_MS) {
-      return this.statusCache.enabled;
-    }
+    const cached = this.statusCache.get(statusPath);
+    if (cached && Date.now() - cached.at < STATUS_TTL_MS) return cached.enabled;
     let enabled = false;
     try {
-      const response = await fetch(`${baseUrl}/vision-advice/status`);
+      const response = await fetch(`${baseUrl}${statusPath}`);
       enabled = response.ok && ((await response.json()) as { enabled?: unknown }).enabled === true;
     } catch (error) {
       this.logger.warn(`AI service status check failed: ${(error as Error).message}`);
     }
-    this.statusCache = { enabled, at: Date.now() };
+    this.statusCache.set(statusPath, { enabled, at: Date.now() });
     return enabled;
+  }
+
+  async textDesign(params: TextDesignParams): Promise<TextDesignGrid> {
+    const baseUrl = this.baseUrl;
+    if (!baseUrl) throw new VisionAdviceError('AI designs are not set up on this server', 503);
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/text-design`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          description: params.description,
+          target_type: params.targetType,
+          width: params.width,
+          height: params.height,
+          color_count: params.colorCount,
+        }),
+      });
+    } catch (error) {
+      this.logger.warn(`AI service unreachable: ${(error as Error).message}`);
+      throw new VisionAdviceError('Could not reach the AI service', 502);
+    }
+    if (!response.ok) throw await this.serviceError(response, 'AI design failed');
+    return (await response.json()) as TextDesignGrid;
+  }
+
+  /** The service's own message is user-facing ("busy - try again", "declined"). */
+  private async serviceError(response: Response, fallback: string): Promise<VisionAdviceError> {
+    const detail = await response
+      .json()
+      .then((body: { detail?: unknown }) => (typeof body.detail === 'string' ? body.detail : null))
+      .catch(() => null);
+    const status = response.status === 503 ? 503 : response.status >= 500 ? 502 : response.status;
+    return new VisionAdviceError(detail ?? fallback, status);
   }
 
   async visionAdvice(image: Buffer, params: AnalyzeImageParams): Promise<VisionAdvice> {
@@ -73,17 +120,7 @@ export class HttpAiProvider implements AiProvider {
       this.logger.warn(`AI service unreachable: ${(error as Error).message}`);
       throw new VisionAdviceError('Could not reach the AI service', 502);
     }
-    if (!response.ok) {
-      // The service's own message is user-facing ("busy - try again", "declined").
-      const detail = await response
-        .json()
-        .then((body: { detail?: unknown }) =>
-          typeof body.detail === 'string' ? body.detail : null,
-        )
-        .catch(() => null);
-      const status = response.status === 503 ? 503 : response.status >= 500 ? 502 : response.status;
-      throw new VisionAdviceError(detail ?? 'AI advice failed', status);
-    }
+    if (!response.ok) throw await this.serviceError(response, 'AI advice failed');
     return (await response.json()) as VisionAdvice;
   }
 

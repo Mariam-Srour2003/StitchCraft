@@ -18,12 +18,15 @@ import {
   ImageAnalysis,
   PatternType,
   SQUARE_LATTICE,
+  TextDesign,
+  TextDesignParams,
   VisionAdvice,
 } from '@hobbygrid/types';
 
 import { AI_PROVIDER, AiProvider } from './ai-provider';
 import { analyzeImage } from './analyze-image';
 import { findFaces } from './faces/find-faces';
+import { renderTextDesign } from './render-text-design';
 import { latticePixels } from './stitch-pixels';
 
 export interface ConvertImageOptions {
@@ -110,6 +113,20 @@ export class ImagingService {
     colorSet?: readonly DmcColor[],
   ): Promise<ImageAnalysis> {
     return analyzeImage(imageBuffer, params, colorSet);
+  }
+
+  /** Whether drawing designs from a description is switched on. */
+  textDesignAvailable(): Promise<boolean> {
+    return this.aiProvider.textDesignAvailable();
+  }
+
+  /**
+   * A design drawn by the AI from a description, as a PNG of one pixel per
+   * cell. The converter then treats it like a photo of exactly that size,
+   * so its colours are matched to real threads or beads the usual way.
+   */
+  async textDesign(params: TextDesignParams): Promise<TextDesign> {
+    return renderTextDesign(await this.aiProvider.textDesign(params));
   }
 
   /** Whether the optional AI second opinion is switched on. */

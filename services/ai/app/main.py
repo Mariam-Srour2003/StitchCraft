@@ -16,8 +16,9 @@ import anthropic
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from PIL import Image, UnidentifiedImageError
+from pydantic import BaseModel, Field
 
-from app import vision_advice
+from app import text_designer, vision_advice
 
 app = FastAPI(title="Hobbygrid AI Service", version="0.1.0")
 logger = logging.getLogger("hobbygrid.ai")
@@ -137,3 +138,50 @@ async def get_vision_advice(
         raise HTTPException(
             status_code=503, detail="AI advice is not configured (no credentials)"
         ) from exc
+
+
+class TextDesignRequest(BaseModel):
+    description: str = Field(min_length=3, max_length=text_designer.MAX_DESCRIPTION)
+    target_type: text_designer.TargetType
+    width: int = Field(ge=text_designer.MIN_SIDE, le=text_designer.MAX_SIDE)
+    height: int = Field(ge=text_designer.MIN_SIDE, le=text_designer.MAX_SIDE)
+    color_count: int = Field(ge=text_designer.MIN_COLORS, le=text_designer.MAX_COLORS)
+
+
+@app.get("/text-design/status")
+def text_design_status() -> dict:
+    """Lets the API show "Describe a design" only when it can work."""
+    return {"enabled": text_designer.enabled(), "model": text_designer.model_name()}
+
+
+@app.post("/text-design", response_model=text_designer.TextDesign)
+def get_text_design(
+    request: TextDesignRequest,
+    client: anthropic.Anthropic = Depends(anthropic_client),
+) -> text_designer.TextDesign:
+    """A small pixel-art design drawn from a description.
+
+    Off unless TEXT_DESIGNER_ENABLED is set: it sends the description to Anthropic.
+    """
+    if not text_designer.enabled():
+        raise HTTPException(status_code=503, detail="AI designs are not enabled on this deployment")
+    description = " ".join(request.description.split())
+    try:
+        return text_designer.design(
+            client, description, request.target_type, request.width, request.height, request.color_count
+        )
+    except text_designer.TextDesignUnavailable as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except anthropic.AuthenticationError as exc:
+        raise HTTPException(status_code=503, detail="AI designs are not configured (no valid credentials)") from exc
+    except anthropic.RateLimitError as exc:
+        raise HTTPException(status_code=429, detail="AI designs are busy - try again in a minute") from exc
+    except anthropic.APIStatusError as exc:
+        raise HTTPException(status_code=502, detail=f"AI design failed ({exc.status_code})") from exc
+    except anthropic.APIConnectionError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach the AI service") from exc
+    except TypeError as exc:
+        if "authentication method" not in str(exc):
+            raise
+        logger.error("TEXT_DESIGNER_ENABLED is set but no Anthropic credentials were found")
+        raise HTTPException(status_code=503, detail="AI designs are not configured (no credentials)") from exc

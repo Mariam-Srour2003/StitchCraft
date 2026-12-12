@@ -1,4 +1,9 @@
-import type { AnalyzeImageParams, VisionAdvice } from '@hobbygrid/types';
+import type {
+  AnalyzeImageParams,
+  TextDesignGrid,
+  TextDesignParams,
+  VisionAdvice,
+} from '@hobbygrid/types';
 
 export const AI_PROVIDER = Symbol('AI_PROVIDER');
 
@@ -27,4 +32,8 @@ export interface AiProvider {
   visionAdviceAvailable(): Promise<boolean>;
   /** AI second opinion on a photo; throws VisionAdviceError when it can't be given. */
   visionAdvice(image: Buffer, params: AnalyzeImageParams): Promise<VisionAdvice>;
+  /** Whether drawing a design from a description is switched on in the AI service. */
+  textDesignAvailable(): Promise<boolean>;
+  /** A pixel-art design drawn from a description; throws VisionAdviceError when it can't be made. */
+  textDesign(params: TextDesignParams): Promise<TextDesignGrid>;
 }
