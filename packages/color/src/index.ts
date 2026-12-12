@@ -23,5 +23,6 @@ export * from './palette/fill-palette';
 export * from './pixel-art/sprite-size';
 export * from './quantize/k-means';
 export * from './quantize/median-cut';
+export * from './shops/shops';
 export * from './space/srgb-lab';
 export * from './symbols/symbol-assign';

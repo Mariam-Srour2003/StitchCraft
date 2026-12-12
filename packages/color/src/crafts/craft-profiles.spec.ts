@@ -33,13 +33,19 @@ describe('craft profiles', () => {
       unit: 'skein',
       columnLabel: 'Skeins',
       countLabel: 'stitches',
+      buyAs: 'dmc-thread',
     });
   });
 
   it('paint by number: never blends, merges paint regions, not bought by count', () => {
     const p = craftProfile('color_by_number');
     expect(p.converter).toMatchObject({ allowsDither: false, paintRegions: true });
-    expect(p.shopping).toMatchObject({ group: 'paints', unit: null, columnLabel: null });
+    expect(p.shopping).toMatchObject({
+      group: 'paints',
+      unit: null,
+      columnLabel: null,
+      buyAs: null,
+    });
   });
 
   it('diamond and fuse beads are placed piece by piece with light blending', () => {
@@ -49,7 +55,7 @@ describe('craft profiles', () => {
         placedPieceByPiece: true,
       });
     }
-    expect(craftProfile('diamond').shopping.unit).toBe('bag');
+    expect(craftProfile('diamond').shopping).toMatchObject({ unit: 'bag', buyAs: 'dmc-drill' });
   });
 
   it('fuse beads: bead colours, bead sizing, board guides, packs', () => {
@@ -61,7 +67,7 @@ describe('craft profiles', () => {
       boardGuides: 'pegboard',
       mirrorView: true,
     });
-    expect(p.shopping.unit).toBe('pack');
+    expect(p.shopping).toMatchObject({ unit: 'pack', buyAs: 'bead-line' });
   });
 
   it('focuses colours on faces by default for every craft but paint by number', () => {
@@ -102,6 +108,7 @@ describe('craft profiles', () => {
       unit: null,
       columnLabel: null,
       countLabel: 'stitches',
+      buyAs: null,
     });
   });
 
@@ -255,6 +262,7 @@ describe('craft profiles', () => {
       unit: 'yard',
       columnLabel: 'Yarn (yards)',
       countLabel: 'stitches',
+      buyAs: null,
     });
     expect(p.colourNote).toContain('closest stranded-cotton');
   });
@@ -280,6 +288,7 @@ describe('craft profiles', () => {
       unit: 'pack',
       columnLabel: 'Yarn packs',
       countLabel: 'knots',
+      buyAs: null,
     });
   });
 
@@ -328,6 +337,7 @@ describe('craft profiles', () => {
       columnLabel: 'Grams',
       perUnit: 200,
       spareFraction: 0.05,
+      buyAs: null,
     });
   });
 
@@ -388,6 +398,7 @@ describe('craft profiles', () => {
       unit: 'sheet',
       columnLabel: 'Tile sheets',
       countLabel: 'tiles',
+      buyAs: null,
     });
     expect(p.paletteNote).toMatch(/DMC.*colour reference.*tile.*own colour set/);
     expect(p.chartPages).toEqual(['sheet-map']);
@@ -412,6 +423,7 @@ describe('craft profiles', () => {
       unit: 'yard',
       columnLabel: 'Yards',
       countLabel: 'squares',
+      buyAs: null,
     });
     expect(p.paletteNote).toMatch(/fabric/);
     expect(p.chartPages).toEqual(['cutting-list', 'piecing-order']);

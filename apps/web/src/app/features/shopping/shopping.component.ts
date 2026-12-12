@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -8,9 +9,12 @@ import {
   compatibleCatalogues,
   findBeadCatalogue,
   findSubstitutes,
-  hexToRgb,
   formatYards,
+  hexToRgb,
   LATCH_HOOK_PIECES_PER_PACK,
+  SHOP_REGION_LABELS,
+  type ShopLink,
+  shopLinks,
 } from '@hobbygrid/color';
 
 import { downloadText } from '@app/core/browser/download';
@@ -32,6 +36,8 @@ import {
   amountsText,
   buildShoppingList,
   colourCode,
+  coveredByStash,
+  orderListText,
   ShoppingLine,
   shoppingListText,
 } from './shopping-list';
@@ -47,14 +53,14 @@ export type SubstituteCell =
 @Component({
   selector: 'sc-shopping',
   standalone: true,
-  imports: [RouterLink, Badge, Button],
+  imports: [RouterLink, Badge, Button, NgTemplateOutlet],
   templateUrl: './shopping.component.html',
   styleUrl: './shopping.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShoppingComponent {
   private readonly library = inject(PatternLibraryService);
-  private readonly settings = inject(SettingsStore);
+  protected readonly settings = inject(SettingsStore);
   protected readonly stash = inject(StashStore);
 
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
@@ -66,6 +72,11 @@ export class ShoppingComponent {
   protected readonly hideOwned = signal(true);
   protected readonly bought = signal<ReadonlySet<string>>(new Set());
   protected readonly copied = signal(false);
+  /** Order list: leave out what the stash already covers (default) or list everything. */
+  protected readonly includeCovered = signal(false);
+  protected readonly orderCopied = signal(false);
+  protected readonly regionLabels = SHOP_REGION_LABELS;
+  protected readonly covered = coveredByStash;
 
   protected readonly deltaEHint = DELTA_E_HINT;
   protected readonly formatDeltaE = formatDeltaE;
@@ -87,6 +98,21 @@ export class ShoppingComponent {
   protected readonly threadLines = computed(() =>
     this.hideOwned() ? this.list().threads.filter((l) => l.toBuy > 0) : this.list().threads,
   );
+
+  protected readonly orderText = computed(() =>
+    orderListText(this.list(), { includeCovered: this.includeCovered() }),
+  );
+
+  /** "Where to buy" search links per line key, for the region in settings. */
+  protected readonly buyLinks = computed(() => {
+    const region = this.settings.shopRegion();
+    const links = new Map<string, ShopLink[]>();
+    const { threads, drills, beads } = this.list();
+    for (const line of [...threads, ...drills, ...beads]) {
+      if (line.shopItem) links.set(line.key, shopLinks(line.shopItem, region));
+    }
+    return links;
+  });
 
   protected readonly totals = computed(() => ({
     skeinsToBuy: this.list().threads.reduce((sum, l) => sum + l.toBuy, 0),
@@ -211,6 +237,15 @@ export class ShoppingComponent {
       this.copied.set(true);
     } catch {
       this.copied.set(false);
+    }
+  }
+
+  async copyOrderList(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.orderText());
+      this.orderCopied.set(true);
+    } catch {
+      this.orderCopied.set(false);
     }
   }
 

@@ -14,12 +14,17 @@ import {
   mosaicSettings,
   quiltCutting,
   quiltSquareFor,
+  MATERIAL_BRAND_LABELS,
+  materialBrandForBeads,
+  type CraftProfile,
+  type MaterialBrand,
+  type ShopItem,
   skeinFraction,
   tileSheetsNeeded,
   tilesPerSheet,
   tilesWithSpare,
 } from '@hobbygrid/color';
-import type { DmcColor, Pattern } from '@hobbygrid/types';
+import type { BeadCatalogue, DmcColor, Pattern } from '@hobbygrid/types';
 import { backstitchLengthByIndex, isDmcColor, partialThreadByIndex } from '@hobbygrid/types';
 
 import { beadCatalogueFor, usesBeads } from '@app/domain/pattern/pattern-rules';
@@ -53,6 +58,12 @@ export interface ShoppingLine {
   patterns: string[];
   /** Fuse beads: the bead line (BeadCatalogue id) the bead comes from; null otherwise. */
   beadCatalogueId: string | null;
+  /** Unit it's bought in (from the craft profile); null when not bought by count. */
+  unit: CraftProfile['shopping']['unit'];
+  /** What shops list it as, for "where to buy" links; null for custom colors and paints. */
+  shopItem: ShopItem | null;
+  /** Brand and line as written on the order list, e.g. "DMC", "Hama Midi". */
+  brandLabel: string | null;
 }
 
 export interface ShoppingList {
@@ -100,6 +111,31 @@ interface Accumulator {
   size: number;
   patterns: Set<string>;
   beadCatalogueId: string | null;
+  unit: CraftProfile['shopping']['unit'];
+  shopItem: ShopItem | null;
+  brandLabel: string | null;
+}
+
+/** The shop-facing brand of one palette color, as the craft profile says it's bought. */
+function shopItemFor(
+  buyAs: CraftProfile['shopping']['buyAs'],
+  dmc: DmcColor | null,
+  catalogue: BeadCatalogue | null,
+): { shopItem: ShopItem; brandLabel: string } | null {
+  if (!dmc || !buyAs) return null;
+  let brand: MaterialBrand | null;
+  if (buyAs === 'bead-line') brand = catalogue ? materialBrandForBeads(catalogue.brand) : null;
+  else brand = buyAs;
+  if (!brand) return null;
+  return {
+    shopItem: {
+      brand,
+      code: dmc.code,
+      name: dmc.name,
+      ...(catalogue ? { catalogueId: catalogue.id } : {}),
+    },
+    brandLabel: catalogue ? catalogue.line : MATERIAL_BRAND_LABELS[brand],
+  };
 }
 
 /**
@@ -171,10 +207,15 @@ export function buildShoppingList(
               ? `${beadLine} ${dmc.code}`
               : dmc.code
             : entry.color.hex.toLowerCase());
+      // Colours from the user's own sets have no shop code to search for.
+      const shop = shopItemFor(shopping.buyAs, dmc?.colorSet ? null : dmc, beadCatalogue);
       const acc =
         group.get(key) ??
         ({
           dmc,
+          unit: shopping.unit,
+          shopItem: shop?.shopItem ?? null,
+          brandLabel: shop?.brandLabel ?? null,
           hex: entry.color.hex,
           label: isDmcColor(color) ? color.name : (color.label ?? 'Custom color'),
           count: 0,
@@ -262,6 +303,9 @@ export function buildShoppingList(
           ...(detail ? { detail } : {}),
           ...(kind === 'tile' ? { sizeLabel: `${acc.size} mm` } : {}),
           ...(kind === 'fabric' ? { sizeLabel: `${formatInches(acc.size)}"` } : {}),
+          unit: acc.unit,
+          shopItem: acc.shopItem,
+          brandLabel: acc.brandLabel,
         };
       })
       .sort((a, b) => b.count - a.count);
@@ -354,4 +398,47 @@ function singular(label: string): string {
 /** "DMC 310", or the hex for a custom colour. */
 export function colourCode(line: Pick<ShoppingLine, 'dmc' | 'hex'>): string {
   return line.dmc ? `DMC ${line.dmc.code}` : line.hex;
+}
+
+const UNIT_NAMES: Record<NonNullable<ShoppingLine['unit']>, [string, string]> = {
+  skein: ['skein', 'skeins'],
+  bag: ['bag', 'bags'],
+  pack: ['pack', 'packs'],
+  yard: ['yard', 'yards'],
+  gram: ['gram', 'grams'],
+  sheet: ['sheet', 'sheets'],
+};
+
+/** True when the stash already covers everything this line needs. */
+export function coveredByStash(line: ShoppingLine): boolean {
+  return line.owned > 0 && line.toBuy === 0;
+}
+
+/**
+ * One line per item to order - brand, code, name, quantity in the craft's
+ * unit - for pasting into a shop's quick-order box:
+ *
+ *   DMC 310 Black, 2 skeins
+ *   DMC diamond drill 321 Red, 3 bags
+ *   Hama Midi H18 Black, 1 pack
+ *
+ * Items the stash already covers are left out unless `includeCovered`, and
+ * then the full amount needed is listed. Custom colors and paints have no
+ * code to order by and are skipped.
+ */
+export function orderListText(
+  list: ShoppingList,
+  options: { includeCovered?: boolean } = {},
+): string {
+  const lines: string[] = [];
+  for (const line of [...list.threads, ...list.drills, ...list.beads]) {
+    if (!line.shopItem || !line.brandLabel || !line.unit) continue;
+    const quantity = options.includeCovered ? line.needed : line.toBuy;
+    if (quantity <= 0) continue;
+    const [one, many] = UNIT_NAMES[line.unit];
+    lines.push(
+      `${line.brandLabel} ${line.shopItem.code} ${line.shopItem.name}, ${quantity} ${quantity === 1 ? one : many}`,
+    );
+  }
+  return lines.length ? lines.join('\n') + '\n' : '';
 }

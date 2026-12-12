@@ -223,6 +223,13 @@ export interface CraftProfile {
     perUnit?: number;
     /** Sold by weight: share bought on top as spares. */
     spareFraction?: number;
+    /**
+     * What shops list it as, for "where to buy" links: DMC floss, DMC-numbered
+     * diamond drills, the pattern's bead line (brand from its catalogue), or
+     * null when there's nothing to search for by code: paints, and crafts whose
+     * DMC colours are only a reference for yarn, wool, seed beads, tiles or fabric.
+     */
+    buyAs: 'dmc-thread' | 'dmc-drill' | 'bead-line' | null;
   };
   /**
    * Beginner mode (kids and first-timers). Only crafts that have this are
@@ -410,7 +417,7 @@ const CROCHET_PROFILES: Readonly<
       twoLevel: null,
       defaultColorCount: 24,
     },
-    shopping: { group: 'yarns', unit: null, columnLabel: null, countLabel: 'tiles' },
+    shopping: { group: 'yarns', unit: null, columnLabel: null, countLabel: 'tiles', buyAs: null },
   },
   crochet_tapestry: {
     type: 'crochet_tapestry',
@@ -460,7 +467,13 @@ const CROCHET_PROFILES: Readonly<
       twoLevel: null,
       defaultColorCount: 24,
     },
-    shopping: { group: 'yarns', unit: null, columnLabel: null, countLabel: 'stitches' },
+    shopping: {
+      group: 'yarns',
+      unit: null,
+      columnLabel: null,
+      countLabel: 'stitches',
+      buyAs: null,
+    },
   },
   crochet_filet: {
     type: 'crochet_filet',
@@ -503,7 +516,13 @@ const CROCHET_PROFILES: Readonly<
       twoLevel: { threadCode: 'White' },
       defaultColorCount: 24,
     },
-    shopping: { group: 'yarns', unit: null, columnLabel: null, countLabel: 'filled blocks' },
+    shopping: {
+      group: 'yarns',
+      unit: null,
+      columnLabel: null,
+      countLabel: 'filled blocks',
+      buyAs: null,
+    },
   },
 };
 
@@ -545,7 +564,13 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       twoLevel: null,
       defaultColorCount: 24,
     },
-    shopping: { group: 'threads', unit: 'skein', columnLabel: 'Skeins', countLabel: 'stitches' },
+    shopping: {
+      group: 'threads',
+      unit: 'skein',
+      columnLabel: 'Skeins',
+      countLabel: 'stitches',
+      buyAs: 'dmc-thread',
+    },
     beginner: {
       blurb: 'Sew little X-shaped stitches onto fabric with a needle and thread.',
       // On 14-count fabric: about 5, 9 and 13 cm across.
@@ -595,7 +620,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       twoLevel: null,
       defaultColorCount: 24,
     },
-    shopping: { group: 'paints', unit: null, columnLabel: null, countLabel: 'cells' },
+    shopping: { group: 'paints', unit: null, columnLabel: null, countLabel: 'cells', buyAs: null },
   },
   diamond: {
     type: 'diamond',
@@ -630,7 +655,13 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       twoLevel: null,
       defaultColorCount: 24,
     },
-    shopping: { group: 'drills', unit: 'bag', columnLabel: 'Drill bags', countLabel: 'drills' },
+    shopping: {
+      group: 'drills',
+      unit: 'bag',
+      columnLabel: 'Drill bags',
+      countLabel: 'drills',
+      buyAs: 'dmc-drill',
+    },
     beginner: {
       blurb: 'Stick tiny sparkly gems onto a sticky picture, one by one.',
       // With 2.8 mm drills: about 14, 20 and 28 cm across.
@@ -692,7 +723,13 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       twoLevel: null,
       defaultColorCount: 24,
     },
-    shopping: { group: 'beads', unit: 'pack', columnLabel: 'Bead packs', countLabel: 'beads' },
+    shopping: {
+      group: 'beads',
+      unit: 'pack',
+      columnLabel: 'Bead packs',
+      countLabel: 'beads',
+      buyAs: 'bead-line',
+    },
     beginner: {
       blurb: 'Put colourful beads on a pegboard, then iron them together.',
       // A 29 x 29 pegboard: small fits well inside one, medium fills one,
@@ -758,7 +795,13 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       twoLevel: null,
       defaultColorCount: 24,
     },
-    shopping: { group: 'yarns', unit: null, columnLabel: null, countLabel: 'stitches' },
+    shopping: {
+      group: 'yarns',
+      unit: null,
+      columnLabel: null,
+      countLabel: 'stitches',
+      buyAs: null,
+    },
   },
   needlepoint: {
     type: 'needlepoint',
@@ -804,6 +847,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       unit: 'yard',
       columnLabel: 'Yarn (yards)',
       countLabel: 'stitches',
+      buyAs: null,
     },
   },
   latch_hook: {
@@ -848,7 +892,13 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       cleanupMinRegion: 4,
       twoLevel: null,
     },
-    shopping: { group: 'rug-yarn', unit: 'pack', columnLabel: 'Yarn packs', countLabel: 'knots' },
+    shopping: {
+      group: 'rug-yarn',
+      unit: 'pack',
+      columnLabel: 'Yarn packs',
+      countLabel: 'knots',
+      buyAs: null,
+    },
   },
   bead_weaving: {
     type: 'bead_weaving',
@@ -902,6 +952,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       columnLabel: 'Grams',
       perUnit: DELICA_11.perGram,
       spareFraction: 0.05,
+      buyAs: null,
     },
   },
   ...CROCHET_PROFILES,
@@ -944,7 +995,13 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       twoLevel: null,
       defaultColorCount: 12,
     },
-    shopping: { group: 'tiles', unit: 'sheet', columnLabel: 'Tile sheets', countLabel: 'tiles' },
+    shopping: {
+      group: 'tiles',
+      unit: 'sheet',
+      columnLabel: 'Tile sheets',
+      countLabel: 'tiles',
+      buyAs: null,
+    },
   },
   pixel_quilt: {
     type: 'pixel_quilt',
@@ -982,7 +1039,13 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       twoLevel: null,
       defaultColorCount: 12,
     },
-    shopping: { group: 'fabric', unit: 'yard', columnLabel: 'Yards', countLabel: 'squares' },
+    shopping: {
+      group: 'fabric',
+      unit: 'yard',
+      columnLabel: 'Yards',
+      countLabel: 'squares',
+      buyAs: null,
+    },
   },
 };
 
