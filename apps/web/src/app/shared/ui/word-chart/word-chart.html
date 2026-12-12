@@ -1,12 +1,13 @@
 <section class="sc-word-chart" aria-label="Word chart">
   @if (offset() === 'columns') {
-  <p class="sc-word-chart__intro">
-    Flat even-count peyote, from the top of the chart: pick up rows 1 and 2 together as one string,
-    right to left, so the last bead strung is the chart's top-left bead. Start row 3 at that edge:
-    pick up a bead, skip the last bead strung and go through the next. Then add one bead per stitch,
-    turning at each edge.
-  </p>
-  } @else {
+  <p class="sc-word-chart__intro">{{ peyoteIntro() }}</p>
+  @if (turnNotes().length > 0) {
+  <ul class="sc-word-chart__turns" aria-label="Odd-count turns">
+    @for (note of turnNotes(); track $index) {
+    <li>{{ note }}</li>
+    }
+  </ul>
+  } } @else {
   <p class="sc-word-chart__intro">
     Brick stitch, from the top of the chart: row 1 is the ladder row, then work each row back the
     other way.
@@ -22,7 +23,7 @@
   </ul>
   <ol class="sc-word-chart__rows">
     @for (row of rows(); track $index) {
-    <li [class.sc-word-chart__strung]="row.strung">
+    <li [class.sc-word-chart__strung]="row.strung" [class.sc-word-chart__turn]="row.turn">
       {{ row.text }} <span class="sc-word-chart__count">({{ row.beads }})</span>
     </li>
     }

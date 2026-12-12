@@ -18,6 +18,55 @@ export interface WordChartRow {
   beads: number;
   /** Rows 1 and 2 of flat peyote are strung together before stitching. */
   strung: boolean;
+  /**
+   * Odd-count peyote: the row's last bead sits at the right edge with no
+   * bead to stitch into, so the row ends with a turn that locks it (see
+   * `ODD_COUNT_TURNS`). Absent on every other row.
+   */
+  turn?: PeyoteTurn;
+}
+
+/**
+ * The two odd-count peyote turns this app writes out: the classic figure-8
+ * once, at the first turn (the end of row 3, where the edge has only the
+ * tail and no thread loop to catch), then the modified turn - under the
+ * thread loop the turns before left at that edge - at every turn after.
+ */
+export type PeyoteTurn = 'figure-8' | 'modified';
+
+/**
+ * How to work each turn, for the note beside an odd-count word chart.
+ *
+ * Sources (checked December 2026):
+ * - Fire Mountain Gems, "How to Create an Even and Odd Count Peyote Stitch"
+ *   (H11S): the weave-through turn at the end of row 3, then "pass the
+ *   needle through the loop of thread at the end of the previous row" at
+ *   the end of every other row after.
+ * - Interweave, "Making That Crazy Flat Odd-Count Peyote Stitch Turn": the
+ *   "classic Figure Eight", and the easiest method, "Stitch under the thread
+ *   between the last two edge beads, then back into the bead you just added".
+ */
+export const ODD_COUNT_TURNS: Readonly<Record<PeyoteTurn, string>> = {
+  'figure-8':
+    'Figure-8 turn (first turn only, normally the end of row 3): pick up the last bead at the ' +
+    'right edge, then lock it with a figure-8 through the first beads you strung: go through the ' +
+    'edge bead beside it and the next two beads, turn back through the bead beside the one you ' +
+    'came out of, go diagonally through the next two beads, and come back out of the bead you ' +
+    'just added, now heading left for the next row.',
+  modified:
+    'Modified turn (every turn after, at the end of rows 5, 7, 9...): pick up the last bead at ' +
+    'the right edge, slide the needle under the thread loop between the two edge beads below, ' +
+    'then go back up through the bead you just added and carry on with the next row. Keep the ' +
+    'tension even so the edge stays flat.',
+};
+
+/**
+ * Flat peyote is odd-count when the chart has an odd number of columns
+ * (3 or more): rows then alternate between one bead more and one bead
+ * fewer, and every other row needs a turn at the right edge.
+ */
+export function isOddCountPeyote(width: number): boolean {
+  return width >= 3 && width % 2 === 1;
 }
 
 /** Letters for bead colours in word charts: A..Z, then AA, AB, ... */
@@ -34,8 +83,7 @@ export function beadLetter(index: number): string {
 /**
  * The reading order for a staggered bead chart, as a word chart.
  *
- * Peyote (`columns`, odd columns half a bead lower), flat even-count,
- * worked from the top of the chart: each worked row is every other bead
+ * Peyote (`columns`, odd columns half a bead lower), flat, worked from the top of the chart: each worked row is every other bead
  * across. Rows 1 and 2 are picked up together as one string - the top bead
  * of every column, RIGHT to left, so the last bead strung is column 0's.
  * Row 3 starts at that edge: pick up a bead, skip the last bead strung and
@@ -46,6 +94,18 @@ export function beadLetter(index: number): string {
  * right into the even columns' second bead; row 4 right to left into the odd
  * columns; and so on, turning at each edge (1-drop: one bead per stitch).
  *
+ * Odd-count (an odd number of columns, `isOddCountPeyote`): the first and
+ * last columns are both even, so both are high. The last bead strung is
+ * still column 0's (high), so row 3 starts there as above. The left-to-right
+ * rows (3, 5, 7...) then hold one bead more than the right-to-left ones:
+ * their last bead goes into column W-1, at the right edge, with no up bead
+ * beyond it to stitch into. Those rows end with a turn that locks the bead -
+ * the figure-8 the first time, the modified turn after (`ODD_COUNT_TURNS`).
+ * The right-to-left rows end by going through column 0's bead and turn at
+ * the left edge as in even-count peyote. A left-to-right row whose last
+ * bead is a gap ends one stitch early, through column W-2, and turns there
+ * as in even-count peyote: no locking turn.
+ * *
  * Brick (`rows`, odd rows half a bead to the right): row 1 is the ladder
  * row, left to right; each following row is worked back the other way.
  */
@@ -63,11 +123,12 @@ export function wordChart(
     direction: 'ltr' | 'rtl',
     cells: number[],
     strung = false,
+    turn?: PeyoteTurn,
   ) => {
     const ordered = direction === 'ltr' ? cells : [...cells].reverse();
     const runs = toRuns(ordered);
     const beads = ordered.filter((v) => v !== EMPTY_CELL).length;
-    rows.push({ label, rows: numbers, direction, runs, beads, strung });
+    rows.push({ label, rows: numbers, direction, runs, beads, strung, ...(turn ? { turn } : {}) });
   };
 
   if (offset === 'rows') {
@@ -81,15 +142,27 @@ export function wordChart(
   // even columns' top beads (the high ones, skipped when row 3 starts) are
   // row 1, odd columns' (half a bead lower) row 2.
   line(width > 1 ? 'Row 1&2' : 'Row 1', width > 1 ? [1, 2] : [1], 'rtl', Array.from(grid[0]), true);
+  const oddCount = isOddCountPeyote(width);
+  let turned = false;
   for (let y = 1; y < height; y++) {
     const evens: number[] = [];
     const odds: number[] = [];
     for (let x = 0; x < width; x++) (x % 2 === 0 ? evens : odds).push(grid[y][x]);
     const evenRow = 2 * y + 1;
-    line(`Row ${evenRow}`, [evenRow], 'ltr', evens);
+    // Odd-count: this left-to-right row ends on column W-1, the right edge.
+    let turn: PeyoteTurn | undefined;
+    if (oddCount && isBead(grid[y][width - 1])) {
+      turn = turned ? 'modified' : 'figure-8';
+      turned = true;
+    }
+    line(`Row ${evenRow}`, [evenRow], 'ltr', evens, false, turn);
     if (odds.length > 0) line(`Row ${evenRow + 1}`, [evenRow + 1], 'rtl', odds);
   }
   return rows;
+}
+
+function isBead(value: number): boolean {
+  return value >= 0;
 }
 
 function toRuns(cells: readonly number[]): WordChartRun[] {
@@ -113,5 +186,30 @@ export function formatWordChartRow(row: WordChartRow, options: { ascii?: boolean
   const runs = row.runs
     .map((run) => `${run.count} ${run.paletteIndex < 0 ? 'skip' : beadLetter(run.paletteIndex)}`)
     .join(', ');
-  return `${row.label} (${direction}): ${runs}`;
+  const turn = row.turn ? `, then ${row.turn} turn` : '';
+  return `${row.label} (${direction}): ${runs}${turn}`;
+}
+
+/**
+ * The introduction to a peyote word chart, even- or odd-count by the
+ * chart's width. `ascii` writes "L-R" for fonts without arrows.
+ */
+export function peyoteIntro(width: number, options: { ascii?: boolean } = {}): string {
+  const lr = options.ascii ? 'L-R' : 'L→R';
+  const rl = options.ascii ? 'R-L' : 'R→L';
+  const odd = isOddCountPeyote(width);
+  const start =
+    `Flat ${odd ? `odd-count peyote (${width} beads across)` : 'even-count peyote'}, worked from ` +
+    'the top of the chart. Pick up the beads for rows 1 and 2 together as one string, right to ' +
+    "left, so the last bead strung is the chart's top-left bead. Start row 3 at that edge: pick up " +
+    'a bead, skip the last bead strung and go through the next. Then add one bead per stitch ' +
+    '(1-drop)';
+  if (!odd) return `${start}, turning at each edge.`;
+  const more = (width + 1) / 2;
+  return (
+    `${start}. Rows worked ${lr} (3, 5, 7...) have ${more} beads and end at the right edge with ` +
+    'nothing to stitch into, so they end with a turn: a figure-8 turn the first time (after ' +
+    `row 3), a modified turn after that. Rows worked ${rl} have ${more - 1} beads and turn at ` +
+    'the left edge as usual.'
+  );
 }
