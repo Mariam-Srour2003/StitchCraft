@@ -6,13 +6,16 @@ import { inflateSync } from 'zlib';
 
 import {
   buildChartPdf,
+  c2cRowStartsOnPage,
   chartCellsPerPage,
   chartPdfLayout,
   finishedSizeNote,
+  PAGE_OVERLAP,
   pdfText as pdfSafeText,
   symbolInk,
   symbolsMissingFromChartFont,
 } from './build-chart-pdf';
+import { planChartPages } from './chart-pages';
 
 /**
  * Every text string drawn in a PDF. pdfkit writes text as hex strings in
@@ -558,6 +561,67 @@ describe('buildChartPdf', () => {
       const buffer = await buildChartPdf(board('round', 61, 71));
       expect(pages(buffer)).toBe(2);
       expect(pdfText(buffer)).not.toContain('actual size');
+    });
+
+    describe('C2C row numbers on the chart pages', () => {
+      /** The chart pages the PDF draws for a pattern on A4 (C2C cells are square). */
+      const pagesOf = (pattern: ReturnType<typeof makePattern>) => {
+        const { across, down } = chartCellsPerPage('a4', 1);
+        return planChartPages(pattern.width, pattern.height, across, down, PAGE_OVERLAP).pages;
+      };
+      const c2c = (width: number, height: number) =>
+        makePattern({
+          type: 'crochet_c2c',
+          width,
+          height,
+          grid: encodeGrid(Array.from({ length: height }, () => new Array(width).fill(0))),
+        });
+
+      it("puts each diagonal's number in its first cell, like the viewer", () => {
+        // 3 x 2: rows start at the bottom-right corner, run along the bottom
+        // edge, then up the left edge: 1 at (2,1), 2 at (1,1), 3 at (0,1), 4 at (0,0).
+        const pattern = c2c(3, 2);
+        const [page] = pagesOf(pattern);
+        const starts = c2cRowStartsOnPage(pattern, page);
+        expect([...starts.entries()].sort((a, b) => a[1] - b[1])).toEqual([
+          [1 * 3 + 2, 1],
+          [1 * 3 + 1, 2],
+          [1 * 3 + 0, 3],
+          [0 * 3 + 0, 4],
+        ]);
+      });
+
+      it('numbers every diagonal once across a chart split over several pages', () => {
+        const pattern = c2c(80, 90);
+        const pages = pagesOf(pattern);
+        expect(pages.length).toBeGreaterThan(1);
+        const numbers: number[] = [];
+        for (const page of pages) {
+          for (const [key, row] of c2cRowStartsOnPage(pattern, page)) {
+            const x = key % pattern.width;
+            const y = Math.floor(key / pattern.width);
+            // Count each number on the page that owns its cell, not where it is repeated in grey.
+            if (x >= page.columns.ownStart && y >= page.rows.ownStart) numbers.push(row);
+          }
+        }
+        expect(numbers.sort((a, b) => a - b)).toEqual(
+          Array.from({ length: 80 + 90 - 1 }, (_, i) => i + 1),
+        );
+      });
+
+      it('prints the numbers in the PDF', async () => {
+        const text = pdfText(await buildChartPdf(c2c(3, 2)));
+        for (const n of ['1', '2', '3', '4']) expect(text).toContain(n);
+      });
+
+      it('only on C2C charts', () => {
+        for (const type of ['cross_stitch', 'crochet_tapestry', 'crochet_filet'] as const) {
+          const pattern = makePattern({ type });
+          for (const page of pagesOf(pattern)) {
+            expect(c2cRowStartsOnPage(pattern, page).size).toBe(0);
+          }
+        }
+      });
     });
   });
 });

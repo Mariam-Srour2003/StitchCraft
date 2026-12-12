@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 
 import {
+  c2cRowStarts,
   cellAspectFor,
   colorLetter,
   craftBoard,
@@ -59,6 +60,13 @@ export const PAGE_OVERLAP = 2;
 
 const MAP_MAX_WIDTH = 90;
 const MAP_MAX_HEIGHT = 40;
+
+/**
+ * Corner-to-corner crochet (#50): each diagonal's row number goes in the
+ * cell where that row starts, on a white tab along the cell's bottom. The
+ * cell's symbol moves up into the space above, so both stay readable.
+ */
+export const ROW_NUMBER_TAB_SHARE = 0.36;
 
 const OVERLAP_FILL = '#e3e3e3';
 const OVERLAP_INK = '#8c8c8c';
@@ -364,6 +372,7 @@ function drawTilePage(
   // Filet charts (#38) show filled blocks solid and open mesh as a small
   // square, whatever the thread colour (usually white, which wouldn't show).
   const mesh = craftProfile(pattern.type).view.read === 'filet';
+  const rowStarts = c2cRowStartsOnPage(pattern, page);
   for (let y = rows.start; y < rows.end; y++) {
     for (let x = columns.start; x < columns.end; x++) {
       const paletteIndex = decoded[y][x];
@@ -385,16 +394,15 @@ function drawTilePage(
       if (paletteIndex < 0 || !entry) continue;
 
       doc.rect(px, py, cw, ch).fill(repeated ? OVERLAP_FILL : entry.color.hex);
+      const ink = repeated ? OVERLAP_INK : symbolInk(entry.color.rgb);
+      const rowNumber = rowStarts.get(y * pattern.width + x);
+      if (rowNumber !== undefined) {
+        drawRowStartCell(doc, labels[paletteIndex], rowNumber, px, py, cw, ch, ink);
+        continue;
+      }
       // The symbol sits in a square on the cell's shorter side, centred.
       const s = Math.min(cw, ch);
-      drawSymbol(
-        doc,
-        labels[paletteIndex],
-        px + (cw - s) / 2,
-        py + (ch - s) / 2,
-        s,
-        repeated ? OVERLAP_INK : symbolInk(entry.color.rgb),
-      );
+      drawSymbol(doc, labels[paletteIndex], px + (cw - s) / 2, py + (ch - s) / 2, s, ink);
     }
   }
 
@@ -451,6 +459,50 @@ function drawTilePage(
 export function symbolInk(rgb: Rgb): '#000000' | '#ffffff' {
   const luma = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
   return luma > 0.5 ? '#000000' : '#ffffff';
+}
+
+/**
+ * C2C row starts on this page, keyed by y * width + x (the web viewer's
+ * overlay places them the same way, #38). Empty for other crafts.
+ */
+export function c2cRowStartsOnPage(pattern: Pattern, page: ChartPage): Map<number, number> {
+  const starts = new Map<number, number>();
+  if (craftProfile(pattern.type).instructions?.layout !== 'diagonals') return starts;
+  const { columns, rows } = page;
+  for (const start of c2cRowStarts(pattern.width, pattern.height)) {
+    if (start.x < columns.start || start.x >= columns.end) continue;
+    if (start.y < rows.start || start.y >= rows.end) continue;
+    starts.set(start.y * pattern.width + start.x, start.row);
+  }
+  return starts;
+}
+
+/** A row-start cell: the symbol in the upper part, the row number on a white tab below. */
+function drawRowStartCell(
+  doc: PdfDoc,
+  label: string,
+  rowNumber: number,
+  px: number,
+  py: number,
+  cw: number,
+  ch: number,
+  ink: string,
+): void {
+  const tab = ch * ROW_NUMBER_TAB_SHARE;
+  const s = Math.min(cw, ch - tab);
+  drawSymbol(doc, label, px + (cw - s) / 2, py, s, ink);
+  const text = String(rowNumber);
+  const fontSize = tab * 0.85;
+  doc.fontSize(fontSize);
+  const width = Math.min(cw - 0.6, doc.widthOfString(text) + 1.4);
+  doc.roundedRect(px + (cw - width) / 2, py + ch - tab, width, tab - 0.3, 0.8).fill('#ffffff');
+  doc
+    .fillColor('#1f1b17')
+    .text(text, px, py + ch - tab + (tab - 0.729 * fontSize) / 2 - 0.2 * fontSize, {
+      width: cw,
+      align: 'center',
+      lineBreak: false,
+    });
 }
 
 /** Draws `label` centred in a `size` square; two-glyph symbols get a smaller size. */
