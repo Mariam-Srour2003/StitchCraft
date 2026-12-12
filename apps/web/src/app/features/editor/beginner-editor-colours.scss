@@ -1,0 +1,121 @@
+// Progress, celebration and the colour list of the beginner editor (split
+// from beginner-editor.component.scss to keep each stylesheet in budget).
+.simple-editor {
+  &__celebrate {
+    display: flex;
+    align-items: center;
+    gap: var(--sc-space-3);
+    padding: var(--sc-space-3);
+    border-radius: var(--sc-radius-md);
+    background: #e3f2ea;
+    color: #1d4a36;
+    animation: simple-editor-pop 600ms var(--sc-motion-easing);
+  }
+
+  &__celebrate-burst {
+    font-size: 2rem;
+    color: #8a5a00;
+  }
+
+  &__colours {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sc-space-2);
+  }
+
+  &__colour {
+    display: flex;
+    align-items: stretch;
+    gap: var(--sc-space-2);
+    border: 2px solid transparent;
+    border-radius: var(--sc-radius-md);
+
+    &--selected {
+      border-color: var(--sc-color-primary);
+    }
+  }
+
+  &__swatch-button {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--sc-space-3);
+    min-height: 3.25rem;
+    padding: var(--sc-space-1) var(--sc-space-2);
+    border: 0;
+    border-radius: var(--sc-radius-md);
+    background: transparent;
+    color: var(--sc-color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--sc-color-bg);
+    }
+  }
+
+  &__swatch {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--sc-radius-md);
+    border: 2px solid var(--sc-color-text-muted);
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  &__colour-name {
+    flex: 1;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  &__done {
+    display: flex;
+    align-items: center;
+    gap: var(--sc-space-1);
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0 var(--sc-space-2);
+    border-radius: var(--sc-radius-md);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:focus-within {
+      outline: 3px solid var(--sc-color-focus-ring);
+    }
+
+    input {
+      width: 1.5rem;
+      height: 1.5rem;
+      margin: 0;
+      accent-color: var(--sc-color-accent);
+    }
+  }
+}
+
+@keyframes simple-editor-pop {
+  0% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .simple-editor__celebrate {
+    animation: none;
+  }
+}

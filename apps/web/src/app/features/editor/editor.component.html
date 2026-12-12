@@ -1,5 +1,7 @@
 @if (store.loading()) {
   <p class="editor-page__status">Loading pattern…</p>
+} @else if (simplified()) {
+  <sc-beginner-editor [theme]="canvasTheme()" (showAllTools)="showAllTools.set(true)" />
 } @else {
   <div class="editor-page">
     <header class="editor-page__toolbar">

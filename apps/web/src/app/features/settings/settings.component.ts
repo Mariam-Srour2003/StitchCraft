@@ -8,12 +8,13 @@ import {
   SettingsStore,
   UserSettings,
 } from '@app/core/settings/settings.store';
+import { BeginnerToggle } from '@app/shared/beginner/beginner-toggle/beginner-toggle';
 import { Button } from '@app/shared/ui/button/button';
 
 @Component({
   selector: 'sc-settings',
   standalone: true,
-  imports: [Button],
+  imports: [BeginnerToggle, Button],
   templateUrl: './settings.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

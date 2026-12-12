@@ -33,6 +33,7 @@ import {
 } from '@hobbygrid/types';
 
 import { downloadBlob } from '@app/core/browser/download';
+import { BeginnerModeStore } from '@app/core/beginner/beginner-mode.store';
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { ExportApiService } from '@app/data-access/export-api.service';
@@ -101,6 +102,7 @@ import { Slider } from '@app/shared/ui/slider/slider';
 import { Toolbar } from '@app/shared/ui/toolbar/toolbar';
 import { WordChart } from '@app/shared/ui/word-chart/word-chart';
 
+import { BEGINNER_TOOLS, BeginnerEditor } from './beginner-editor.component';
 import { EditorStore } from './editor.store';
 
 const DRAW_TOOLS: SegmentedToggleOption<EditorTool>[] = [
@@ -186,6 +188,7 @@ const PAST_PARTICIPLE: Record<CraftProfile['verb'], string> = {
   imports: [
     Badge,
     BeadColorSearchComponent,
+    BeginnerEditor,
     Button,
     ColorPicker,
     DmcThreadSearchComponent,
@@ -219,6 +222,12 @@ export class EditorComponent {
   private readonly confirmer = inject(ConfirmService);
   private readonly exportApi = inject(ExportApiService);
   private readonly settings = inject(SettingsStore);
+  private readonly beginner = inject(BeginnerModeStore);
+
+  /** "Show all tools" was pressed in beginner mode on this visit. */
+  protected readonly showAllTools = signal(false);
+  /** Beginner mode: the simplified editor (bigger buttons, fewer tools). */
+  protected readonly simplified = computed(() => this.beginner.enabled() && !this.showAllTools());
 
   /** Canvas theme from Settings; null lets the canvas follow the OS light/dark setting. */
   protected readonly canvasTheme = computed<GridTheme | null>(() => {
@@ -836,6 +845,8 @@ export class EditorComponent {
         if (isPartialTool(action.tool) && !hasPartialStitches(this.store.type())) return;
         // Backstitch lines run between grid corners, which a staggered bead lattice doesn't have.
         if (isLineTool(action.tool) && this.staggered()) return;
+        // Beginner mode's shortcuts reach only the tools it shows.
+        if (this.simplified() && !BEGINNER_TOOLS.some((t) => t.tool === action.tool)) return;
         return this.selectTool(action.tool);
       case 'toggle-highlight': {
         const index = this.store.selectedPaletteIndex();
@@ -843,6 +854,7 @@ export class EditorComponent {
         return;
       }
       case 'toggle-stitch-mode':
+        if (this.simplified()) return;
         return this.store.setStitchMode(!this.store.stitchMode());
       case 'zoom':
         return this.store.setZoomPercent(this.store.zoomPercent() + action.direction * ZOOM_STEP);

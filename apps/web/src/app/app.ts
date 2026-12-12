@@ -7,6 +7,7 @@ import { PatternSyncService } from '@app/data-access/pattern-sync.service';
 import { InstallButton } from '@app/shared/pwa/install-button';
 import { OfflineBanner } from '@app/shared/pwa/offline-banner';
 import { UpdateToast } from '@app/shared/pwa/update-toast';
+import { BeginnerToggle } from '@app/shared/beginner/beginner-toggle/beginner-toggle';
 import { Button } from '@app/shared/ui/button/button';
 
 export const NAV_LINKS: readonly { path: string; label: string }[] = [
@@ -30,6 +31,7 @@ export const NAV_LINKS: readonly { path: string; label: string }[] = [
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
+    BeginnerToggle,
     Button,
     InstallButton,
     OfflineBanner,
