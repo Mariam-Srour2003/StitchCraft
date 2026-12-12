@@ -16,6 +16,7 @@ export * from './bead-3d';
 export * from './dmc';
 export * from './crochet/crochet';
 export * from './knitting/colorwork';
+export * from './embroidery';
 export * from './match/nearest-color-index';
 export * from './match/nearest-dmc';
 export * from './materials/materials';

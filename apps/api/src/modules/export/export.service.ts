@@ -20,10 +20,11 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { toPatternDto } from '../patterns/patterns.mapper';
 import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage-adapter';
-import { exportFolder, exportKeys } from '../storage/storage-keys';
+import { embroideryExportKeys, exportFolder, exportKeys } from '../storage/storage-keys';
 import { buildBoardPagesPdf } from './build-board-pages-pdf';
 import { buildChartPdf } from './build-chart-pdf';
 import { buildChartSvg } from './build-chart-svg';
+import { buildEmbroideryFiles } from './build-embroidery';
 import { buildMaterialsListCsv } from './build-materials-list';
 import { buildPaintByNumberPdf } from './build-paint-by-number-pdf';
 
@@ -57,9 +58,23 @@ export class ExportService {
       this.storage.put(keys.paintByNumberPdf, pbnPdf, 'application/pdf'),
       this.storage.put(keys.materialsList, Buffer.from(csv), 'text/csv'),
     ]);
-    await this.removeStaleExportFiles(pattern.id);
 
-    return this.signedLinks(pattern.id);
+    const embroidery = buildEmbroideryFiles(pattern);
+    if (embroidery) {
+      const embroideryKeys = embroideryExportKeys(pattern.id);
+      await Promise.all([
+        this.storage.put(embroideryKeys.dst, embroidery.dst, 'application/octet-stream'),
+        this.storage.put(embroideryKeys.exp, embroidery.exp, 'application/octet-stream'),
+        this.storage.put(
+          embroideryKeys.threadList,
+          Buffer.from(embroidery.threadList),
+          'text/plain; charset=utf-8',
+        ),
+      ]);
+    }
+    await this.removeStaleExportFiles(pattern.id, embroidery !== null);
+
+    return this.signedLinks(pattern.id, embroidery !== null);
   }
 
   /**
@@ -68,8 +83,11 @@ export class ExportService {
    * a file an older version of the export wrote). Failures are logged, not
    * thrown - the new export is already in place.
    */
-  private async removeStaleExportFiles(patternId: string): Promise<void> {
-    const current = new Set(Object.values(exportKeys(patternId)));
+  private async removeStaleExportFiles(patternId: string, embroidery: boolean): Promise<void> {
+    const current = new Set([
+      ...Object.values(exportKeys(patternId)),
+      ...(embroidery ? Object.values(embroideryExportKeys(patternId)) : []),
+    ]);
     try {
       const stored = await this.storage.list(exportFolder(patternId));
       for (const file of stored) {
@@ -94,19 +112,30 @@ export class ExportService {
     const keys = exportKeys(pattern.id);
     const present = await Promise.all(Object.values(keys).map((key) => this.storage.exists(key)));
     if (present.includes(false)) throw new NotFoundException('This pattern has not been exported');
-    return this.signedLinks(pattern.id);
+    const embroidery = await this.storage.exists(embroideryExportKeys(pattern.id).dst);
+    return this.signedLinks(pattern.id, embroidery);
   }
 
   /** Signed at response time, every time: only the keys are ever stored. */
-  private signedLinks(patternId: string): ExportResponse {
+  private signedLinks(patternId: string, embroidery: boolean): ExportResponse {
     const keys = exportKeys(patternId);
     const svg = this.storage.signUrl(keys.svg);
     const png = this.storage.signUrl(keys.png);
     const pdf = this.storage.signUrl(keys.pdf);
     const pbn = this.storage.signUrl(keys.paintByNumberPdf);
     const csv = this.storage.signUrl(keys.materialsList);
+    const embroideryKeys = embroideryExportKeys(patternId);
+    const embroideryLinks = embroidery
+      ? {
+          dst: this.storage.signUrl(embroideryKeys.dst),
+          exp: this.storage.signUrl(embroideryKeys.exp),
+          threadList: this.storage.signUrl(embroideryKeys.threadList),
+        }
+      : null;
     const expiresAt = Math.min(
-      ...[svg, png, pdf, pbn, csv].map((signed) => signed.expiresAt.getTime()),
+      ...[svg, png, pdf, pbn, csv, ...Object.values(embroideryLinks ?? {})].map((signed) =>
+        signed.expiresAt.getTime(),
+      ),
     );
 
     return {
@@ -116,6 +145,15 @@ export class ExportService {
       paintByNumberPdfUrl: pbn.url,
       materialsListUrl: csv.url,
       expiresAt: new Date(expiresAt).toISOString(),
+      ...(embroideryLinks
+        ? {
+            embroidery: {
+              dstUrl: embroideryLinks.dst.url,
+              expUrl: embroideryLinks.exp.url,
+              threadListUrl: embroideryLinks.threadList.url,
+            },
+          }
+        : {}),
     };
   }
 

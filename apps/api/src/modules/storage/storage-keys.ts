@@ -29,6 +29,19 @@ export function exportKeys(patternId: string) {
   };
 }
 
+/**
+ * Machine embroidery files (#57), written only for crafts whose profile
+ * allows them (cross-stitch) and only when the chart has stitches.
+ */
+export function embroideryExportKeys(patternId: string) {
+  const prefix = exportFolder(patternId);
+  return {
+    dst: `${prefix}/embroidery.dst`,
+    exp: `${prefix}/embroidery.exp`,
+    threadList: `${prefix}/embroidery-threads.txt`,
+  };
+}
+
 /** The pattern id an export key belongs to, or null if `key` is not an export key. */
 export function patternIdOfExportKey(key: string): string | null {
   const parts = key.split('/');

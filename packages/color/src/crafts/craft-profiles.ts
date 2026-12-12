@@ -156,6 +156,11 @@ export interface CraftProfile {
    * sewing seams, pressing, quilting and binding.
    */
   paceEstimate: boolean;
+  /**
+   * Exports include machine embroidery files (DST, EXP) that sew each full
+   * cell as a cross. Only for crafts sewn with thread on fabric.
+   */
+  machineEmbroidery: boolean;
   converter: {
     /** Blending the converter starts with. */
     defaultDither: DitherMode;
@@ -408,6 +413,7 @@ const CROCHET_PROFILES: Readonly<
     partialStitches: false,
     mirrorView: false,
     paceEstimate: true,
+    machineEmbroidery: false,
     converter: {
       defaultDither: 'none',
       allowsDither: true,
@@ -458,6 +464,7 @@ const CROCHET_PROFILES: Readonly<
     partialStitches: false,
     mirrorView: false,
     paceEstimate: true,
+    machineEmbroidery: false,
     converter: {
       defaultDither: 'none',
       allowsDither: true,
@@ -507,6 +514,7 @@ const CROCHET_PROFILES: Readonly<
     partialStitches: false,
     mirrorView: false,
     paceEstimate: true,
+    machineEmbroidery: false,
     converter: {
       defaultDither: 'none',
       allowsDither: false,
@@ -555,6 +563,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     partialStitches: true,
     mirrorView: false,
     paceEstimate: true,
+    machineEmbroidery: true,
     converter: {
       defaultDither: 'none',
       allowsDither: true,
@@ -611,6 +620,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     partialStitches: false,
     mirrorView: false,
     paceEstimate: false,
+    machineEmbroidery: false,
     converter: {
       defaultDither: 'none',
       allowsDither: false,
@@ -646,6 +656,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     partialStitches: false,
     mirrorView: false,
     paceEstimate: true,
+    machineEmbroidery: false,
     converter: {
       defaultDither: 'light',
       allowsDither: true,
@@ -714,6 +725,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     partialStitches: false,
     mirrorView: true,
     paceEstimate: true,
+    machineEmbroidery: false,
     converter: {
       defaultDither: 'light',
       allowsDither: true,
@@ -786,6 +798,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     partialStitches: false,
     mirrorView: false,
     paceEstimate: true,
+    machineEmbroidery: false,
     converter: {
       defaultDither: 'none',
       allowsDither: true,
@@ -833,6 +846,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     partialStitches: false,
     mirrorView: false,
     paceEstimate: true,
+    machineEmbroidery: false,
     converter: {
       defaultDither: 'none',
       allowsDither: true,
@@ -879,6 +893,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     partialStitches: false,
     mirrorView: false,
     paceEstimate: true,
+    machineEmbroidery: false,
     converter: {
       // In a shaggy pile, a single knot of another colour is noise rather
       // than shading: no blending, few colours, and cleanup clears specks
@@ -936,6 +951,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     partialStitches: false,
     mirrorView: false,
     paceEstimate: true,
+    machineEmbroidery: false,
     converter: {
       defaultDither: 'light',
       allowsDither: true,
@@ -983,6 +999,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     partialStitches: false,
     mirrorView: false,
     paceEstimate: false,
+    machineEmbroidery: false,
     converter: {
       // Solid areas: a blended tile is still one whole tile of one colour,
       // and every lone colour is another sheet to buy, so blending starts
@@ -1028,6 +1045,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     partialStitches: false,
     mirrorView: false,
     paceEstimate: false,
+    machineEmbroidery: false,
     converter: {
       // Every colour is another fabric to buy and every lone square more
       // seams, so: no blending, cleanup on, few colours.
