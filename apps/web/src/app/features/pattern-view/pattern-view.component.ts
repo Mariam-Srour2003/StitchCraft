@@ -14,6 +14,7 @@ import {
   c2cRowStarts,
   colorLetter,
   estimateMaterial,
+  formatMaterialQuantity,
   GROUT_COLOR_HEX,
   materialColumnLabel,
   mosaicSettings,
@@ -45,6 +46,8 @@ import {
   hasMirrorView,
   instructionsSpec,
   groutMmFor,
+  hasPaceEstimate,
+  legendTitle,
   paletteNote,
   PATTERN_TYPE_LABELS,
   patternLattice,
@@ -142,6 +145,7 @@ export class PatternViewComponent {
   protected readonly groutHex = GROUT_COLOR_HEX;
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
   protected readonly cellNoun = cellNoun;
+  protected readonly legendTitle = legendTitle;
 
   protected readonly pattern = signal<Pattern | null>(null);
   protected readonly loading = signal(true);
@@ -196,9 +200,12 @@ export class PatternViewComponent {
     return p ? patternStats(p) : null;
   });
 
+  /** Hours left at the pace from Settings; null for crafts where a per-cell pace means nothing. */
   protected readonly hoursLeft = computed(() => {
+    const p = this.pattern();
     const stats = this.stats();
-    return stats ? hoursRemaining(stats, this.settings.stitchesPerHour()) : 0;
+    if (!p || !stats || !hasPaceEstimate(p.type)) return null;
+    return hoursRemaining(stats, this.settings.stitchesPerHour());
   });
 
   protected readonly unitSize = computed(() => {
@@ -321,11 +328,8 @@ export class PatternViewComponent {
     const partials = partialThreadByIndex(p.meta.partialStitches, p.palette.length);
     return (
       p.palette
-        .map((entry, i) => ({
-          entry,
-          count: stats.perColor[i] ?? 0,
-          extra: lineLengths[i] + partials[i],
-          buy: estimateMaterial(p.type, stats.perColor[i] ?? 0, {
+        .map((entry, i) => {
+          const estimate = estimateMaterial(p.type, stats.perColor[i] ?? 0, {
             fabricCount: p.meta.fabricCount,
             meshCount: p.meta.meshCount,
             strands: this.settings.strands(),
@@ -333,8 +337,15 @@ export class PatternViewComponent {
             partialStitches: partials[i],
             tileSizeMm: mosaicSettings(p.meta).tileSizeMm,
             quiltSquareIn: quiltSquareFor(p.meta),
-          })?.quantity,
-        }))
+          });
+          return {
+            entry,
+            count: stats.perColor[i] ?? 0,
+            extra: lineLengths[i] + partials[i],
+            buy: estimate?.quantity,
+            buyText: estimate ? formatMaterialQuantity(estimate) : undefined,
+          };
+        })
         // Colors used only for backstitch or partial stitches still belong in the legend.
         .filter((row) => row.count > 0 || row.extra > 0)
         .map(({ extra: _unused, ...row }) => row)

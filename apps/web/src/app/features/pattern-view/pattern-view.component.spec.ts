@@ -73,6 +73,8 @@ describe('PatternViewComponent', () => {
     expect(text).toContain('DMC 310');
     expect(fixture.componentInstance['legendRows']()).toHaveLength(1);
     expect(text).toContain('Skeins');
+    expect(text).toContain('Floss legend');
+    expect(text).toContain('Left at your pace');
   });
 
   it('saves the pattern’s colours as one of my colour sets', async () => {
@@ -322,6 +324,14 @@ describe('PatternViewComponent', () => {
       expect(c['tileStyle']()?.groutColor).toBe('#2b2927');
     });
 
+    it('titles the legend for tiles and has no hours-at-your-pace estimate', async () => {
+      const fixture = await setup(jest.fn().mockReturnValue(of(mosaic)));
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Tile legend');
+      expect(text).not.toContain('Floss');
+      expect(text).not.toContain('Left at your pace');
+    });
+
     it('shows the sheet map', async () => {
       const fixture = await setup(jest.fn().mockReturnValue(of(mosaic)));
       const text = fixture.nativeElement.textContent as string;
@@ -358,6 +368,16 @@ describe('PatternViewComponent', () => {
       expect(text).toContain('Row 2: B, A ×3');
       expect(text).toContain('Strip piecing');
       expect(text).not.toContain('Sheet map');
+    });
+
+    it('shows fabric in eighths of a yard in a "Fabric legend", without an hours estimate', async () => {
+      const fixture = await setup(jest.fn().mockReturnValue(of(quilt)));
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Fabric legend');
+      expect(text).not.toContain('Left at your pace');
+      const legend = fixture.nativeElement.querySelector('sc-legend').textContent as string;
+      expect(legend).toContain('⅛ yd');
+      expect(legend).not.toMatch(/0\.\d/);
     });
   });
 

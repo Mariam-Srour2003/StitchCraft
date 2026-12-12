@@ -65,19 +65,19 @@ describe('quiltGuide', () => {
 
   it('lists cutting per colour, most squares first, with yardage', () => {
     const guide = quiltGuide(pattern, grid, [7, 5]);
-    expect(guide).toMatchObject({ finished: '2', cut: '2½', totalYards: '1/4 yd' });
+    expect(guide).toMatchObject({ finished: '2', cut: '2½', totalYards: '¼ yd' });
     expect(guide?.cutting).toEqual([
       {
         symbol: 'A',
         hex: '#ff0000',
         text: 'A: cut 1 strip 2½" × WOF, subcut 7 squares',
-        yards: '1/8 yd',
+        yards: '⅛ yd',
       },
       {
         symbol: 'B',
         hex: '#0000ff',
         text: 'B: cut 1 strip 2½" × WOF, subcut 5 squares',
-        yards: '1/8 yd',
+        yards: '⅛ yd',
       },
     ]);
   });

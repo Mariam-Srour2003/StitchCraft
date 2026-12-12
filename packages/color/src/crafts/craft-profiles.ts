@@ -35,6 +35,8 @@ export interface CraftProfile {
   family: { id: string; label: string; styleLabel: string } | null;
   /** How the craft is worked, for headings like "Will it knit?". */
   verb: 'stitch' | 'paint' | 'place' | 'knit' | 'crochet';
+  /** Heading of the colour legend, named after what each colour is bought as. */
+  legendTitle: string;
   /**
    * How the finished piece is measured: by fabric count (stitches per inch),
    * by the drill's size in mm, by the bead line's bead size in mm, by the
@@ -144,6 +146,16 @@ export interface CraftProfile {
    * back or placed face-down, so people check the design as it will lie.
    */
   mirrorView: boolean;
+  /**
+   * Whether "hours left at your pace" means anything: true where the work
+   * is one cell after another at a roughly steady rate (stitches, drills,
+   * beads), so cells left divided by the per-hour pace from Settings is a
+   * fair estimate. False where time isn't spent cell by cell: painting
+   * fills whole regions, a mosaic's time goes into cutting, setting whole
+   * sheets, grouting and curing, and a quilt's into cutting strips and
+   * sewing seams, pressing, quilting and binding.
+   */
+  paceEstimate: boolean;
   converter: {
     /** Blending the converter starts with. */
     defaultDither: DitherMode;
@@ -363,6 +375,7 @@ const CROCHET_PROFILES: Readonly<
     cellNoun: 'Tiles',
     family: { id: 'crochet', label: 'Crochet', styleLabel: 'Corner-to-corner' },
     verb: 'crochet',
+    legendTitle: 'Yarn legend',
     sizing: 'gauge',
     palette: 'dmc',
     paletteNote: CROCHET_NOTE,
@@ -387,6 +400,7 @@ const CROCHET_PROFILES: Readonly<
     boardGuides: false,
     partialStitches: false,
     mirrorView: false,
+    paceEstimate: true,
     converter: {
       defaultDither: 'none',
       allowsDither: true,
@@ -405,6 +419,7 @@ const CROCHET_PROFILES: Readonly<
     cellNoun: 'Stitches',
     family: { id: 'crochet', label: 'Crochet', styleLabel: 'Tapestry' },
     verb: 'crochet',
+    legendTitle: 'Yarn legend',
     sizing: 'gauge',
     palette: 'dmc',
     paletteNote: CROCHET_NOTE,
@@ -435,6 +450,7 @@ const CROCHET_PROFILES: Readonly<
     boardGuides: false,
     partialStitches: false,
     mirrorView: false,
+    paceEstimate: true,
     converter: {
       defaultDither: 'none',
       allowsDither: true,
@@ -453,6 +469,7 @@ const CROCHET_PROFILES: Readonly<
     cellNoun: 'Blocks',
     family: { id: 'crochet', label: 'Crochet', styleLabel: 'Filet' },
     verb: 'crochet',
+    legendTitle: 'Thread legend',
     sizing: 'gauge',
     palette: 'dmc',
     paletteNote: 'Filet uses one thread; the DMC colour is a reference for its shade.',
@@ -476,6 +493,7 @@ const CROCHET_PROFILES: Readonly<
     boardGuides: false,
     partialStitches: false,
     mirrorView: false,
+    paceEstimate: true,
     converter: {
       defaultDither: 'none',
       allowsDither: false,
@@ -495,6 +513,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     label: 'Cross-stitch',
     shortLabel: 'Cross-Stitch',
     cellNoun: 'Stitches',
+    legendTitle: 'Floss legend',
     sizing: 'fabric-count',
     palette: 'dmc',
     // Editing uses solid blocks (easiest to draw on); reading uses the
@@ -516,6 +535,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     boardGuides: false,
     partialStitches: true,
     mirrorView: false,
+    paceEstimate: true,
     converter: {
       defaultDither: 'none',
       allowsDither: true,
@@ -547,6 +567,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     label: 'Paint by number',
     shortLabel: 'Color by Number',
     cellNoun: 'Stitches',
+    legendTitle: 'Paint legend',
     sizing: 'fabric-count',
     palette: 'dmc',
     family: null,
@@ -564,6 +585,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     boardGuides: false,
     partialStitches: false,
     mirrorView: false,
+    paceEstimate: false,
     converter: {
       defaultDither: 'none',
       allowsDither: false,
@@ -580,6 +602,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     label: 'Diamond painting',
     shortLabel: 'Diamond',
     cellNoun: 'Drills',
+    legendTitle: 'Drill legend',
     sizing: 'drill-size',
     palette: 'dmc',
     family: null,
@@ -597,6 +620,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     boardGuides: false,
     partialStitches: false,
     mirrorView: false,
+    paceEstimate: true,
     converter: {
       defaultDither: 'light',
       allowsDither: true,
@@ -628,6 +652,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     label: 'Fuse beads',
     shortLabel: 'Fuse Beads',
     cellNoun: 'Beads',
+    legendTitle: 'Bead legend',
     sizing: 'bead-line',
     palette: 'beads',
     family: null,
@@ -657,6 +682,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     },
     partialStitches: false,
     mirrorView: true,
+    paceEstimate: true,
     converter: {
       defaultDither: 'light',
       allowsDither: true,
@@ -692,6 +718,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     sizing: 'gauge',
     family: null,
     verb: 'knit',
+    legendTitle: 'Yarn legend',
     // Yarn has no single brand catalogue, so DMC's colour range stands in as
     // a reference for matching photo colours; the knitter picks any yarn.
     palette: 'dmc',
@@ -721,6 +748,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     boardGuides: false,
     partialStitches: false,
     mirrorView: false,
+    paceEstimate: true,
     converter: {
       defaultDither: 'none',
       allowsDither: true,
@@ -739,6 +767,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellNoun: 'Stitches',
     family: null,
     verb: 'stitch',
+    legendTitle: 'Yarn legend',
     // One tent stitch per canvas intersection, so cells are square and the
     // mesh is the stitches per inch. 10, 13 and 18 are the common meshes
     // (needlepoint.com); 12 and 14 are sold too.
@@ -760,6 +789,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     boardGuides: false,
     partialStitches: false,
     mirrorView: false,
+    paceEstimate: true,
     converter: {
       defaultDither: 'none',
       allowsDither: true,
@@ -783,6 +813,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellNoun: 'Knots',
     family: null,
     verb: 'place',
+    legendTitle: 'Yarn legend',
     // Rug canvas: 3.75 holes per inch is the most common, 5 also sold
     // (Herrschners, "Learn to latch hook"). One knot per hole.
     sizing: 'canvas-mesh',
@@ -803,6 +834,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     boardGuides: false,
     partialStitches: false,
     mirrorView: false,
+    paceEstimate: true,
     converter: {
       // In a shaggy pile, a single knot of another colour is noise rather
       // than shading: no blending, few colours, and cleanup clears specks
@@ -825,6 +857,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellNoun: 'Beads',
     family: null,
     verb: 'stitch',
+    legendTitle: 'Bead legend',
     sizing: 'seed-bead',
     // Width / height, as for every craft: a Delica in peyote is taller than wide.
     cellAspect: DELICA_11.widthMm / DELICA_11.heightMm,
@@ -852,6 +885,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     boardGuides: false,
     partialStitches: false,
     mirrorView: false,
+    paceEstimate: true,
     converter: {
       defaultDither: 'light',
       allowsDither: true,
@@ -879,6 +913,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellNoun: 'Tiles',
     family: null,
     verb: 'place',
+    legendTitle: 'Tile legend',
     sizing: 'tile-size',
     palette: 'dmc',
     paletteNote: DMC_AS_REFERENCE('tile', 'tiles'),
@@ -896,6 +931,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     chartPages: ['sheet-map'],
     partialStitches: false,
     mirrorView: false,
+    paceEstimate: false,
     converter: {
       // Solid areas: a blended tile is still one whole tile of one colour,
       // and every lone colour is another sheet to buy, so blending starts
@@ -917,6 +953,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     cellNoun: 'Squares',
     family: null,
     verb: 'stitch',
+    legendTitle: 'Fabric legend',
     sizing: 'quilt-square',
     palette: 'dmc',
     paletteNote: DMC_AS_REFERENCE('fabric', 'fabrics'),
@@ -933,6 +970,7 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
     chartPages: ['cutting-list', 'piecing-order'],
     partialStitches: false,
     mirrorView: false,
+    paceEstimate: false,
     converter: {
       // Every colour is another fabric to buy and every lone square more
       // seams, so: no blending, cleanup on, few colours.

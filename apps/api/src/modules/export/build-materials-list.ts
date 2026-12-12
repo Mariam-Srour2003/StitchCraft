@@ -2,6 +2,7 @@ import {
   craftProfile,
   cuttingInstruction,
   estimateMaterial,
+  formatMaterialQuantity,
   formatInches,
   materialColumnLabel,
   mosaicSettings,
@@ -29,7 +30,8 @@ import { countPaletteUsage } from './count-palette-usage';
  * estimate, so none)
  * from the shared `estimateMaterial` model in `@hobbygrid/color`.
  * Mosaics add the tiles to buy with 10% spare before their "Tile sheets";
- * pixel quilts list yards and how to cut each colour from strips.
+ * pixel quilts list yards (a number for spreadsheets, then the same in
+ * eighths, "⅜ yd") and how to cut each colour from strips.
  */
 export function buildMaterialsListCsv(pattern: Pattern): string {
   const counts = countPaletteUsage(pattern);
@@ -74,6 +76,8 @@ export function buildMaterialsListCsv(pattern: Pattern): string {
       if (unit === 'sheet') fields.push(String(tilesWithSpare(count)));
       if (estimate) fields.push(String(estimate.quantity));
       if (quilt) {
+        // The numeric "Yards" column stays for spreadsheets; this one reads as a shop would cut it.
+        fields.push(estimate ? formatMaterialQuantity(estimate) : '');
         fields.push(cuttingInstruction(entry.symbol, quiltCutting(count, quiltSquareIn)));
       }
       return fields;
@@ -94,6 +98,7 @@ export function buildMaterialsListCsv(pattern: Pattern): string {
   if (hasBackstitch) headerFields.push('Backstitch (cm)');
   if (unit === 'sheet') headerFields.push('Tiles with 10% spare');
   if (buyHeader) headerFields.push(buyHeader);
+  if (quilt) headerFields.push('Fabric to buy');
   if (quilt) headerFields.push(`Cutting (${formatInches(quiltSquareIn)}" finished squares)`);
   return toCsv([headerFields, ...rows]);
 }

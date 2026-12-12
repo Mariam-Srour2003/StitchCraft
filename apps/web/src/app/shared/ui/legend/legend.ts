@@ -7,6 +7,11 @@ export interface LegendRow {
   count: number;
   /** Skeins/drill bags to buy; shown only when the legend has a `buyLabel`. */
   buy?: number;
+  /**
+   * `buy` as people read it, when that isn't just the number: fabric in
+   * eighths of a yard ("⅜ yd", not 0.375). See `formatMaterialQuantity`.
+   */
+  buyText?: string;
   /** Cells of this color marked as stitched; shown only when `showProgress` is on. */
   done?: number;
 }
@@ -20,6 +25,8 @@ export interface LegendRow {
 })
 export class Legend {
   readonly rows = input.required<readonly LegendRow[]>();
+  /** Heading, from the craft profile ("Floss legend", "Tile legend") - see `legendTitle`. */
+  readonly title = input('Legend');
   /** "Stitches" for cross-stitch/color-by-number, "Drills" for diamond - see PLAN.md M3. */
   readonly countLabel = input('Stitches');
   /** Header for the shopping-quantity column ("Skeins", "Drill bags"); null hides it. */

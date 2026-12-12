@@ -88,11 +88,22 @@ describe('pixel quilt', () => {
     expect(formatInches(2.5)).toBe('2½');
     expect(formatInches(0.25)).toBe('¼');
     expect(formatInches(1.75)).toBe('1¾');
-    expect(formatYards(0.125)).toBe('1/8 yd');
-    expect(formatYards(0.375)).toBe('3/8 yd');
-    expect(formatYards(0.5)).toBe('1/2 yd');
+    expect(formatYards(0)).toBe('0 yd');
+    expect(formatYards(0.125)).toBe('⅛ yd');
+    expect(formatYards(0.375)).toBe('⅜ yd');
+    expect(formatYards(0.5)).toBe('½ yd');
+    expect(formatYards(0.875)).toBe('⅞ yd');
     expect(formatYards(1)).toBe('1 yd');
-    expect(formatYards(1.25)).toBe('1 1/4 yd');
+    expect(formatYards(1.25)).toBe('1¼ yd');
+    expect(formatYards(2.625)).toBe('2⅝ yd');
+  });
+
+  it('spells yards out in ASCII for fonts without eighths (the PDF)', () => {
+    expect(formatYards(0.125, { ascii: true })).toBe('1/8 yd');
+    expect(formatYards(0.375, { ascii: true })).toBe('3/8 yd');
+    expect(formatYards(0.5, { ascii: true })).toBe('1/2 yd');
+    expect(formatYards(1, { ascii: true })).toBe('1 yd');
+    expect(formatYards(1.25, { ascii: true })).toBe('1 1/4 yd');
   });
 
   describe('piecing order', () => {
