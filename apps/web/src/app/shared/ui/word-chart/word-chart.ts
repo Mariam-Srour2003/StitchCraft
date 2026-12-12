@@ -11,7 +11,7 @@ import {
 
 /**
  * A seed-bead word chart: a letter key for the colours, then every row in
- * the stitch's working order ("Row 1&2 (L→R): 3 A, 2 B, …").
+ * the stitch's working order ("Row 1&2 (R→L): 3 A, 2 B, …").
  */
 @Component({
   selector: 'sc-word-chart',

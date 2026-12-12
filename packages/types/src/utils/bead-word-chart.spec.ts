@@ -26,24 +26,24 @@ describe('wordChart: even-count flat peyote', () => {
   ]);
   const chart = wordChart(peyote, 6, 3, 'columns');
 
-  it('strings rows 1 and 2 together: the top bead of every column, left to right', () => {
+  it('strings rows 1 and 2 together: the top bead of every column, right to left', () => {
     expect(chart[0]).toMatchObject({
       label: 'Row 1&2',
       rows: [1, 2],
-      direction: 'ltr',
+      direction: 'rtl',
       strung: true,
       beads: 6,
     });
-    expect(formatWordChartRow(chart[0])).toBe('Row 1&2 (L→R): 3 A, 2 B, 1 C');
+    expect(formatWordChartRow(chart[0])).toBe('Row 1&2 (R→L): 1 C, 2 B, 3 A');
   });
 
   it('then one bead per stitch, every other column, turning at each edge', () => {
-    // Row 3: even columns (0, 2, 4) of grid row 1, worked right to left.
-    expect(formatWordChartRow(chart[1])).toBe('Row 3 (R→L): 1 A, 1 C, 1 A');
-    // Row 4: odd columns (1, 3, 5), left to right.
-    expect(formatWordChartRow(chart[2])).toBe('Row 4 (L→R): 1 B, 1 C, 1 A');
-    expect(formatWordChartRow(chart[3])).toBe('Row 5 (R→L): 3 B');
-    expect(formatWordChartRow(chart[4])).toBe('Row 6 (L→R): 3 B');
+    // Row 3: even columns (0, 2, 4) of grid row 1, worked left to right.
+    expect(formatWordChartRow(chart[1])).toBe('Row 3 (L→R): 1 A, 1 C, 1 A');
+    // Row 4: odd columns (5, 3, 1), right to left.
+    expect(formatWordChartRow(chart[2])).toBe('Row 4 (R→L): 1 A, 1 C, 1 B');
+    expect(formatWordChartRow(chart[3])).toBe('Row 5 (L→R): 3 B');
+    expect(formatWordChartRow(chart[4])).toBe('Row 6 (R→L): 3 B');
     expect(chart.map((r) => r.beads)).toEqual([6, 3, 3, 3, 3]);
     expect(chart.slice(1).every((r) => !r.strung)).toBe(true);
   });
@@ -57,12 +57,12 @@ describe('wordChart: even-count flat peyote', () => {
 
   it('writes gaps as skips and leaves them out of the bead count', () => {
     const [first] = wordChart(grid([[0, E, E, 0]]), 4, 1, 'columns');
-    expect(formatWordChartRow(first)).toBe('Row 1&2 (L→R): 1 A, 2 skip, 1 A');
+    expect(formatWordChartRow(first)).toBe('Row 1&2 (R→L): 1 A, 2 skip, 1 A');
     expect(first.beads).toBe(2);
   });
 
   it('spells the direction without arrows for fonts that lack them', () => {
-    expect(formatWordChartRow(chart[1], { ascii: true })).toBe('Row 3 (R-L): 1 A, 1 C, 1 A');
+    expect(formatWordChartRow(chart[1], { ascii: true })).toBe('Row 3 (L-R): 1 A, 1 C, 1 A');
   });
 });
 
