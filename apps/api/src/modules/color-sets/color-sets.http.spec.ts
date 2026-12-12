@@ -10,6 +10,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ConversionController } from '../conversion/conversion.controller';
 import { ConversionsService } from '../conversion/conversion.service';
+import { TextDesignLimiter } from '../conversion/text-design-limiter';
 import { ImagingService } from '../imaging/imaging.service';
 import { ColorSetsController } from './color-sets.controller';
 import { ColorSetsService } from './color-sets.service';
@@ -55,6 +56,8 @@ describe('/color-sets over HTTP', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: ImagingService, useValue: imaging },
         { provide: ConversionsService, useValue: {} },
+        // The converter's controller also serves AI designs (#58); unused here.
+        { provide: TextDesignLimiter, useValue: { tryTake: () => true } },
       ],
     })
       .overrideGuard(JwtAuthGuard)

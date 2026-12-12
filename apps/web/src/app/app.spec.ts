@@ -34,6 +34,12 @@ describe('App', () => {
     expect(fixture.nativeElement.textContent).toContain('Sign in');
     expect(fixture.nativeElement.querySelector('a[href="/moderation"]')).toBeNull();
   });
+
+  it('shows the beginner mode switch in the header', () => {
+    fixture.detectChanges();
+    const toggle = (fixture.nativeElement as HTMLElement).querySelector('header [role="switch"]');
+    expect(toggle?.textContent).toContain('Beginner mode');
+  });
 });
 
 describe('App navigation by role', () => {
@@ -77,11 +83,5 @@ describe('App navigation by role', () => {
 
   it('shows it to admins', async () => {
     expect(await render('admin')).not.toBeNull();
-  });
-
-  it('shows the beginner mode switch in the header', () => {
-    fixture.detectChanges();
-    const toggle = (fixture.nativeElement as HTMLElement).querySelector('header [role="switch"]');
-    expect(toggle?.textContent).toContain('Beginner mode');
   });
 });
