@@ -5,6 +5,7 @@ import IORedis from 'ioredis';
 
 import { AuthModule } from './modules/auth/auth.module';
 import { ColorSetsModule } from './modules/color-sets/color-sets.module';
+import { CommunityModule } from './modules/community/community.module';
 import { ConversionModule } from './modules/conversion/conversion.module';
 import { ExportModule } from './modules/export/export.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
@@ -44,6 +45,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ExportModule,
     SharingModule,
     ModerationModule,
+    CommunityModule,
   ],
 })
 export class AppModule {}

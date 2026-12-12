@@ -34,6 +34,7 @@ export class GalleryComponent implements OnInit {
   protected readonly sorts: { value: GallerySort; label: string }[] = [
     { value: 'newest', label: 'Newest' },
     { value: 'most_copied', label: 'Most copied' },
+    { value: 'most_liked', label: 'Most liked' },
   ];
 
   protected readonly craft = signal<PatternType | null>(null);

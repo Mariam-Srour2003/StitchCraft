@@ -65,3 +65,30 @@ export function buildModerationQueueQuery(options: { cursor?: string; limit: num
     take: options.limit + 1,
   };
 }
+
+/**
+ * The same queue for reported comments: comments with at least one open
+ * report, oldest open report first, comment id as tie-breaker.
+ */
+export function buildCommentQueueQuery(options: { cursor?: string; limit: number }) {
+  let having: object | undefined;
+  if (options.cursor) {
+    const c = decodeModerationCursor(options.cursor);
+    const at = new Date(c.at);
+    having = {
+      OR: [
+        { createdAt: { _min: { gt: at } } },
+        { AND: [{ createdAt: { _min: { equals: at } } }, { commentId: { gt: c.id } }] },
+      ],
+    };
+  }
+  return {
+    by: ['commentId'] as ['commentId'],
+    where: { status: 'open' as const },
+    _count: { _all: true as const },
+    _min: { createdAt: true as const },
+    orderBy: [{ _min: { createdAt: 'asc' as const } }, { commentId: 'asc' as const }],
+    ...(having ? { having } : {}),
+    take: options.limit + 1,
+  };
+}

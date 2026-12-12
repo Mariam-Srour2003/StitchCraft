@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 import type { GallerySort, PatternType } from '@hobbygrid/types';
-import { PATTERN_TYPE_VALUES } from '@hobbygrid/types';
+import { GALLERY_SORT_VALUES, PATTERN_TYPE_VALUES } from '@hobbygrid/types';
 
 import { GALLERY_MAX_PAGE_SIZE } from '../gallery-query';
 
@@ -12,7 +12,7 @@ export class GalleryQueryDto {
   craft?: PatternType;
 
   @IsOptional()
-  @IsIn(['newest', 'most_copied'])
+  @IsIn(GALLERY_SORT_VALUES)
   sort?: GallerySort;
 
   @IsOptional()

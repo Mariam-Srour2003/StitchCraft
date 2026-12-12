@@ -11,7 +11,7 @@ export const GALLERY_MAX_PAGE_SIZE = 48;
  */
 interface GalleryCursor {
   s: GallerySort;
-  /** publishedAt (ISO) for `newest`, copyCount for `most_copied`. */
+  /** publishedAt (ISO) for `newest`, copyCount / likeCount for `most_copied` / `most_liked`. */
   v: string | number;
   id: string;
 }
@@ -45,11 +45,14 @@ export interface GalleryQueryOptions {
   limit: number;
 }
 
+/** The pattern counter a count-based sort orders by. */
+const COUNT_FIELD = { most_copied: 'copyCount', most_liked: 'likeCount' } as const;
+
 /**
  * Prisma findMany arguments for one gallery page: visible listings only
  * (not hidden after reports, still shared by link), optionally one craft,
- * newest first or most copied first, starting after the cursor. Fetches one
- * extra row to know whether there is a next page.
+ * newest, most copied or most liked first, starting after the cursor.
+ * Fetches one extra row to know whether there is a next page.
  */
 export function buildGalleryQuery(options: GalleryQueryOptions) {
   const and: object[] = [{ hiddenAt: null }, { pattern: { shareToken: { not: null } } }];
@@ -62,11 +65,9 @@ export function buildGalleryQuery(options: GalleryQueryOptions) {
       and.push({ OR: [{ publishedAt: { lt: at } }, { publishedAt: at, id: { lt: c.id } }] });
     } else {
       const n = c.v as number;
+      const field = COUNT_FIELD[options.sort];
       and.push({
-        OR: [
-          { pattern: { copyCount: { lt: n } } },
-          { pattern: { copyCount: n }, id: { lt: c.id } },
-        ],
+        OR: [{ pattern: { [field]: { lt: n } } }, { pattern: { [field]: n }, id: { lt: c.id } }],
       });
     }
   }
@@ -74,7 +75,9 @@ export function buildGalleryQuery(options: GalleryQueryOptions) {
   const orderBy =
     options.sort === 'newest'
       ? [{ publishedAt: 'desc' as const }, { id: 'desc' as const }]
-      : [{ pattern: { copyCount: 'desc' as const } }, { id: 'desc' as const }];
+      : options.sort === 'most_copied'
+        ? [{ pattern: { copyCount: 'desc' as const } }, { id: 'desc' as const }]
+        : [{ pattern: { likeCount: 'desc' as const } }, { id: 'desc' as const }];
 
   return {
     where: { AND: and },
@@ -86,11 +89,11 @@ export function buildGalleryQuery(options: GalleryQueryOptions) {
 /** The cursor that continues after `last` under `sort`. */
 export function cursorAfter(
   sort: GallerySort,
-  last: { id: string; publishedAt: Date; pattern: { copyCount: number } },
+  last: { id: string; publishedAt: Date; pattern: { copyCount: number; likeCount: number } },
 ): string {
   return encodeGalleryCursor({
     s: sort,
-    v: sort === 'newest' ? last.publishedAt.toISOString() : last.pattern.copyCount,
+    v: sort === 'newest' ? last.publishedAt.toISOString() : last.pattern[COUNT_FIELD[sort]],
     id: last.id,
   });
 }

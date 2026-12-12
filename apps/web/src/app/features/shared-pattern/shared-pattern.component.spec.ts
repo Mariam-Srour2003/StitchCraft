@@ -8,6 +8,7 @@ import type { GalleryLicence, PublicPattern } from '@hobbygrid/types';
 import { encodeGrid } from '@hobbygrid/types';
 
 import { AuthStore } from '@app/core/auth/auth.store';
+import { CommunityApiService } from '@app/data-access/community-api.service';
 import { SharingApiService } from '@app/data-access/sharing-api.service';
 
 import { SharedPatternComponent } from './shared-pattern.component';
@@ -41,12 +42,15 @@ function publicPattern(licence: GalleryLicence | null, canCopy: boolean): Public
     creditName: 'Rosa',
     canCopy,
     copyCount: 2,
+    likeCount: 4,
+    commentsEnabled: licence !== null,
     publishedAt: licence ? '2026-01-01T00:00:00Z' : null,
   };
 }
 
 describe('SharedPatternComponent', () => {
   let api: { getShared: jest.Mock; copy: jest.Mock; report: jest.Mock };
+  let community: { likeState: jest.Mock; comments: jest.Mock };
 
   const setup = async (
     get: jest.Mock = jest.fn().mockReturnValue(of(publicPattern('cc_by_4', true))),
@@ -54,11 +58,18 @@ describe('SharedPatternComponent', () => {
   ) => {
     HTMLCanvasElement.prototype.getContext = jest.fn(() => null);
     api = { getShared: get, copy: jest.fn(), report: jest.fn() };
+    community = {
+      likeState: jest.fn(() => of({ liked: false, likeCount: 4, canLike: true })),
+      comments: jest.fn(() =>
+        of({ items: [], nextCursor: null, commentsEnabled: true, canComment: signedIn }),
+      ),
+    };
     await TestBed.configureTestingModule({
       imports: [SharedPatternComponent],
       providers: [
         provideRouter([]),
         { provide: SharingApiService, useValue: api },
+        { provide: CommunityApiService, useValue: community },
         { provide: AuthStore, useValue: { isAuthenticated: signal(signedIn) } },
       ],
     }).compileComponents();
@@ -126,5 +137,39 @@ describe('SharedPatternComponent', () => {
   it('shows not found for a revoked or unknown link', async () => {
     const fixture = await setup(jest.fn().mockReturnValue(throwError(() => new Error('404'))));
     expect(fixture.nativeElement.textContent).toContain('Pattern not found');
+  });
+
+  describe('likes and comments', () => {
+    const likeButton = (el: HTMLElement) => el.querySelector('[data-testid="like-button"]');
+
+    it('shows the like count and comments for gallery patterns', async () => {
+      const fixture = await setup();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="like-count"]')?.textContent).toContain('4');
+      expect(el.querySelector('sc-pattern-comments')).not.toBeNull();
+      expect(community.comments).toHaveBeenCalledWith(TOKEN, expect.any(Object));
+    });
+
+    it('has neither on a link-only share', async () => {
+      const fixture = await setup(jest.fn().mockReturnValue(of(publicPattern(null, true))));
+      const el = fixture.nativeElement as HTMLElement;
+      expect(likeButton(el)).toBeNull();
+      expect(el.querySelector('sc-pattern-comments')).toBeNull();
+      expect(community.comments).not.toHaveBeenCalled();
+    });
+
+    it('says so, without loading comments, when the author turned them off', async () => {
+      const fixture = await setup(
+        jest
+          .fn()
+          .mockReturnValue(of({ ...publicPattern('cc_by_4', true), commentsEnabled: false })),
+      );
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="comments-off"]')?.textContent).toContain(
+        'turned comments off',
+      );
+      expect(likeButton(el)).not.toBeNull();
+      expect(community.comments).not.toHaveBeenCalled();
+    });
   });
 });

@@ -33,6 +33,8 @@ function patternRow(overrides: Record<string, unknown> = {}) {
     shareToken: null as string | null,
     sharedAt: null as Date | null,
     copyCount: 0,
+    likeCount: 0,
+    commentsEnabled: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     project: { userId: 'owner' },
@@ -163,7 +165,13 @@ describe('SharingService', () => {
         patternRow({ shareToken: TOKEN, galleryListing: listingRow() }),
       );
       const status = await service.revokeLink('owner', 'pattern-1');
-      expect(status).toEqual({ token: null, sharedAt: null, listing: null });
+      expect(status).toEqual({
+        token: null,
+        sharedAt: null,
+        listing: null,
+        commentsEnabled: true,
+        likeCount: 0,
+      });
       expect(prisma.galleryListing.deleteMany).toHaveBeenCalledWith({
         where: { patternId: 'pattern-1' },
       });
@@ -176,6 +184,10 @@ describe('SharingService', () => {
 
     it.each([
       ['status', (s: SharingService) => s.status('intruder', 'pattern-1')],
+      [
+        'setCommentsEnabled',
+        (s: SharingService) => s.setCommentsEnabled('intruder', 'pattern-1', false),
+      ],
       ['enableLink', (s: SharingService) => s.enableLink('intruder', 'pattern-1')],
       ['regenerateLink', (s: SharingService) => s.regenerateLink('intruder', 'pattern-1')],
       ['revokeLink', (s: SharingService) => s.revokeLink('intruder', 'pattern-1')],
@@ -210,8 +222,11 @@ describe('SharingService', () => {
       prisma.pattern.findUnique.mockResolvedValueOnce(
         patternRow({
           shareToken: TOKEN,
-          project: { userId: 'owner', user: { email: 'owner@example.com' } },
+          likeCount: 7,
+          project: { userId: 'owner', user: { email: 'owner@example.com', name: 'Owner Name' } },
           galleryListing: listingRow(),
+          likes: [{ userId: 'liker-1', user: { name: 'Liker Name' } }],
+          comments: [{ id: 'c1', authorId: 'commenter-1', body: 'hi' }],
         }),
       );
       const view = await service.getPublic(TOKEN);
@@ -222,12 +237,14 @@ describe('SharingService', () => {
       expect(Object.keys(view).sort()).toEqual(
         [
           'canCopy',
+          'commentsEnabled',
           'copyCount',
           'creditName',
           'description',
           'grid',
           'height',
           'licence',
+          'likeCount',
           'meta',
           'palette',
           'publishedAt',
@@ -238,10 +255,31 @@ describe('SharingService', () => {
         ].sort(),
       );
       const json = JSON.stringify(view);
-      for (const secret of ['owner@example.com', 'pattern-1', 'proj-1', 'job-secret', 'owner']) {
+      for (const secret of [
+        'owner@example.com',
+        'Owner Name',
+        'pattern-1',
+        'proj-1',
+        'job-secret',
+        'owner',
+        'liker-1',
+        'Liker Name',
+        'commenter-1',
+      ]) {
         expect(json).not.toContain(secret);
       }
       expect(view.meta).toEqual({ fabricCount: 14 });
+      expect(view.likeCount).toBe(7);
+      expect(view.commentsEnabled).toBe(true);
+    });
+
+    it('reports comments as off for link-only shares and when the owner turned them off', async () => {
+      prisma.pattern.findUnique.mockResolvedValueOnce(patternRow({ shareToken: TOKEN }));
+      expect((await service.getPublic(TOKEN)).commentsEnabled).toBe(false);
+      prisma.pattern.findUnique.mockResolvedValueOnce(
+        patternRow({ shareToken: TOKEN, commentsEnabled: false, galleryListing: listingRow() }),
+      );
+      expect((await service.getPublic(TOKEN)).commentsEnabled).toBe(false);
     });
   });
 
@@ -307,6 +345,21 @@ describe('SharingService', () => {
       });
       expect(status.token).toBe(TOKEN);
       expect(status.listing).toBeNull();
+    });
+  });
+
+  describe('comments setting', () => {
+    it('lets the owner turn comments off and on', async () => {
+      prisma.pattern.findUnique.mockResolvedValueOnce(
+        patternRow({ shareToken: TOKEN, galleryListing: listingRow(), likeCount: 4 }),
+      );
+      const status = await service.setCommentsEnabled('owner', 'pattern-1', false);
+      expect(prisma.pattern.update).toHaveBeenCalledWith({
+        where: { id: 'pattern-1' },
+        data: { commentsEnabled: false },
+      });
+      expect(status.commentsEnabled).toBe(false);
+      expect(status.likeCount).toBe(4);
     });
   });
 
@@ -428,9 +481,9 @@ describe('SharingService', () => {
   });
 
   describe('gallery', () => {
-    const row = (id: string, publishedAt: string, copyCount: number) => ({
+    const row = (id: string, publishedAt: string, copyCount: number, likeCount = 0) => ({
       ...listingRow({ id, publishedAt: new Date(publishedAt) }),
-      pattern: { ...patternRow({ shareToken: TOKEN, copyCount }) },
+      pattern: { ...patternRow({ shareToken: TOKEN, copyCount, likeCount }) },
     });
 
     it('lists visible listings newest first and hands out a cursor when there is more', async () => {
@@ -487,6 +540,36 @@ describe('SharingService', () => {
       expect(secondArgs.where.AND).toContainEqual({
         OR: [{ pattern: { copyCount: { lt: 9 } } }, { pattern: { copyCount: 9 }, id: { lt: 'x' } }],
       });
+    });
+
+    it('sorts by most liked, shows like counts and continues after the cursor', async () => {
+      prisma.galleryListing.findMany.mockResolvedValueOnce([
+        row('x', '2026-03-03T00:00:00Z', 0, 12),
+        row('y', '2026-03-03T00:00:00Z', 0, 3),
+      ]);
+      const first = await service.gallery({ sort: 'most_liked', limit: 1 });
+      const firstArgs = prisma.galleryListing.findMany.mock.calls[0][0];
+      expect(firstArgs.orderBy).toEqual([{ pattern: { likeCount: 'desc' } }, { id: 'desc' }]);
+      expect(firstArgs.include.pattern.select).toMatchObject({ likeCount: true });
+      expect(first.items[0].likeCount).toBe(12);
+      expect(Object.keys(first.items[0])).not.toContain('commentsEnabled');
+      expect(decodeGalleryCursor(first.nextCursor as string, 'most_liked')).toEqual({
+        s: 'most_liked',
+        v: 12,
+        id: 'x',
+      });
+
+      prisma.galleryListing.findMany.mockResolvedValueOnce([]);
+      await service.gallery({ sort: 'most_liked', limit: 1, cursor: first.nextCursor as string });
+      expect(prisma.galleryListing.findMany.mock.calls[1][0].where.AND).toContainEqual({
+        OR: [
+          { pattern: { likeCount: { lt: 12 } } },
+          { pattern: { likeCount: 12 }, id: { lt: 'x' } },
+        ],
+      });
+      await expect(
+        service.gallery({ sort: 'most_copied', cursor: first.nextCursor as string }),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('rejects a cursor from a different sort or a forged one', async () => {

@@ -47,4 +47,16 @@
     background: var(--sc-color-bg);
     border: 1px solid var(--sc-color-border);
   }
+
+  &__community p {
+    margin: 0;
+  }
+
+  &__likers {
+    margin: var(--sc-space-1) 0;
+    padding-left: var(--sc-space-4);
+    font-size: var(--sc-font-size-sm);
+    max-height: 10rem;
+    overflow: auto;
+  }
 }

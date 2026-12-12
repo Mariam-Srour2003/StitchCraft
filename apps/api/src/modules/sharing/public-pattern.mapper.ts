@@ -23,6 +23,8 @@ export interface SharedPatternRow {
   meta: unknown;
   shareToken: string | null;
   copyCount: number;
+  likeCount: number;
+  commentsEnabled: boolean;
 }
 
 export interface GalleryListingRow {
@@ -77,6 +79,9 @@ export function toPublicPattern(
     creditName: listing?.creditName ?? null,
     canCopy: sharedPatternAllowsCopy(licence),
     copyCount: pattern.copyCount,
+    likeCount: pattern.likeCount,
+    // Likes and comments live on gallery listings; a link-only share has neither.
+    commentsEnabled: listing !== null && pattern.commentsEnabled,
     publishedAt: listing ? listing.publishedAt.toISOString() : null,
   };
 }
@@ -94,6 +99,7 @@ export function toGalleryCard(
     licence: listing.licence as GalleryLicence,
     creditName: listing.creditName,
     copyCount: p.copyCount,
+    likeCount: p.likeCount,
     publishedAt: listing.publishedAt.toISOString(),
     preview: buildPatternPreview(
       p.grid as EncodedRow[],

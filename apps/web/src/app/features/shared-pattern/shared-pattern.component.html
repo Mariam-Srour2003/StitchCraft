@@ -43,6 +43,9 @@
           </p>
         </div>
         <div class="sc-actions sc-no-print">
+          @if (p.publishedAt) {
+            <sc-like-button [token]="p.token" [initialCount]="p.likeCount" />
+          }
           @if (showCopy()) {
             <sc-button [disabled]="busy()" (pressed)="makeCopy()" data-testid="make-copy">
               {{ auth.isAuthenticated() ? 'Make a copy' : 'Sign in to make a copy' }}
@@ -119,6 +122,16 @@
           />
         </aside>
       </div>
+
+      @if (p.publishedAt) {
+        <div class="sc-no-print">
+          @if (p.commentsEnabled) {
+            <sc-pattern-comments [token]="p.token" />
+          } @else {
+            <p class="sc-muted" data-testid="comments-off">The author has turned comments off.</p>
+          }
+        </div>
+      }
     </div>
   }
 }

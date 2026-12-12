@@ -78,6 +78,9 @@ export interface ShareStatus {
   token: string | null;
   sharedAt: string | null;
   listing: GalleryListingOwnerView | null;
+  /** Whether signed-in visitors may comment while the pattern is in the gallery. */
+  commentsEnabled: boolean;
+  likeCount: number;
 }
 
 export interface GalleryListingOwnerView {
@@ -121,6 +124,9 @@ export interface PublicPattern {
   creditName: string | null;
   canCopy: boolean;
   copyCount: number;
+  likeCount: number;
+  /** In the gallery with comments turned on (likes and comments need a gallery listing). */
+  commentsEnabled: boolean;
   publishedAt: string | null;
 }
 
@@ -151,11 +157,14 @@ export interface GalleryCard {
   licence: GalleryLicence;
   creditName: string | null;
   copyCount: number;
+  likeCount: number;
   publishedAt: string;
   preview: PatternPreview;
 }
 
-export type GallerySort = 'newest' | 'most_copied';
+export type GallerySort = 'newest' | 'most_copied' | 'most_liked';
+
+export const GALLERY_SORT_VALUES: readonly GallerySort[] = ['newest', 'most_copied', 'most_liked'];
 
 export interface GalleryPage {
   items: GalleryCard[];

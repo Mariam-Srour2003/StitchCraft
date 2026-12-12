@@ -6,6 +6,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestUser } from '../../common/types/authenticated-request';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PublishToGalleryDto } from './dto/publish-to-gallery.dto';
+import { SetCommentsEnabledDto } from './dto/set-comments-enabled.dto';
 import { SharingService } from './sharing.service';
 
 /** Owner-only controls for sharing one pattern by link and in the gallery. */
@@ -41,6 +42,15 @@ export class SharingController {
     @Body() dto: PublishToGalleryDto,
   ): Promise<ShareStatus> {
     return this.sharing.publish(user.id, id, dto);
+  }
+
+  @Put('comments')
+  setComments(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+    @Body() dto: SetCommentsEnabledDto,
+  ): Promise<ShareStatus> {
+    return this.sharing.setCommentsEnabled(user.id, id, dto.enabled);
   }
 
   @Delete('gallery')

@@ -52,6 +52,10 @@ export class SharingApiService {
     return this.api.delete<ShareStatus>(`/patterns/${patternId}/share/gallery`);
   }
 
+  setCommentsEnabled(patternId: string, enabled: boolean): Observable<ShareStatus> {
+    return this.api.put<ShareStatus>(`/patterns/${patternId}/share/comments`, { enabled });
+  }
+
   // Public
   getShared(token: string): Observable<PublicPattern> {
     return this.api.get<PublicPattern>(`/shared/${encodeURIComponent(token)}`);

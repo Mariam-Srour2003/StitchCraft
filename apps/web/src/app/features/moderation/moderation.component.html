@@ -2,11 +2,13 @@
   <header>
     <h1>Moderation</h1>
     <p class="sc-page__lede">
-      Patterns people have reported, oldest report first. A gallery listing is hidden automatically
-      at {{ threshold }} open reports. Dismissing shows it again; removing takes it out of the
-      gallery for good.
+      Patterns and comments people have reported, oldest report first. A gallery listing is hidden
+      automatically at {{ threshold }} open reports. Dismissing shows it again; removing takes it
+      out of the gallery for good.
     </p>
   </header>
+
+  <h2 class="moderation__heading">Reported patterns</h2>
 
   @if (message()) {
     <p class="moderation__notice" role="status">{{ message() }}</p>
@@ -109,4 +111,6 @@
   @if (loading()) {
     <p class="sc-muted">Loading…</p>
   }
+
+  <sc-moderation-comments />
 </div>
