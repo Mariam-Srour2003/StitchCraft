@@ -2,18 +2,12 @@ import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@ang
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import type {
-  GalleryCard,
-  GallerySort,
-  PaletteEntry,
-  PatternPreview,
-  PatternType,
-} from '@hobbygrid/types';
+import type { GalleryCard, GallerySort, PatternType } from '@hobbygrid/types';
 import { GALLERY_LICENCES } from '@hobbygrid/types';
 
 import { SharingApiService } from '@app/data-access/sharing-api.service';
 import { PATTERN_TYPE_LABELS, PATTERN_TYPES } from '@app/domain/pattern/pattern-rules';
-import { PatternThumbnail } from '@app/shared/pattern/pattern-thumbnail';
+import { PatternThumbnail, previewPalette } from '@app/shared/pattern/pattern-thumbnail';
 import { Button } from '@app/shared/ui/button/button';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
 
@@ -36,6 +30,7 @@ export class GalleryComponent implements OnInit {
     label: PATTERN_TYPE_LABELS[type],
   }));
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
+  protected readonly previewPalette = previewPalette;
   protected readonly sorts: { value: GallerySort; label: string }[] = [
     { value: 'newest', label: 'Newest' },
     { value: 'most_copied', label: 'Most copied' },
@@ -75,15 +70,6 @@ export class GalleryComponent implements OnInit {
 
   protected licenceLabel(card: GalleryCard): string {
     return GALLERY_LICENCES[card.licence].label;
-  }
-
-  /** The preview's hex list in the palette shape the thumbnail draws from. */
-  protected previewPalette(preview: PatternPreview): PaletteEntry[] {
-    return preview.colors.map((hex, index) => ({
-      index,
-      symbol: '',
-      color: { hex, rgb: { r: 0, g: 0, b: 0 } },
-    }));
   }
 
   private async fetch(cursor: string | undefined): Promise<void> {

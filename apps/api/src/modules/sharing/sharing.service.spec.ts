@@ -253,6 +253,16 @@ describe('SharingService', () => {
       expect(prisma.galleryListing.upsert).not.toHaveBeenCalled();
     });
 
+    it('refuses to republish a pattern a moderator removed from the gallery', async () => {
+      prisma.pattern.findUnique.mockResolvedValueOnce(
+        patternRow({ galleryRemovedAt: new Date('2026-12-09') }),
+      );
+      await expect(service.publish('owner', 'pattern-1', publishDto)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.galleryListing.upsert).not.toHaveBeenCalled();
+    });
+
     it('creates a share token if needed and upserts the listing', async () => {
       prisma.pattern.findUnique.mockResolvedValueOnce(patternRow());
       prisma.patternReport.count.mockResolvedValueOnce(0);

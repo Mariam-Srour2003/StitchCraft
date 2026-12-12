@@ -1,0 +1,112 @@
+<div class="sc-page moderation">
+  <header>
+    <h1>Moderation</h1>
+    <p class="sc-page__lede">
+      Patterns people have reported, oldest report first. A gallery listing is hidden automatically
+      at {{ threshold }} open reports. Dismissing shows it again; removing takes it out of the
+      gallery for good.
+    </p>
+  </header>
+
+  @if (message()) {
+    <p class="moderation__notice" role="status">{{ message() }}</p>
+  }
+  @if (actionError()) {
+    <p class="moderation__error" role="alert">{{ actionError() }}</p>
+  }
+  @if (failed()) {
+    <p role="alert">
+      Could not load the queue.
+      <a href="" (click)="$event.preventDefault(); reload()">Try again</a>
+    </p>
+  }
+
+  @if (!loading() && !failed() && items().length === 0) {
+    <sc-empty-state title="Nothing to review" description="There are no open reports right now." />
+  }
+
+  <ul class="moderation__list">
+    @for (item of items(); track item.patternId) {
+      <li class="sc-card moderation__item" [attr.data-pattern-id]="item.patternId">
+        <div class="moderation__preview">
+          <sc-pattern-thumbnail
+            [width]="item.preview.width"
+            [height]="item.preview.height"
+            [grid]="item.preview.grid"
+            [palette]="previewPalette(item.preview)"
+            [size]="120"
+            [label]="item.title + ' preview'"
+          />
+        </div>
+
+        <div class="moderation__body">
+          <h2 class="moderation__title">
+            @if (item.token) {
+              <a [routerLink]="['/p', item.token]" target="_blank" rel="noopener">{{
+                item.title
+              }}</a>
+            } @else {
+              {{ item.title }}
+            }
+          </h2>
+          <p class="sc-muted moderation__meta">
+            {{ typeLabels[item.type] }} · {{ item.width }}×{{ item.height }} ·
+            <sc-badge [tone]="listingTones[item.listing]">{{
+              listingLabels[item.listing]
+            }}</sc-badge>
+            @if (!item.token) {
+              · link revoked
+            }
+          </p>
+          <p class="moderation__count">
+            {{ item.openReportCount }} open {{ item.openReportCount === 1 ? 'report' : 'reports' }}
+          </p>
+
+          <ul class="moderation__reports">
+            @for (report of item.reports; track report.id) {
+              <li class="moderation__report">
+                <strong>{{ reasonLabels[report.reason] }}</strong>
+                <span class="sc-muted"> · {{ report.createdAt | date: 'mediumDate' }}</span>
+                @if (report.details) {
+                  <p class="moderation__details">{{ report.details }}</p>
+                }
+              </li>
+            }
+            @if (item.openReportCount > item.reports.length) {
+              <li class="sc-muted">and {{ item.openReportCount - item.reports.length }} more</li>
+            }
+          </ul>
+
+          <div class="moderation__actions">
+            <sc-button
+              variant="secondary"
+              [disabled]="busy() !== null"
+              (pressed)="act(item, 'dismiss')"
+              >Dismiss</sc-button
+            >
+            <sc-button variant="danger" [disabled]="busy() !== null" (pressed)="act(item, 'remove')"
+              >Remove</sc-button
+            >
+            @if (item.token) {
+              <sc-button
+                variant="danger"
+                [disabled]="busy() !== null"
+                (pressed)="act(item, 'remove_and_revoke')"
+                >Remove and revoke link</sc-button
+              >
+            }
+          </div>
+        </div>
+      </li>
+    }
+  </ul>
+
+  @if (nextCursor()) {
+    <sc-button variant="secondary" [disabled]="loading()" (pressed)="loadMore()"
+      >Load more</sc-button
+    >
+  }
+  @if (loading()) {
+    <p class="sc-muted">Loading…</p>
+  }
+</div>

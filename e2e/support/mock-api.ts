@@ -13,6 +13,7 @@ export const TEST_USER: User = {
   id: 'user-1',
   email: 'e2e@hobbygrid.dev',
   name: 'E2E Tester',
+  role: 'user',
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 

@@ -145,8 +145,13 @@ export class ShareDialogComponent implements OnInit {
     try {
       this.status.set(await firstValueFrom(request));
       this.copied.set(false);
-    } catch {
-      this.error.set('Something went wrong. Please try again.');
+    } catch (error) {
+      // A 403 here explains itself (e.g. a moderator removed the pattern from the gallery).
+      const http = error as { status?: number; error?: { message?: unknown } } | null;
+      const message = http?.status === 403 ? http.error?.message : null;
+      this.error.set(
+        typeof message === 'string' ? message : 'Something went wrong. Please try again.',
+      );
     } finally {
       this.busy.set(false);
     }
