@@ -1,7 +1,18 @@
-import type { Pattern } from '@stitchcraft/types';
-import { countCellsByIndex } from '@stitchcraft/types';
+import { craftLattice } from '@hobbygrid/color';
+import type { Pattern } from '@hobbygrid/types';
+import { countLatticeCellsByIndex } from '@hobbygrid/types';
 
-/** Stitch/drill count per palette index, in palette order. Shared by the materials list and PDF legend. */
+/**
+ * Stitch/drill/bead count per palette index, in palette order. Shared by the
+ * materials list and PDF legend. On a hexagon or round pegboard only real
+ * pegs count.
+ */
 export function countPaletteUsage(pattern: Pattern): number[] {
-  return countCellsByIndex(pattern.grid, pattern.palette.length);
+  return countLatticeCellsByIndex(
+    pattern.grid,
+    pattern.width,
+    pattern.height,
+    pattern.palette.length,
+    craftLattice(pattern.type, pattern.meta),
+  );
 }

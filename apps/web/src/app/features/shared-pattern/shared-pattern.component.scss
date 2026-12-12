@@ -1,0 +1,51 @@
+.shared {
+  &__type {
+    margin: 0 0 var(--sc-space-1);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  &__credit,
+  &__description,
+  &__licence {
+    margin: var(--sc-space-1) 0;
+  }
+
+  &__message {
+    margin: 0;
+    padding: var(--sc-space-2) var(--sc-space-3);
+    border: 1px solid var(--sc-color-border);
+    border-radius: var(--sc-radius-md);
+    background: var(--sc-color-surface);
+  }
+
+  &__report {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sc-space-3);
+    max-width: 32rem;
+  }
+
+  &__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sc-space-3);
+  }
+
+  &__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    gap: var(--sc-space-4);
+    align-items: start;
+
+    @media (max-width: 52rem) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__canvas {
+    overflow: auto;
+    max-height: 75vh;
+  }
+}

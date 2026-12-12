@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../../dist/out-tsc/sw",
+    "lib": ["es2022", "webworker", "webworker.iterable"],
+    "types": [],
+    "noEmit": true
+  },
+  "files": ["src/app/core/pwa/sw/service-worker.ts"]
+}

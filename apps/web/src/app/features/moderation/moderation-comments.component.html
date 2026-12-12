@@ -1,0 +1,86 @@
+<section class="moderation__section" aria-labelledby="moderation-comments-heading">
+  <h2 id="moderation-comments-heading">Reported comments</h2>
+  <p class="sc-muted">
+    A comment is hidden automatically at {{ threshold }} open reports. Dismissing shows it again;
+    removing hides it for good.
+  </p>
+
+  @if (message()) {
+    <p class="moderation__notice" role="status">{{ message() }}</p>
+  }
+  @if (actionError()) {
+    <p class="moderation__error" role="alert">{{ actionError() }}</p>
+  }
+  @if (failed()) {
+    <p role="alert">
+      Could not load reported comments.
+      <a href="" (click)="$event.preventDefault(); reload()">Try again</a>
+    </p>
+  }
+  @if (!loading() && !failed() && items().length === 0) {
+    <p class="sc-muted" data-testid="no-comment-reports">No reported comments.</p>
+  }
+
+  <ul class="moderation__list">
+    @for (item of items(); track item.commentId) {
+      <li class="sc-card moderation__item" [attr.data-comment-id]="item.commentId">
+        <div class="moderation__body">
+          <p class="sc-muted moderation__meta">
+            <strong>{{ item.authorName }}</strong> on
+            @if (item.pattern.token) {
+              <a [routerLink]="['/p', item.pattern.token]" target="_blank" rel="noopener">{{
+                item.pattern.title
+              }}</a>
+            } @else {
+              {{ item.pattern.title }}
+            }
+            · {{ item.createdAt | date: 'medium' }} ·
+            <sc-badge [tone]="item.hiddenPendingReview ? 'warning' : 'success'">{{
+              item.hiddenPendingReview ? 'Hidden pending review' : 'Visible'
+            }}</sc-badge>
+          </p>
+          <blockquote class="moderation__details" data-testid="reported-comment">
+            {{ item.body }}
+          </blockquote>
+          <p class="moderation__count">
+            {{ item.openReportCount }} open {{ item.openReportCount === 1 ? 'report' : 'reports' }}
+          </p>
+          <ul class="moderation__reports">
+            @for (report of item.reports; track report.id) {
+              <li class="moderation__report">
+                <strong>{{ reasonLabels[report.reason] }}</strong>
+                <span class="sc-muted"> · {{ report.createdAt | date: 'mediumDate' }}</span>
+                @if (report.details) {
+                  <p class="moderation__details">{{ report.details }}</p>
+                }
+              </li>
+            }
+          </ul>
+          <div class="moderation__actions">
+            <sc-button
+              variant="secondary"
+              [disabled]="busy() !== null"
+              (pressed)="act(item, 'dismissed')"
+              >Dismiss</sc-button
+            >
+            <sc-button
+              variant="danger"
+              [disabled]="busy() !== null"
+              (pressed)="act(item, 'removed')"
+              >Remove</sc-button
+            >
+          </div>
+        </div>
+      </li>
+    }
+  </ul>
+
+  @if (nextCursor()) {
+    <sc-button variant="secondary" [disabled]="loading()" (pressed)="loadMore()"
+      >More comments</sc-button
+    >
+  }
+  @if (loading()) {
+    <p class="sc-muted">Loading…</p>
+  }
+</section>

@@ -1,0 +1,65 @@
+name: Bug report
+description: Something in Hobbygrid doesn't work as expected.
+title: 'bug: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please check the open issues first in case it's already known.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the converter
+        2. Upload a photo and pick "Fuse beads"
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: dropdown
+    id: craft
+    attributes:
+      label: Which craft?
+      multiple: true
+      options:
+        - Cross-stitch
+        - Fuse beads
+        - Diamond painting
+        - Paint by number
+        - Not craft-specific
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the app?
+      options:
+        - Photo converter
+        - Pattern editor
+        - Exports (PDF, SVG, PNG, CSV)
+        - Shopping list / stash
+        - Accounts and projects
+        - Setup / running locally
+        - Other
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and OS
+      placeholder: e.g. Firefox 133 on Windows 11
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, logs or the photo you used
+      description: Drag files in here. Please don't share photos of other people without their permission.

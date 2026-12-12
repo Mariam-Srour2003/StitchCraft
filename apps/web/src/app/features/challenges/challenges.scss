@@ -1,0 +1,93 @@
+.challenges {
+  &__new {
+    font-weight: 600;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--sc-font-size-base);
+  }
+
+  &__theme {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  &__list p {
+    margin: 0;
+  }
+
+  &__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: var(--sc-space-3);
+  }
+
+  &__status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sc-space-3);
+    align-items: baseline;
+  }
+
+  &__preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 150px;
+    background: var(--sc-color-bg);
+    border-radius: var(--sc-radius-md);
+  }
+
+  &__card-link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  &__card-title {
+    font-size: var(--sc-font-size-base) !important;
+    margin: var(--sc-space-2) 0 0;
+  }
+
+  &__meta {
+    margin: 0;
+    font-size: var(--sc-font-size-sm);
+  }
+
+  &__favourites {
+    border: 2px solid var(--sc-color-primary);
+  }
+
+  &__rank {
+    font-weight: 700;
+  }
+
+  &__error {
+    color: var(--sc-color-danger, #b00020);
+  }
+
+  &__crafts {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sc-space-3);
+
+    legend {
+      font-size: var(--sc-font-size-sm);
+      margin-bottom: var(--sc-space-1);
+    }
+  }
+
+  &__choices {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sc-space-2);
+  }
+}

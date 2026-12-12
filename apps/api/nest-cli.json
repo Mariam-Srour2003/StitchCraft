@@ -7,6 +7,13 @@
     "tsConfigPath": "tsconfig.app.json",
     "plugins": [],
     "webpack": true,
-    "webpackConfigPath": "webpack.config.js"
+    "webpackConfigPath": "webpack.config.js",
+    "assets": [
+      {
+        "include": "assets/**/*",
+        "outDir": "dist",
+        "watchAssets": true
+      }
+    ]
   }
 }

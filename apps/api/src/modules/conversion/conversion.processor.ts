@@ -2,13 +2,22 @@ import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 
-import { DEFAULT_BEAD_CATALOGUE_ID, defaultBoardPegs, findBeadCatalogue } from '@stitchcraft/color';
-import { ConversionParams, PatternMeta } from '@stitchcraft/types';
+import {
+  craftBoard,
+  craftProfile,
+  craftStitch,
+  DEFAULT_BEAD_CATALOGUE_ID,
+  defaultBoardPegs,
+  findBeadCatalogue,
+} from '@hobbygrid/color';
+import { ConversionParams, PatternMeta } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
+import { ColorSetsService } from '../color-sets/color-sets.service';
 import { ImagingService } from '../imaging/imaging.service';
 import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage-adapter';
 import { ConversionsGateway } from './conversion.gateway';
+import { tileAndQuiltMeta } from './craft-meta';
 import { ConversionJobData, ConversionJobResult, CONVERSIONS_QUEUE } from './conversion-job-data';
 
 @Processor(CONVERSIONS_QUEUE)
@@ -20,6 +29,7 @@ export class ConversionsProcessor extends WorkerHost {
     private readonly imaging: ImagingService,
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
     private readonly gateway: ConversionsGateway,
+    private readonly colorSets: ColorSetsService,
   ) {
     super();
   }
@@ -34,6 +44,15 @@ export class ConversionsProcessor extends WorkerHost {
     await job.updateProgress(10);
     const imageBuffer = await this.storage.get(params.sourceImageRef);
 
+    // Checked again here: the set may have been deleted since the job was queued.
+    const colorSet = params.colorSetId
+      ? await this.colorSets.resolveForConversion(
+          conversionJob.userId,
+          params.colorSetId,
+          params.targetType,
+        )
+      : undefined;
+
     await job.updateProgress(25);
     const { palette, grid, cleanup } = await this.imaging.convertImageToGrid(imageBuffer, {
       width: params.width,
@@ -45,7 +64,13 @@ export class ConversionsProcessor extends WorkerHost {
       cleanup: params.cleanup,
       dither: params.dither,
       beadCatalogueId: params.beadCatalogueId,
+      colorSet,
+      beadStitch: params.beadStitch,
+      boardShape: params.boardShape,
       targetType: params.targetType,
+      pixelArt: params.pixelArt,
+      subjectWeighting: params.subjectWeighting,
+      filetThreshold: params.filetThreshold,
     });
 
     await job.updateProgress(85);
@@ -63,6 +88,9 @@ export class ConversionsProcessor extends WorkerHost {
           sourceConversionJobId: conversionJobId,
           ...(cleanup ? { conversionCleanup: { ...cleanup } } : {}),
           ...beadMeta(params),
+          ...gaugeMeta(params),
+          ...stitchMeta(params),
+          ...tileAndQuiltMeta(params),
         },
       },
     });
@@ -131,12 +159,40 @@ export class ConversionsProcessor extends WorkerHost {
   }
 }
 
-/** Fuse-bead patterns remember their bead line and pegboard size. */
-function beadMeta(params: ConversionParams): Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs'> {
-  if (params.targetType !== 'fuse_bead') return {};
+/**
+ * Fuse-bead patterns remember their bead line and pegboard: a square
+ * board's size, or a hexagon/round board's shape and pegs across.
+ */
+export function beadMeta(
+  params: ConversionParams,
+): Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs' | 'boardShape'> {
+  if (craftProfile(params.targetType).palette !== 'beads') return {};
   const catalogue =
     findBeadCatalogue(params.beadCatalogueId ?? DEFAULT_BEAD_CATALOGUE_ID) ??
     findBeadCatalogue(DEFAULT_BEAD_CATALOGUE_ID);
   if (!catalogue) return {};
+  const board = craftBoard(params.targetType, params.boardShape);
+  if (board?.outline) {
+    return { beadCatalogueId: catalogue.id, boardPegs: params.width, boardShape: board.id };
+  }
   return { beadCatalogueId: catalogue.id, boardPegs: defaultBoardPegs(catalogue.beadSizeMm) };
+}
+
+/** Knitting and crochet patterns remember the gauge they were sized for (the craft's default when unset). */
+export function gaugeMeta(
+  params: Pick<ConversionParams, 'targetType' | 'stitchGauge' | 'rowGauge'>,
+): Pick<PatternMeta, 'stitchGauge' | 'rowGauge' | 'knitMethod'> {
+  const fallback = craftProfile(params.targetType).defaultGauge;
+  if (craftProfile(params.targetType).sizing !== 'gauge' || !fallback) return {};
+  return {
+    stitchGauge: params.stitchGauge ?? fallback.stitches,
+    rowGauge: params.rowGauge ?? fallback.rows,
+    knitMethod: 'flat',
+  };
+}
+
+/** Bead-weaving patterns remember their stitch (peyote or brick). */
+function stitchMeta(params: ConversionParams): Pick<PatternMeta, 'beadStitch'> {
+  const stitch = craftStitch(params.targetType, params.beadStitch);
+  return stitch ? { beadStitch: stitch.id } : {};
 }

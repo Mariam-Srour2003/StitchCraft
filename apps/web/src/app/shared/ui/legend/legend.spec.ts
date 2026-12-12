@@ -18,6 +18,33 @@ describe('Legend', () => {
     expect(fixture.nativeElement.textContent).toContain('No stitches placed yet');
   });
 
+  it("takes its heading and cell noun from the host (the craft profile's)", () => {
+    fixture.componentRef.setInput('rows', []);
+    fixture.componentRef.setInput('title', 'Tile legend');
+    fixture.componentRef.setInput('countLabel', 'Tiles');
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Tile legend');
+    expect(text).toContain('No tiles placed yet');
+    expect(text).not.toContain('Floss');
+  });
+
+  it('shows the readable buy amount when there is one', () => {
+    fixture.componentRef.setInput('rows', [
+      {
+        entry: { index: 0, symbol: 'A', color: { hex: '#123456', rgb: { r: 18, g: 52, b: 86 } } },
+        count: 120,
+        buy: 0.625,
+        buyText: '⅝ yd',
+      },
+    ]);
+    fixture.componentRef.setInput('buyLabel', 'Yards');
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('⅝ yd');
+    expect(text).not.toContain('0.625');
+  });
+
   it('renders a row per palette entry with its symbol, label, and count', () => {
     const rows: LegendRow[] = [
       {

@@ -123,6 +123,31 @@ a {
   align-items: center;
 }
 
+/* A text button that stays on or off (pair with aria-pressed), e.g. the Mirror view toggle. */
+.sc-toggle-button {
+  display: inline-flex;
+  align-items: center;
+  height: 2.25rem;
+  padding: 0 var(--sc-space-3);
+  border-radius: var(--sc-radius-md);
+  border: 1px solid var(--sc-color-border);
+  background: var(--sc-color-surface);
+  color: var(--sc-color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--sc-color-primary);
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--sc-color-primary);
+    border-color: var(--sc-color-primary);
+    color: var(--sc-color-primary-contrast);
+  }
+}
+
 .sc-field {
   display: flex;
   flex-direction: column;

@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest an idea or an improvement for Hobbygrid.
+title: 'feat: '
+labels: ['enhancement']
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe what you're trying to do and what gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you've considered
+  - type: dropdown
+    id: craft
+    attributes:
+      label: Which craft does this affect?
+      multiple: true
+      options:
+        - Cross-stitch
+        - Fuse beads
+        - Diamond painting
+        - Paint by number
+        - All crafts
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to work on it?
+      options:
+        - label: I'd be happy to open a pull request for this.

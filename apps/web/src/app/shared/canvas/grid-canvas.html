@@ -1,4 +1,5 @@
 <div
+  #scroller
   class="sc-grid-canvas"
   [class.sc-grid-canvas--erase]="tool() === 'erase'"
   [class.sc-grid-canvas--fill]="tool() === 'fill'"
@@ -19,6 +20,13 @@
     (pointerup)="onPointerUp()"
     (pointercancel)="onPointerUp()"
     (pointerleave)="onPointerLeave()"
+  ></canvas>
+  <canvas
+    #confetti
+    class="sc-grid-canvas__overlay"
+    aria-hidden="true"
+    [style.width.px]="canvasWidthPx()"
+    [style.height.px]="canvasHeightPx()"
   ></canvas>
   <canvas
     #overlay

@@ -1,0 +1,79 @@
+<div class="sc-page sals">
+  <header class="sc-page__header">
+    <div>
+      <h1>Stitch-alongs</h1>
+      <p class="sc-page__lede">
+        Stitch the same pattern together, one part at a time. Each part of the chart unlocks on its
+        date; tick parts off as you finish them.
+      </p>
+    </div>
+    @if (auth.isAuthenticated()) {
+      <a class="sals__new" routerLink="/sals/new">Host a stitch-along</a>
+    }
+  </header>
+
+  @if (auth.isAuthenticated()) {
+    <div class="sals__chips" role="group" aria-label="Show">
+      <button
+        type="button"
+        class="sals__chip"
+        [class.sals__chip--active]="scope() === 'all'"
+        [attr.aria-pressed]="scope() === 'all'"
+        (click)="setScope('all')"
+      >
+        All
+      </button>
+      <button
+        type="button"
+        class="sals__chip"
+        [class.sals__chip--active]="scope() === 'mine'"
+        [attr.aria-pressed]="scope() === 'mine'"
+        (click)="setScope('mine')"
+      >
+        Hosting or joined
+      </button>
+    </div>
+  }
+
+  @if (failed()) {
+    <p role="alert">
+      Could not load stitch-alongs.
+      <a href="" (click)="$event.preventDefault(); load()">Try again</a>
+    </p>
+  }
+  @if (loading()) {
+    <p class="sc-muted">Loading…</p>
+  }
+  @if (!loading() && !failed() && items().length === 0) {
+    <sc-empty-state
+      title="No stitch-alongs here yet"
+      description="Host one with any of your patterns: pick how many parts and when each unlocks."
+    />
+  }
+
+  <ul class="sc-card-grid">
+    @for (s of items(); track s.id) {
+      <li class="sc-card" data-testid="sal">
+        <h2 class="sals__title">
+          <a [routerLink]="['/sals', s.id]">{{ s.title }}</a>
+        </h2>
+        <p class="sc-muted sals__meta">
+          Hosted by {{ s.hostName }} · {{ typeLabels[s.type] }} · {{ s.width }}×{{ s.height }}
+        </p>
+        <p class="sc-muted sals__meta">
+          {{ s.partCount }} {{ s.partCount === 1 ? 'part' : 'parts' }} ·
+          <time [attr.datetime]="s.startsAt">{{ s.startsAt | date: 'mediumDate' }}</time> –
+          <time [attr.datetime]="s.endsAt">{{ s.endsAt | date: 'mediumDate' }}</time>
+        </p>
+        <p class="sc-muted sals__meta">
+          {{ s.participantCount }} {{ s.participantCount === 1 ? 'stitcher' : 'stitchers' }}
+          @if (s.role === 'host') {
+            · you host this
+          } @else if (s.role === 'participant') {
+            · joined
+          }
+        </p>
+      </li>
+    }
+  </ul>
+</div>

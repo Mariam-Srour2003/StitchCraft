@@ -1,0 +1,261 @@
+<div class="my-colours-page">
+  <header class="my-colours-page__header">
+    <h1>My colours</h1>
+    <div class="my-colours-page__actions">
+      <sc-button variant="secondary" (pressed)="openImport()">Import colours</sc-button>
+      <sc-button (pressed)="openCreate()">New colour set</sc-button>
+    </div>
+  </header>
+
+  <p class="my-colours-page__intro">
+    Colour sets are the colours you actually own. Convert a photo with one and the pattern uses only
+    those colours - handy for any hobby without a built-in colour list.
+  </p>
+
+  <p class="my-colours-page__status" role="status" aria-live="polite">{{ status() }}</p>
+
+  @if (loading()) {
+    <p>Loading…</p>
+  } @else if (loadError()) {
+    <p class="my-colours-page__error" role="alert">{{ loadError() }}</p>
+  } @else if (sets().length === 0) {
+    <sc-empty-state
+      title="No colour sets yet"
+      description="Make a set of the colours you have - the 24 yarn colours on your shelf, the bead tubs in your drawer, your tile or paint colours. Then pick it in the converter and photos turn into patterns you can make with exactly what you own."
+    >
+      <sc-button (pressed)="openCreate()">Make a colour set</sc-button>
+      <sc-button variant="secondary" (pressed)="openImport()">Paste or import a list</sc-button>
+    </sc-empty-state>
+  } @else {
+    <ul class="my-colours-page__list" aria-label="Your colour sets">
+      @for (set of sets(); track set.id) {
+        <li class="my-colours-page__item">
+          <div class="my-colours-page__item-header">
+            <h2 class="my-colours-page__name">{{ set.name }}</h2>
+            <span class="my-colours-page__meta">
+              {{ set.colors.length }} {{ set.colors.length === 1 ? 'colour' : 'colours' }}
+              @if (set.craftHint) {
+                · for {{ craftLabel(set.craftHint) }}
+              }
+            </span>
+          </div>
+          <ul class="my-colours-page__swatches" [attr.aria-label]="'Colours in ' + set.name">
+            @for (color of set.colors; track $index) {
+              <li
+                class="my-colours-page__swatch"
+                [style.background]="color.hex"
+                [attr.title]="(color.code ? color.code + ' ' : '') + color.name + ' ' + color.hex"
+              >
+                <span class="sc-visually-hidden"
+                  >{{ color.code ? color.code + ' ' : '' }}{{ color.name }} ({{ color.hex }})</span
+                >
+              </li>
+            }
+          </ul>
+          <div class="my-colours-page__item-actions">
+            <sc-button variant="secondary" (pressed)="openEdit(set)">Edit</sc-button>
+            <sc-button variant="ghost" (pressed)="exportSet(set)">Export CSV</sc-button>
+            <sc-button variant="danger" (pressed)="deleteSet(set)">Delete</sc-button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (draft(); as d) {
+    <sc-modal [heading]="d.id ? 'Edit colour set' : 'New colour set'" (closed)="closeDraft()">
+      <form
+        class="my-colours-page__form"
+        (submit)="$event.preventDefault(); saveDraft()"
+        novalidate
+      >
+        <label>
+          Name
+          <input
+            type="text"
+            name="setName"
+            required
+            maxlength="80"
+            placeholder="e.g. Shelf yarn"
+            [value]="d.name"
+            (input)="setDraftName($any($event.target).value)"
+          />
+        </label>
+        <label>
+          Made for (optional)
+          <select
+            name="craftHint"
+            [value]="d.craftHint"
+            (change)="setDraftCraft($any($event.target).value)"
+          >
+            <option value="" [selected]="d.craftHint === ''">Any craft</option>
+            @for (option of craftOptions; track option.value) {
+              <option [value]="option.value" [selected]="option.value === d.craftHint">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+        </label>
+
+        <fieldset class="my-colours-page__colors">
+          <legend>Colours ({{ d.colors.length }} of at most {{ maxColors }})</legend>
+          @for (color of d.colors; track color.key; let i = $index) {
+            <div
+              class="my-colours-page__color-row"
+              role="group"
+              [attr.aria-label]="'Colour ' + (i + 1)"
+            >
+              <label class="my-colours-page__color-input">
+                <span class="sc-visually-hidden">Colour {{ i + 1 }} value</span>
+                <input
+                  type="color"
+                  [value]="color.hex"
+                  (input)="updateColor(color.key, { hex: $any($event.target).value })"
+                />
+              </label>
+              <label>
+                <span class="sc-visually-hidden">Colour {{ i + 1 }} name</span>
+                <input
+                  type="text"
+                  placeholder="Name"
+                  maxlength="80"
+                  [value]="color.name"
+                  (input)="updateColor(color.key, { name: $any($event.target).value })"
+                />
+              </label>
+              <label>
+                <span class="sc-visually-hidden">Colour {{ i + 1 }} code (optional)</span>
+                <input
+                  type="text"
+                  class="my-colours-page__code"
+                  placeholder="Code"
+                  maxlength="20"
+                  [value]="color.code"
+                  (input)="updateColor(color.key, { code: $any($event.target).value })"
+                />
+              </label>
+              <button
+                type="button"
+                class="my-colours-page__remove"
+                [attr.aria-label]="
+                  'Remove colour ' + (i + 1) + (color.name ? ' (' + color.name + ')' : '')
+                "
+                (click)="removeColor(color.key)"
+              >
+                Remove
+              </button>
+            </div>
+          }
+          <sc-button
+            variant="secondary"
+            [disabled]="d.colors.length >= maxColors"
+            (pressed)="addColor()"
+            >Add colour</sc-button
+          >
+        </fieldset>
+
+        @if (draftErrors().length > 0) {
+          <ul class="my-colours-page__error" role="alert">
+            @for (problem of draftErrors(); track $index) {
+              <li>{{ problem }}</li>
+            }
+          </ul>
+        }
+
+        <sc-button type="submit" [disabled]="saving()">{{
+          d.id ? 'Save changes' : 'Save colour set'
+        }}</sc-button>
+      </form>
+    </sc-modal>
+  }
+
+  @if (importDraft(); as imp) {
+    <sc-modal heading="Import colours" (closed)="closeImport()">
+      <form
+        class="my-colours-page__form"
+        (submit)="$event.preventDefault(); runImport()"
+        novalidate
+      >
+        <label>
+          Name
+          <input
+            type="text"
+            name="importName"
+            required
+            maxlength="80"
+            placeholder="e.g. Bead drawer"
+            [value]="imp.name"
+            (input)="setImportField({ name: $any($event.target).value })"
+          />
+        </label>
+        <label>
+          Made for (optional)
+          <select
+            name="importCraft"
+            [value]="imp.craftHint"
+            (change)="setImportField({ craftHint: $any($event.target).value })"
+          >
+            <option value="" [selected]="imp.craftHint === ''">Any craft</option>
+            @for (option of craftOptions; track option.value) {
+              <option [value]="option.value" [selected]="option.value === imp.craftHint">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+        </label>
+        <label>
+          Paste colours, one per line
+          <textarea
+            name="importText"
+            rows="8"
+            aria-describedby="import-format"
+            [value]="imp.text"
+            (input)="setImportField({ text: $any($event.target).value, fileName: '' })"
+          ></textarea>
+        </label>
+        <p id="import-format" class="my-colours-page__hint">
+          Each line is <code>code,name,#RRGGBB</code>, <code>name,#RRGGBB</code> or just
+          <code>#RRGGBB</code>. A header line and spreadsheet copies (tabs) are fine.
+        </p>
+        <label>
+          Or choose a CSV file
+          <input
+            type="file"
+            name="importFile"
+            accept=".csv,.txt,text/csv,text/plain"
+            (change)="onImportFile($any($event.target).files)"
+          />
+        </label>
+        @if (imp.fileName) {
+          <p class="my-colours-page__hint">Read from {{ imp.fileName }}.</p>
+        }
+
+        @if (imp.text.trim()) {
+          <p class="my-colours-page__hint" aria-live="polite">
+            {{ importParsed().colors.length }} colours found
+            @if (importParsed().errors.length > 0) {
+              · {{ importParsed().errors.length }} lines can't be read and will be left out
+            }
+          </p>
+        }
+        @if (importParsed().errors.length > 0 || importServerErrors().length > 0) {
+          <ul class="my-colours-page__line-errors" aria-label="Lines that can't be read">
+            @for (
+              error of importServerErrors().length ? importServerErrors() : importParsed().errors;
+              track error.line
+            ) {
+              <li>Line {{ error.line }}: {{ error.message }}</li>
+            }
+          </ul>
+        }
+        @if (importMessage()) {
+          <p class="my-colours-page__error" role="alert">{{ importMessage() }}</p>
+        }
+
+        <sc-button type="submit" [disabled]="saving() || importParsed().colors.length === 0"
+          >Import {{ importParsed().colors.length }} colours</sc-button
+        >
+      </form>
+    </sc-modal>
+  }
+</div>

@@ -1,4 +1,4 @@
-import type { Lab, Rgb } from '@stitchcraft/types';
+import type { Lab, Rgb } from '@hobbygrid/types';
 
 /** A colour from an image with how many pixels it stands for. */
 export interface WeightedLab {
@@ -13,16 +13,28 @@ export interface WeightedLab {
  * for a 500x500 photo as for a 50x50 one. With the default 5 bits (at most
  * 32,768 groups) a group's members differ by at most 7 levels per channel,
  * well under a visible difference once matched to thread.
+ *
+ * `pixelWeights` (one per pixel) makes some pixels count for more - e.g. a
+ * face, so the palette spends more colours on it. A group's weight is then
+ * the sum of its members' weights and its colour their weighted mean.
+ * Without it every pixel counts once, exactly as before.
  */
 export function labHistogram(
   pixels: readonly Rgb[],
   toLab: (rgb: Rgb) => Lab,
   bits = 5,
+  pixelWeights?: ArrayLike<number>,
 ): WeightedLab[] {
+  if (pixelWeights && pixelWeights.length !== pixels.length) {
+    throw new Error(
+      `labHistogram: expected ${pixels.length} pixel weights, got ${pixelWeights.length}`,
+    );
+  }
   const drop = 8 - bits;
   const sums = new Map<number, { l: number; a: number; b: number; n: number }>();
   const labCache = new Map<number, Lab>();
-  for (const p of pixels) {
+  for (let index = 0; index < pixels.length; index++) {
+    const p = pixels[index];
     const exact = (p.r << 16) | (p.g << 8) | p.b;
     let lab = labCache.get(exact);
     if (!lab) {
@@ -31,7 +43,17 @@ export function labHistogram(
     }
     const bin = ((p.r >> drop) << (2 * bits)) | ((p.g >> drop) << bits) | (p.b >> drop);
     const s = sums.get(bin);
-    if (s) {
+    if (pixelWeights) {
+      const w = pixelWeights[index];
+      if (s) {
+        s.l += lab.l * w;
+        s.a += lab.a * w;
+        s.b += lab.b * w;
+        s.n += w;
+      } else {
+        sums.set(bin, { l: lab.l * w, a: lab.a * w, b: lab.b * w, n: w });
+      }
+    } else if (s) {
       s.l += lab.l;
       s.a += lab.a;
       s.b += lab.b;
@@ -41,10 +63,13 @@ export function labHistogram(
     }
   }
   // Map iteration order is insertion order, so the result is deterministic.
-  return [...sums.values()].map((s) => ({
-    lab: { l: s.l / s.n, a: s.a / s.n, b: s.b / s.n },
-    weight: s.n,
-  }));
+  // (A group whose pixels all weigh 0 says nothing about the palette.)
+  return [...sums.values()]
+    .filter((s) => s.n > 0)
+    .map((s) => ({
+      lab: { l: s.l / s.n, a: s.a / s.n, b: s.b / s.n },
+      weight: s.n,
+    }));
 }
 
 /**
@@ -57,7 +82,8 @@ export function labHistogram(
  * for 30 colours delivered about 22. This fills those gaps with the threads
  * that help the picture most, instead of silently returning fewer.
  *
- * Error is plain Lab distance weighted by pixel count - close enough to
+ * Error is plain Lab distance weighted by pixel count (or by the samples'
+ * weights, when labHistogram was given pixel weights) - close enough to
  * CIEDE2000 for ranking which thread helps most, and fast enough to try every
  * catalogue colour. Stops early once no candidate lowers the image's
  * average error by at least `minGainPerPixel` (in ΔE): without that floor, a

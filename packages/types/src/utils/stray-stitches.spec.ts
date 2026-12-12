@@ -1,3 +1,4 @@
+import { pegboardLattice } from './offset-lattice';
 import { countDecodedCells, remapCells, removeStrayStitches } from './stray-stitches';
 
 const rows = (lines: string[]) =>
@@ -60,5 +61,44 @@ describe('countDecodedCells / remapCells', () => {
     const out = remapCells(input, [0, 2, -1]);
     expect(out[0]).toBe(input[0]);
     expect(text(out)).toEqual(['00', '2.']);
+  });
+});
+
+describe('removeStrayStitches on a staggered lattice', () => {
+  const HEX = pegboardLattice('hexagon');
+  const BRICK = { offset: 'rows' as const, cellAspect: 1.3 / 1.6 };
+  const PEYOTE = { offset: 'columns' as const, cellAspect: 1.6 / 1.3 };
+
+  it('uses the 6 beads a bead touches, not the square 8', () => {
+    // Row 1 sits half a bead to the right: bead (1,1) touches (1,0) and (2,0)
+    // above it, not (0,0) - so the two 1s don't touch on a hex lattice.
+    const grid = rows(['100', '010']);
+    expect(removeStrayStitches(grid).changed).toBe(0);
+    for (const lattice of [BRICK, HEX]) {
+      const { rows: out, changed } = removeStrayStitches(grid, lattice);
+      expect(text(out)).toEqual(['000', '000']);
+      expect(changed).toBe(2);
+    }
+  });
+
+  it('keeps beads that touch across the stagger', () => {
+    // (0,1) is half a bead right, so it touches (0,0) and (1,0) above it;
+    // the 2 at (2,0) is lone but only touches 1s, so it becomes a 1.
+    const { rows: out } = removeStrayStitches(rows(['.12', '1..']), BRICK);
+    expect(text(out)).toEqual(['.11', '1..']);
+  });
+
+  it('peyote: columns staggered instead of rows', () => {
+    // Column 1 is half a bead lower: (1,1) touches (0,1) and (0,2), not (0,0).
+    const grid = rows(['100', '010', '000']);
+    expect(removeStrayStitches(grid).changed).toBe(0);
+    expect(text(removeStrayStitches(grid, PEYOTE).rows)).toEqual(['000', '000', '000']);
+  });
+
+  it('a square lattice gives the same result as none', () => {
+    const grid = rows(['000', '010', '002']);
+    expect(removeStrayStitches(grid, { offset: 'none', cellAspect: 1 })).toEqual(
+      removeStrayStitches(grid),
+    );
   });
 });

@@ -8,9 +8,11 @@
   "targets": {
     "build": {
       "executor": "nx:run-commands",
+      "inputs": ["production", "^production", "{workspaceRoot}/tools/pwa/build-service-worker.mjs"],
       "outputs": ["{workspaceRoot}/dist/apps/web"],
       "options": {
-        "command": "ng build",
+        "commands": ["ng build", "node ../../tools/pwa/build-service-worker.mjs"],
+        "parallel": false,
         "cwd": "apps/web"
       }
     },
@@ -19,6 +21,14 @@
       "options": {
         "command": "ng serve",
         "cwd": "apps/web"
+      }
+    },
+    "serve-static": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": {
+        "command": "node tools/pwa/serve-static.mjs dist/apps/web/browser",
+        "cwd": "{workspaceRoot}"
       }
     },
     "test": {
