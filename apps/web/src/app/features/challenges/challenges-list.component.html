@@ -1,0 +1,52 @@
+<div class="sc-page challenges">
+  <header class="sc-page__header">
+    <div>
+      <h1>Challenges</h1>
+      <p class="sc-page__lede">
+        Themed challenges with a start and end date. Enter one of your gallery patterns while a
+        challenge is open; when it ends, the most liked entries become the community favourites.
+        Just for fun: no prizes.
+      </p>
+    </div>
+    @if (auth.isModerator()) {
+      <a class="challenges__new" routerLink="/challenges/new">New challenge</a>
+    }
+  </header>
+
+  @if (failed()) {
+    <p role="alert">
+      Could not load challenges.
+      <a href="" (click)="$event.preventDefault(); load()">Try again</a>
+    </p>
+  }
+  @if (loading()) {
+    <p class="sc-muted">Loading…</p>
+  }
+  @if (!loading() && !failed() && items().length === 0) {
+    <sc-empty-state title="No challenges yet" description="Check back soon for the first one." />
+  }
+
+  @for (group of groups(); track group.status) {
+    <section [attr.aria-labelledby]="'challenges-' + group.status">
+      <h2 [id]="'challenges-' + group.status">{{ group.label }}</h2>
+      <ul class="sc-card-grid challenges__list">
+        @for (c of group.items; track c.id) {
+          <li class="sc-card" [attr.data-status]="c.status">
+            <h3 class="challenges__title">
+              <a [routerLink]="['/challenges', c.id]">{{ c.title }}</a>
+            </h3>
+            <p class="challenges__theme">Theme: {{ c.theme }}</p>
+            <p class="sc-muted">
+              <time [attr.datetime]="c.startsAt">{{ c.startsAt | date: 'medium' }}</time>
+              –
+              <time [attr.datetime]="c.endsAt">{{ c.endsAt | date: 'medium' }}</time>
+            </p>
+            <p class="sc-muted">
+              {{ crafts(c) }} · {{ c.entryCount }} {{ c.entryCount === 1 ? 'entry' : 'entries' }}
+            </p>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</div>

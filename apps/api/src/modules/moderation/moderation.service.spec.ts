@@ -68,6 +68,7 @@ describe('ModerationService', () => {
     pattern: { findUnique: jest.Mock; findMany: jest.Mock; update: jest.Mock };
     patternReport: { groupBy: jest.Mock; count: jest.Mock; updateMany: jest.Mock };
     galleryListing: { update: jest.Mock; deleteMany: jest.Mock };
+    challengeEntry: { deleteMany: jest.Mock };
   };
 
   beforeEach(() => {
@@ -88,6 +89,7 @@ describe('ModerationService', () => {
         update: jest.fn().mockResolvedValue({}),
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      challengeEntry: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
     };
     service = new ModerationService(prisma as unknown as PrismaService);
   });
@@ -180,6 +182,8 @@ describe('ModerationService', () => {
       prisma.patternReport.count.mockResolvedValueOnce(0);
 
       const result = await service.resolve('mod-1', 'pattern-1', { outcome: 'dismissed' });
+      // Dismissing keeps the pattern's challenge entries.
+      expect(prisma.challengeEntry.deleteMany).not.toHaveBeenCalled();
 
       expect(prisma.patternReport.updateMany).toHaveBeenCalledWith({
         where: { patternId: 'pattern-1', status: 'open' },
@@ -314,6 +318,10 @@ describe('ModerationService', () => {
         }),
       });
       expect(prisma.galleryListing.deleteMany).toHaveBeenCalledWith({
+        where: { patternId: 'pattern-1' },
+      });
+      // Removed patterns leave every challenge they were entered in.
+      expect(prisma.challengeEntry.deleteMany).toHaveBeenCalledWith({
         where: { patternId: 'pattern-1' },
       });
       expect(prisma.pattern.update).toHaveBeenCalledWith({

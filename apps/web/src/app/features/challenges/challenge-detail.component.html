@@ -1,0 +1,184 @@
+<div class="sc-page challenges">
+  @if (failed()) {
+    <p role="alert">
+      Could not load this challenge.
+      <a href="" (click)="$event.preventDefault(); load()">Try again</a> ·
+      <a routerLink="/challenges">All challenges</a>
+    </p>
+  }
+
+  @if (challenge(); as c) {
+    <header class="sc-page__header">
+      <div>
+        <p class="sc-muted"><a routerLink="/challenges">Challenges</a></p>
+        <h1>{{ c.title }}</h1>
+        <p class="challenges__theme">Theme: {{ c.theme }}</p>
+      </div>
+      @if (c.canEdit) {
+        <a [routerLink]="['/challenges', c.id, 'edit']">Edit challenge</a>
+      }
+    </header>
+
+    <section class="sc-card" aria-label="About this challenge">
+      @if (c.description) {
+        <p class="challenges__description">{{ c.description }}</p>
+      }
+      <div class="challenges__status">
+        <strong data-testid="status">{{ statusLabels[c.status] }}</strong>
+        <span class="sc-muted">
+          <time [attr.datetime]="c.startsAt">{{ c.startsAt | date: 'medium' }}</time>
+          –
+          <time [attr.datetime]="c.endsAt">{{ c.endsAt | date: 'medium' }}</time>
+          (your time)
+        </span>
+        @if (countdownTarget(); as target) {
+          <span>
+            {{ c.status === 'upcoming' ? 'Opens in' : 'Closes in' }}
+            <sc-countdown
+              [target]="target"
+              [offsetMs]="offsetMs()"
+              [label]="c.status === 'upcoming' ? 'Opens in' : 'Closes in'"
+              (reached)="load()"
+            />
+          </span>
+        }
+      </div>
+      <p class="sc-muted">
+        {{ crafts(c) }} · up to {{ c.maxEntriesPerUser }}
+        {{ c.maxEntriesPerUser === 1 ? 'entry' : 'entries' }} each · {{ c.entryCount }}
+        {{ c.entryCount === 1 ? 'entry' : 'entries' }} so far
+      </p>
+      @if (c.status === 'open') {
+        @if (!auth.isAuthenticated()) {
+          <p><a routerLink="/sign-in">Sign in</a> to enter one of your gallery patterns.</p>
+        } @else if (c.canSubmit) {
+          <div class="sc-actions">
+            <sc-button (pressed)="openSubmit()">Enter a pattern</sc-button>
+            @if (c.myEntryCount > 0) {
+              <span class="sc-muted"
+                >You have {{ c.myEntryCount }} of {{ c.maxEntriesPerUser }} entries.</span
+              >
+            }
+          </div>
+        } @else {
+          <p class="sc-muted">You have used all your entries for this challenge.</p>
+        }
+      } @else if (c.status === 'ended') {
+        <p class="sc-muted">This challenge has ended. Entries are locked.</p>
+      }
+      @if (notice(); as message) {
+        <p role="status">{{ message }}</p>
+      }
+    </section>
+
+    @if (c.favourites; as favourites) {
+      <section
+        class="sc-card challenges__favourites"
+        aria-labelledby="favourites-heading"
+        data-testid="favourites"
+      >
+        <h2 id="favourites-heading">Community favourites</h2>
+        @if (favourites.length === 0) {
+          <p class="sc-muted">Nobody entered this one.</p>
+        } @else {
+          <p class="sc-muted">The most liked entries. Ties go to whoever entered first.</p>
+          <ol class="sc-card-grid">
+            @for (entry of favourites; track entry.id; let i = $index) {
+              <li class="sc-card">
+                <span class="challenges__rank">#{{ i + 1 }}</span>
+                <a class="challenges__card-link" [routerLink]="['/p', entry.token]">
+                  <div class="challenges__preview">
+                    <sc-pattern-thumbnail
+                      [width]="entry.preview.width"
+                      [height]="entry.preview.height"
+                      [grid]="entry.preview.grid"
+                      [palette]="previewPalette(entry.preview)"
+                      [size]="120"
+                      [label]="entry.title + ' preview'"
+                    />
+                  </div>
+                  <h3 class="challenges__card-title">{{ entry.title }}</h3>
+                </a>
+                <p class="challenges__meta sc-muted">
+                  {{ entry.likeCount }} {{ entry.likeCount === 1 ? 'like' : 'likes' }}
+                  @if (entry.creditName) {
+                    · by {{ entry.creditName }}
+                  }
+                </p>
+              </li>
+            }
+          </ol>
+        }
+      </section>
+    }
+
+    <section aria-labelledby="entries-heading">
+      <div class="challenges__toolbar">
+        <h2 id="entries-heading">Entries</h2>
+        <label class="sc-field">
+          <span>Sort</span>
+          <select (change)="setSort($any($event.target).value)" data-testid="sort">
+            @for (s of sorts; track s.value) {
+              <option [value]="s.value" [selected]="s.value === sort()">{{ s.label }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      @if (!loading() && entries().length === 0) {
+        <sc-empty-state
+          title="No entries yet"
+          [description]="c.status === 'ended' ? 'Nobody entered this challenge.' : 'Be the first!'"
+        />
+      }
+
+      <ul class="sc-card-grid">
+        @for (entry of entries(); track entry.id) {
+          <li class="sc-card" data-testid="entry">
+            <a class="challenges__card-link" [routerLink]="['/p', entry.token]">
+              <div class="challenges__preview">
+                <sc-pattern-thumbnail
+                  [width]="entry.preview.width"
+                  [height]="entry.preview.height"
+                  [grid]="entry.preview.grid"
+                  [palette]="previewPalette(entry.preview)"
+                  [size]="140"
+                  [label]="entry.title + ' preview'"
+                />
+              </div>
+              <h3 class="challenges__card-title">{{ entry.title }}</h3>
+            </a>
+            <p class="challenges__meta sc-muted">
+              {{ typeLabels[entry.type] }} · {{ entry.width }}×{{ entry.height }}
+              @if (entry.creditName) {
+                · by {{ entry.creditName }}
+              }
+            </p>
+            <p class="challenges__meta sc-muted">
+              {{ entry.likeCount }} {{ entry.likeCount === 1 ? 'like' : 'likes' }} · entered
+              <time [attr.datetime]="entry.submittedAt">{{
+                entry.submittedAt | date: 'medium'
+              }}</time>
+            </p>
+            @if (entry.mine && !locked()) {
+              <sc-button variant="ghost" (pressed)="withdraw(entry)">Withdraw</sc-button>
+            }
+          </li>
+        }
+      </ul>
+      @if (nextCursor()) {
+        <sc-button variant="secondary" (pressed)="loadMore()">Load more</sc-button>
+      }
+    </section>
+
+    @if (submitting()) {
+      <sc-challenge-submit-dialog
+        [challengeId]="c.id"
+        (closed)="submitting.set(false)"
+        (submitted)="onSubmitted()"
+      />
+    }
+  } @else if (loading()) {
+    <p class="sc-muted">Loading…</p>
+  }
+</div>

@@ -1,0 +1,112 @@
+<div class="sc-page sc-page--narrow challenges">
+  <header>
+    <p class="sc-muted"><a routerLink="/challenges">Challenges</a></p>
+    <h1>{{ editing() ? 'Edit challenge' : 'New challenge' }}</h1>
+  </header>
+
+  <form class="sc-card" (submit)="$event.preventDefault(); save()" novalidate>
+    <label class="sc-field">
+      <span>Title</span>
+      <input
+        type="text"
+        name="title"
+        required
+        [maxLength]="limits.title"
+        [value]="title()"
+        (input)="title.set(value($event))"
+      />
+    </label>
+    <label class="sc-field">
+      <span>Theme</span>
+      <input
+        type="text"
+        name="theme"
+        required
+        [maxLength]="limits.theme"
+        [value]="theme()"
+        (input)="theme.set(value($event))"
+      />
+    </label>
+    <label class="sc-field">
+      <span>Description</span>
+      <textarea
+        name="description"
+        rows="4"
+        [maxLength]="limits.description"
+        [value]="description()"
+        (input)="description.set(value($event))"
+      ></textarea>
+    </label>
+
+    <fieldset class="challenges__crafts">
+      <legend>Allowed crafts (none ticked: any craft)</legend>
+      @for (c of crafts; track c.type) {
+        <label>
+          <input
+            type="checkbox"
+            [checked]="allowedCrafts().includes(c.type)"
+            (change)="toggleCraft(c.type, checked($event))"
+          />
+          {{ c.label }}
+        </label>
+      }
+    </fieldset>
+
+    <label class="sc-field">
+      <span>Entries per person</span>
+      <input
+        type="number"
+        name="maxEntries"
+        min="1"
+        [max]="limits.entries"
+        [value]="maxEntries()"
+        (input)="maxEntries.set(+value($event) || 1)"
+      />
+    </label>
+
+    <div class="sc-form-grid">
+      <label class="sc-field">
+        <span>Opens</span>
+        <input
+          type="datetime-local"
+          name="startsAt"
+          [disabled]="datesLocked()"
+          [value]="startsAt()"
+          (input)="startsAt.set(value($event))"
+          aria-describedby="challenge-tz"
+        />
+      </label>
+      <label class="sc-field">
+        <span>Closes</span>
+        <input
+          type="datetime-local"
+          name="endsAt"
+          [disabled]="datesLocked()"
+          [value]="endsAt()"
+          (input)="endsAt.set(value($event))"
+          aria-describedby="challenge-tz"
+        />
+      </label>
+    </div>
+    <p id="challenge-tz" class="sc-muted">
+      Times are in your time zone ({{ timeZone }}); everyone sees them in theirs.
+      @if (datesLocked()) {
+        This challenge has ended, so its dates are locked.
+      }
+    </p>
+
+    @if (error(); as message) {
+      <p class="challenges__error" role="alert">{{ message }}</p>
+    }
+    <div class="sc-actions">
+      <sc-button type="submit" [disabled]="busy()">{{
+        editing() ? 'Save changes' : 'Create challenge'
+      }}</sc-button>
+      @if (editing()) {
+        <sc-button variant="danger" [disabled]="busy()" (pressed)="remove()"
+          >Delete challenge</sc-button
+        >
+      }
+    </div>
+  </form>
+</div>

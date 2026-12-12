@@ -12,5 +12,7 @@ import { CommunityService } from './community.service';
 @Module({
   controllers: [PatternCommunityController, CommentsController, PatternLikersController],
   providers: [CommunityService, CommunityRateLimits, PublicLookupRateLimitGuard],
+  // Stitch-along host updates share the per-user comment budget.
+  exports: [CommunityRateLimits],
 })
 export class CommunityModule {}

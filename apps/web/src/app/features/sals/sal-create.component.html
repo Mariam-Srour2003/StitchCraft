@@ -1,0 +1,176 @@
+<div class="sc-page sc-page--narrow sals">
+  <header>
+    <p class="sc-muted"><a routerLink="/sals">Stitch-alongs</a></p>
+    <h1>Host a stitch-along</h1>
+  </header>
+
+  <ol class="sals__steps" aria-label="Steps">
+    @for (s of steps; track s.id) {
+      <li [attr.aria-current]="step() === s.id ? 'step' : null">{{ s.label }}</li>
+    }
+  </ol>
+
+  <form class="sc-card" (submit)="$event.preventDefault()" novalidate>
+    @switch (step()) {
+      @case ('pattern') {
+        <fieldset class="sals__fieldset">
+          <legend>Which of your patterns?</legend>
+          @if (patterns() === null) {
+            <p class="sc-muted">Loading your patterns…</p>
+          } @else if (patterns()!.length === 0) {
+            <p>
+              You have no patterns yet. <a routerLink="/projects">Create one in a project</a>, then
+              come back.
+            </p>
+          } @else {
+            <p class="sc-muted">
+              Participants see the chart one part at a time; nobody else sees it. Only full stitches
+              are shared, not backstitches.
+            </p>
+            <ul class="sals__choices">
+              @for (p of patterns(); track p.patternId) {
+                <li>
+                  <label>
+                    <input
+                      type="radio"
+                      name="sal-pattern"
+                      [value]="p.patternId"
+                      [checked]="patternId() === p.patternId"
+                      (change)="choosePattern(p.patternId)"
+                    />
+                    {{ p.name }}
+                    <span class="sc-muted"
+                      >· {{ typeLabels[p.type] }} · {{ p.width }}×{{ p.height }}</span
+                    >
+                  </label>
+                </li>
+              }
+            </ul>
+          }
+        </fieldset>
+      }
+      @case ('schedule') {
+        <fieldset class="sals__fieldset">
+          <legend>Parts and unlock dates</legend>
+          <p class="sc-muted">
+            The chart is cut into bands of rows of equal height, top to bottom, so each part is a
+            piece of fabric you can finish before the next one.
+          </p>
+          <div class="sc-form-grid">
+            <label class="sc-field">
+              <span>Parts</span>
+              <input
+                type="number"
+                name="parts"
+                min="1"
+                [max]="maxParts()"
+                [value]="partCount()"
+                (change)="setPartCount(+value($event))"
+              />
+            </label>
+            <label class="sc-field">
+              <span>First part unlocks</span>
+              <input
+                type="datetime-local"
+                name="first"
+                [value]="firstUnlock()"
+                (change)="firstUnlock.set(value($event)); spreadDates()"
+                aria-describedby="sal-tz"
+              />
+            </label>
+            <label class="sc-field">
+              <span>Days between parts</span>
+              <input
+                type="number"
+                name="interval"
+                min="0"
+                max="60"
+                [value]="intervalDays()"
+                (change)="intervalDays.set(+value($event)); spreadDates()"
+              />
+            </label>
+          </div>
+          <p id="sal-tz" class="sc-muted">
+            Times are in your time zone ({{ timeZone }}); participants see them in theirs.
+          </p>
+          <ol class="sals__parts" data-testid="schedule">
+            @for (band of bands(); track $index; let i = $index) {
+              <li class="sals__part">
+                <div>
+                  <h3>Part {{ i + 1 }}</h3>
+                  <p class="sc-muted">Rows {{ band.rowStart + 1 }}–{{ band.rowEnd }}</p>
+                </div>
+                <label class="sc-field">
+                  <span>Unlocks</span>
+                  <input
+                    type="datetime-local"
+                    [attr.aria-label]="'Part ' + (i + 1) + ' unlocks'"
+                    [value]="dates()[i]"
+                    (change)="setDate(i, value($event))"
+                  />
+                </label>
+              </li>
+            }
+          </ol>
+        </fieldset>
+      }
+      @case ('details') {
+        <fieldset class="sals__fieldset">
+          <legend>Details</legend>
+          <label class="sc-field">
+            <span>Title</span>
+            <input
+              type="text"
+              name="title"
+              required
+              [maxLength]="limits.title"
+              [value]="title()"
+              (input)="title.set(value($event))"
+            />
+          </label>
+          <label class="sc-field">
+            <span>Description (optional)</span>
+            <textarea
+              name="description"
+              rows="3"
+              [maxLength]="limits.description"
+              [value]="description()"
+              (input)="description.set(value($event))"
+            ></textarea>
+          </label>
+          <label class="sc-field">
+            <span>Show me as (optional; otherwise “Host”)</span>
+            <input
+              type="text"
+              name="credit"
+              [maxLength]="limits.credit"
+              [value]="creditName()"
+              (input)="creditName.set(value($event))"
+            />
+          </label>
+          <p class="sc-muted">
+            {{ pattern()?.name }} in {{ partCount() }} {{ partCount() === 1 ? 'part' : 'parts' }},
+            from {{ isoDates()[0] | date: 'medium' }} to
+            {{ isoDates()[isoDates().length - 1] | date: 'medium' }}.
+          </p>
+        </fieldset>
+      }
+    }
+
+    @if (error(); as message) {
+      <p class="sals__error" role="alert">{{ message }}</p>
+    }
+    <div class="sc-actions">
+      @if (step() !== 'pattern') {
+        <sc-button variant="secondary" (pressed)="back()">Back</sc-button>
+      }
+      @if (step() !== 'details') {
+        <sc-button [disabled]="step() === 'pattern' && !pattern()" (pressed)="next()"
+          >Next</sc-button
+        >
+      } @else {
+        <sc-button [disabled]="busy()" (pressed)="create()">Start stitch-along</sc-button>
+      }
+    </div>
+  </form>
+</div>
