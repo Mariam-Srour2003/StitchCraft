@@ -1,21 +1,23 @@
 # Merging the open PRs
 
 This guide comes from the `integration/all-open-prs` branch. That branch is
-`develop` with every open PR merged in the order below (#35 left out), plus
-a few small fix commits. It shows that the PRs work together. It is a guide:
+`develop` with every open PR merged in the order below (#35 and #51 left
+out), plus a few small fix commits. It covers #14 to #58: the first round
+(#14 to #43) is described PR by PR below, and the second round (#45 to #58)
+has [its own section](#second-round-45-to-58). It shows that the PRs work together. It is a guide:
 **do not merge the integration branch itself.** Merge the PRs one at a time
 on GitHub, in this order, and resolve each one as described here.
 
 ## Results on the integration branch
 
-| Check                                        | Result                                                                                                                                       |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nx run-many -t lint test`                   | lint clean; tests: types 131, color 314, api 459, web 879 (1,783 in total, all pass)                                                         |
-| `nx run web:build`                           | builds; one budget warning: `editor.component.scss` is 4.51 kB, 417 bytes over the 4.10 kB warning budget (the craft PRs keep adding to it)  |
-| `tsc --noEmit -p apps/api/tsconfig.app.json` | only the 8 errors you get without a generated Prisma client (see below)                                                                      |
-| `nx run api:bench`                           | passes (2 suites)                                                                                                                            |
-| Playwright e2e                               | all 6 pass, locally with Chrome 153 (including #43's installable-app suite against the production build) and in CI after the e2e fixes below |
-| Migrations on PostgreSQL 16                  | every folder applies from scratch, in lexical order and in the recommended order (see Migration order)                                       |
+| Check                                        | Result                                                                                                                                                           |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nx run-many -t lint test`                   | lint clean; tests: types 201, color 369, api 690, web 1,041 (2,301 in total, all pass) with every PR up to #58                                                   |
+| `nx run web:build`                           | builds; one budget warning: `editor.component.scss` is 4.60 kB, 507 bytes over the 4.10 kB warning budget (the craft PRs keep adding to it)                      |
+| `tsc --noEmit -p apps/api/tsconfig.app.json` | only the 8 errors you get without a generated Prisma client (see below)                                                                                          |
+| `nx run api:bench`                           | passes (2 suites)                                                                                                                                                |
+| Playwright e2e                               | all 6 pass, locally with Chrome 153 (including #43's installable-app suite against the production build) and in CI after the e2e fixes below                     |
+| Migrations on PostgreSQL 16                  | every folder applies from scratch, in lexical order and in the recommended order (see Migration order); with #46, #55 and #56 all 12 apply, 13 crafts, 18 tables |
 
 The 8 API `tsc` errors all come from `@prisma/client` with no client
 generated (this sandbox cannot download the Prisma engines). `prisma generate`
@@ -43,7 +45,9 @@ makes them go away:
 
 As a single list: **#14 → #15 → #16 → #18 → #19 → #23 → #24 → #20 → #21 →
 #22 → #25 → #26 → #27 → #28 → #29 → #30 → #31 → #32 → #33 → #34 → #36 →
-#37 → #38 → #39 → #40 → #41 → #42 → #43**; close #35.
+#37 → #38 → #39 → #40 → #41 → #42 → #43**; close #35. Then the second
+round: **#52 → #45 → #46 → #47 → #48 → #49 → #50 → #53 → #54 → #55 → #56 →
+#57 → #58**; close #51.
 
 Stacked PRs: #38 and #39 target `feature/knitting-colourwork` (#33), and #42
 targets `feature/offset-grids` (#37). After #33 or #37 is merged, change the
@@ -1049,5 +1053,219 @@ Integration merge commit `M` = `2d3d8fe59b521e497f415cca4beb6c059a4544fd`. Resol
       `prisma migrate reset` on a scratch database, Playwright e2e.
 - [ ] Optionally raise the `anyComponentStyle` warning budget or trim
       `editor.component.scss` (4.51 kB against a 4.10 kB warning).
+- [ ] Second round (#52 to #58): follow [its own checklist](#second-round-checklist).
 - [ ] Close the integration PR without merging and delete
       `integration/all-open-prs`.
+
+## Second round: #45 to #58
+
+These PRs were opened after the first round of this guide. They were merged
+onto the integration branch after #43, in this order:
+
+**#52 → #45 → #46 → #47 → #48 → #49 → #50 → #53 → #54 → #55 → #56 → #57 →
+#58**; close #51 (replaced by #53).
+
+Stacked PRs and what to retarget to `develop` once their base is merged:
+
+| PR  | Base branch                      | Base PR |
+| --- | -------------------------------- | ------- |
+| #52 | `feature/offset-grids`           | #37     |
+| #53 | `fix/even-count-peyote-start`    | #52     |
+| #45 | `feature/installable-app`        | #43     |
+| #46 | `feature/sharing-gallery`        | #41     |
+| #49 | `feature/mosaics-quilts`         | #40     |
+| #50 | `feature/crochet`                | #38     |
+| #55 | `feature/gallery-moderation`     | #46     |
+| #56 | `feature/gallery-comments-likes` | #55     |
+
+#47, #48, #54, #57 and #58 target `develop` directly.
+
+The read-tree flow from [How to resolve a PR quickly](#how-to-resolve-a-pr-quickly)
+works the same way: for each PR, check that
+`git diff M^1 origin/develop -- . ':!apps/api/prisma/migrations'` prints
+nothing, then `git read-tree -u --reset <resolved tree>`. The new migrations
+(#46 `20261209120000`, #55 `20261210120000`, #56 `20261211120000`) have
+unique timestamps, so the rename snippet is unchanged.
+
+### Second-round integration fix
+
+Commit `42542d46fe6e3a1c5e7bcfe62a6e133675f40e45` has three test fixes that
+belong to two PRs. Take the files, not the commit:
+
+- **In #47** (after its resolved tree):
+  `git checkout 42542d4 -- apps/web/src/app/app.spec.ts apps/web/src/app/features/converter/converter-page.spec.ts`.
+  #47's header test used a `fixture` from an `App` suite that #46 had
+  restructured, so it moves into the suite that has one. The converter-page
+  test needs #32's worker mocked (`import.meta`) and #34's colour sets
+  service provided; it also stubs #58's design status, which is harmless
+  before #58.
+- **In #58** (after its resolved tree):
+  `git checkout 42542d4 -- apps/api/src/modules/color-sets/color-sets.http.spec.ts`.
+  #34's HTTP test builds the converter's controller, which needs #58's
+  `TextDesignLimiter`.
+
+### #52 - fix(beads): even-count peyote starts on the correct side
+
+No conflicts. `M` = `89746b864e1fdc0b5740d298995c52d990d45bc3` (resolved tree: `M`).
+
+### #45 - ci: run the offline-app browser tests on every pull request
+
+Conflict: `.github/workflows/ci.yml` (#24's `e2e` job against #45's
+`offline-app` job). Resolution: one job, as #45's description proposes.
+#24's job keeps its browser cache and report upload and gains #45's steps:
+print the Chrome version, build the web app for production (writes
+`sw.js`), and run all browser tests with `E2E_REQUIRE_PWA_BUILD=1` and
+`E2E_BROWSER_CHANNEL=chrome`. Only the installable-app suite reads the
+channel, so the other suites stay on bundled Chromium. Squash-merge #45 (its
+history has a debugging commit).
+
+`M` = `42e9eddebe68428aa2d2f0a6f48780ea2038923b` (resolved tree: `M`).
+
+### #46 - feat: moderator role and a report review queue
+
+Conflicts: `README.md` (both sections kept: signed links and file cleanup,
+then "Moderators and admins"), `apps/api/prisma/schema.prisma` (`User` keeps
+`colorSets` from #34 and gains #46's named report relations).
+
+`M` = `02e16f92b7e5b5ffa934db7ddd72af52e0a25ea8` (resolved tree: `M`).
+
+### #47 - feat(web): beginner mode for kids and first-timers
+
+Conflicts (5): `app.html` and `app.ts` (#43's install button, offline
+banner and update toast, plus #47's beginner toggle), `editor.component.ts`
+(both imports; the keyboard-shortcut guard keeps #37's staggered-lattice
+check and adds #47's beginner tool limit), `craft-profiles.ts` and its spec.
+In the profiles, the `beginner` block goes after each craft's merged
+`shopping` line (with `countLabel`), and `BEGINNER_CRAFTS` after
+`CRAFT_PROFILES` and the craft-family helpers.
+
+`M` = `bcb1e0844127706cb98440d726142e5fb974a8d7`. Then apply this PR's part
+of the [second-round integration fix](#second-round-integration-fix).
+
+### #48 - feat(beads): 3D projects from flat pieces with an assembly guide
+
+Conflicts (3): `packages/color/src/index.ts` (both exports),
+`projects.service.ts` (`BadRequestException` plus #30's `Prisma` type and
+`StoredFilesService`, and #48's DTO import) and its spec (both test blocks;
+#30's "remove (stored files)" block is closed before #48's `createBead3d`
+block).
+
+`M` = `ed20722abcc4feb6aafb50f98835183c9946c3ef` (resolved tree: `M`).
+
+### #49 - fix: legend titles, yard fractions and the hours-left estimate
+
+Conflicts (9). #49 only knew the four original crafts plus mosaics and
+quilts:
+
+- `craft-profiles.ts`: `legendTitle` and `paceEstimate` added to the merged
+  interface; every craft gets them. The seven crafts from other PRs: knitting,
+  crochet (3 styles), needlepoint and latch hook get `'Yarn legend'`, filet
+  `'Thread legend'`, bead weaving `'Bead legend'`; all seven are worked cell
+  by cell, so `paceEstimate: true`. The spec lists all 13.
+- `build-materials-list.ts`: the readable "Fabric to buy" column keys on
+  `quilt` (`sizing === 'quilt-square'`), not `unit === 'yard'`, because
+  needlepoint yarn is also sold by the yard.
+- `build-craft-pages.ts`: #27's paper-aware margins plus #49's `PDF_YARDS`.
+- `editor.store.ts`: `fabricCount` and `meshCount` from the meta, plus
+  #49's tile and quilt-square sizes.
+- `materials.ts`: imports merged; `CraftProfile` is no longer used there.
+
+`M` = `c8fbeaca1c87324688ac7ac6ad0a96b526eb50a7` (resolved tree: `M`).
+
+### #50 - fix(export): C2C row numbers on the chart PDF
+
+Conflicts (2), rebuilt rather than merged: #50 drew numbers on the old
+Letter/Helvetica 14 pt chart, which #27 replaced. On the new chart
+(`build-chart-pdf.ts`), `c2cRowStartsOnPage(pattern, page)` finds the row
+starts on each page; a row-start cell draws its symbol in the upper part of
+the cell and the row number on a white tab below
+(`ROW_NUMBER_TAB_SHARE` = 0.36 of the cell). The spec keeps #27's
+CMap-decoding `pdfText` and tests the row starts through
+`c2cRowStartsOnPage`: the hand-worked 3 x 2 case, every diagonal exactly
+once across several pages (counted on the page that owns the cell, not in
+the grey overlap), and nothing for other crafts. Checked by eye on a
+rendered page.
+
+`M` = `ee4594bae71a1f3268b104fe2e847e205c1f332c` (resolved tree: `M`).
+
+### #53 - feat(beads): odd-count flat peyote turns
+
+Conflict: `build-chart-pdf.ts` imports (#42's lattice helpers and #53's
+odd-count helpers, both kept).
+
+`M` = `4594799496e324fc750e21b548b6023250534778` (resolved tree: `M`).
+
+### #54 - feat(shopping): where-to-buy links and a copyable order list
+
+Conflicts (8):
+
+- `craft-profiles.ts`: `shopping.buyAs` added to the merged shopping type.
+  Cross-stitch `'dmc-thread'`, diamond `'dmc-drill'`, fuse beads
+  `'bead-line'`, every other craft `null` (their DMC colours are only a
+  reference for yarn, wool, seed beads, tiles or fabric). Spec expectations
+  gain `buyAs: null`.
+- `shopping-list.ts`: `ShoppingLine` and the accumulator get both sides'
+  fields (`beadCatalogueId` from #26; `unit`, `shopItem`, `brandLabel` from
+  #54). Colours from a user's own set (#34) get no shop item. The unit names
+  cover yards, grams and sheets too.
+- `shopping.component.*`: imports, the substitutes column (#26) and the buy
+  column (#54) both, both style blocks. The substitutes test expects the
+  extra "Where to buy" header and reads the second-to-last cell.
+- `settings.component.ts`: both imports.
+
+`M` = `7aae3fdfdc2313e76f65a47db6cbea26760ccb1d` (resolved tree: `M`).
+
+### #55 - feat(gallery): likes and comments
+
+Conflict: `app.module.ts` imports (`ColorSetsModule` and `CommunityModule`).
+
+`M` = `4024a17fe22ed1d88c71c7f3952c5169e97000de` (resolved tree: `M`).
+
+### #56 - feat(community): challenges and stitch-alongs
+
+Conflict: `app.module.ts` imports (`ChallengesModule` and `ColorSetsModule`).
+
+`M` = `97cb35cbd91db8e708167bc74161bd4d9cf88b01` (resolved tree: `M`).
+
+### #57 - feat(export): machine embroidery files (DST, EXP) for cross-stitch
+
+Conflicts (6). #57 was written before #25 (signed links) and #30 (export
+clean-up):
+
+- `storage-keys.ts`: new `embroideryExportKeys(patternId)`.
+- `export.service.ts`: the embroidery files are written after the chart
+  files; the stale-file clean-up keeps them when they were written (and
+  removes them when a pattern stops being cross-stitch); `signedLinks` signs
+  them, and `links()` includes them when `embroidery.dst` exists.
+- Spec: the five-file test uses a diamond pattern; the embroidery test checks
+  signed links; a new test covers the clean-up; #30's regenerate test now
+  expects the three embroidery files for its cross-stitch pattern.
+- `craft-profiles.ts`: `machineEmbroidery` added next to `mirrorView` and
+  `paceEstimate`; every craft except cross-stitch is `false`.
+- `index.ts`, `export.dto.ts`, editor spec: both sides.
+
+`M` = `ff0f192e1c17356b86dfaf7abaf9d4e8ae7cc30e` (resolved tree: `M`).
+
+### #58 - feat(ai): describe a design and the AI draws it as a pattern
+
+Conflicts (4): `conversion.controller.ts` (#34's `ColorSetsService` and
+#58's `TextDesignLimiter`), `imaging.service.ts` (#32 moved the conversion
+core to `@hobbygrid/color`, so of #58's imports only `renderTextDesign` is
+added; #31's `findFaces` and #42's `latticePixels` stay),
+`converter.component.ts` (live preview and colour sets, then #58's status
+check), and its spec (both suites).
+
+`M` = `220354f133e3defb9d51a618509c34a962168648`. Then apply this PR's part
+of the [second-round integration fix](#second-round-integration-fix).
+
+### Second-round checklist
+
+- [ ] Close #51 (replaced by #53).
+- [ ] Merge #52 → #45 → #46 → #47 → #48 → #49 → #50 → #53 → #54 → #55 →
+      #56 → #57 → #58, retargeting stacked PRs (table above) to `develop`
+      after their base is merged.
+- [ ] Squash-merge #45.
+- [ ] Apply the second-round integration fix in #47 and #58.
+- [ ] After the last merge, run the same checks as above; the browser tests
+      now include the offline-app suite (#45), which needs the production
+      build first.
