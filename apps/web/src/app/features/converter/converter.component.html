@@ -95,6 +95,60 @@
                     Drawn in your browser. The pattern itself is converted on our server and can
                     differ very slightly.
                   </p>
+                  @if (!twoLevel()) {
+                    <sc-button
+                      variant="secondary"
+                      (pressed)="toggleCompare()"
+                      data-testid="compare-colours"
+                    >
+                      {{ compareOpen() ? 'Hide colour comparison' : 'Compare colour counts' }}
+                    </sc-button>
+                  }
+                  @if (compareOpen()) {
+                    <section class="converter-page__compare" aria-label="Colour count comparison">
+                      <p class="converter-page__hint">
+                        Fewer colours: a simpler, flatter picture with less to buy. More colours: a
+                        closer picture with more shades to sort.
+                      </p>
+                      @if (comparison()?.variants; as variants) {
+                        <ul
+                          class="converter-page__compare-list"
+                          [class.converter-page__stale]="comparisonState() === 'loading'"
+                        >
+                          @for (variant of variants; track variant.colorCount) {
+                            <li
+                              class="converter-page__compare-item"
+                              [class.converter-page__compare-item--chosen]="
+                                variant.colorCount === colorCount()
+                              "
+                            >
+                              <sc-pattern-thumbnail
+                                [width]="comparison()!.width"
+                                [height]="comparison()!.height"
+                                [grid]="variant.rows"
+                                [palette]="variant.palette"
+                                [fill]="true"
+                                [label]="'Preview with ' + variant.palette.length + ' colours'"
+                              />
+                              <span>{{ variant.palette.length }} colours</span>
+                              @if (variant.colorCount === colorCount()) {
+                                <small>Your choice</small>
+                              } @else {
+                                <sc-button
+                                  variant="secondary"
+                                  (pressed)="useCompareCount(variant.colorCount)"
+                                >
+                                  Use {{ variant.colorCount }}
+                                </sc-button>
+                              }
+                            </li>
+                          }
+                        </ul>
+                      } @else {
+                        <p class="converter-page__hint">Drawing the comparison…</p>
+                      }
+                    </section>
+                  }
                 } @else {
                   <p class="converter-page__hint">Drawing the preview…</p>
                 }

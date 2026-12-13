@@ -7,8 +7,9 @@ import type {
   PreviewJobMessage,
   PreviewRequest,
   PreviewResponse,
+  PreviewVariant,
 } from './preview-protocol';
-import { previewGridSize } from './preview-protocol';
+import { MAX_COMPARE_COUNTS, previewGridSize } from './preview-protocol';
 
 /** What the handler needs from its surroundings; a worker supplies the real ones. */
 export interface PreviewEnvironment {
@@ -58,30 +59,47 @@ export function createPreviewHandler(env: PreviewEnvironment): (message: Preview
         const resizedPixels = await pixelsFor(source, size.width, size.height);
         if (pending) continue; // overtaken while resizing
         const pixels = settings.enhance ? enhancePixels(resizedPixels) : resizedPixels;
-        const result = buildGridFromPixels(
-          pixels,
-          size.width,
-          size.height,
-          settings.colorCount,
-          conversionOptions(
-            { ...settings, colorSet: job.colorSet },
-            settings.width * settings.height,
-            size.width * size.height,
-          ),
-        );
-        const cells = new Int16Array(size.width * size.height);
-        decodeGrid(result.grid, size.width).forEach((row, y) => cells.set(row, y * size.width));
+        const build = (colorCount: number): PreviewVariant => {
+          const result = buildGridFromPixels(
+            pixels,
+            size.width,
+            size.height,
+            colorCount,
+            conversionOptions(
+              { ...settings, colorCount, colorSet: job.colorSet },
+              settings.width * settings.height,
+              size.width * size.height,
+            ),
+          );
+          const cells = new Int16Array(size.width * size.height);
+          decodeGrid(result.grid, size.width).forEach((row, y) => cells.set(row, y * size.width));
+          return { colorCount, palette: result.palette, cells };
+        };
+        const counts = job.compareCounts?.slice(0, MAX_COMPARE_COUNTS) ?? [];
+        const variants: PreviewVariant[] = [];
+        for (const count of counts) {
+          variants.push(build(count));
+          if (pending) break; // overtaken: the newer job will be answered instead
+        }
+        if (pending) continue;
+        const main =
+          variants.find((v) => v.colorCount === settings.colorCount) ??
+          variants[0] ??
+          build(settings.colorCount);
+        const buffers = new Set<ArrayBuffer>([main.cells.buffer as ArrayBuffer]);
+        for (const v of variants) buffers.add(v.cells.buffer as ArrayBuffer);
         env.post(
           {
             type: 'result',
             jobId: job.jobId,
             width: size.width,
             height: size.height,
-            palette: result.palette,
-            cells,
+            palette: main.palette,
+            cells: main.cells,
             ms: env.now() - started,
+            ...(counts.length > 0 ? { variants } : {}),
           },
-          [cells.buffer],
+          [...buffers],
         );
       } catch (error) {
         env.post(
