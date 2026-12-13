@@ -166,10 +166,10 @@
           }
         } @else if (newPatternSizing() === 'canvas-mesh') {
           <label>
-            Canvas mesh (holes per inch)
+            {{ meshFieldLabel() }}
             <select formControlName="meshCount">
               @for (mesh of meshOptions(); track mesh) {
-                <option [ngValue]="mesh">{{ mesh }}-mesh</option>
+                <option [ngValue]="mesh">{{ meshLabel(mesh) }}</option>
               }
             </select>
           </label>

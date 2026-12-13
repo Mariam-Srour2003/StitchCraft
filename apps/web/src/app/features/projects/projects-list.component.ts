@@ -1,5 +1,5 @@
 import { TitleCasePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -7,6 +7,7 @@ import { firstValueFrom, map, startWith, tap } from 'rxjs';
 
 import {
   BEAD_CATALOGUES,
+  canvasMeshLabel,
   craftProfile,
   DEFAULT_BEAD_CATALOGUE_ID,
   DEFAULT_GROUT_COLOR,
@@ -236,6 +237,20 @@ export class ProjectsListComponent {
     ),
     { requireSync: true },
   );
+  private readonly newPatternType = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+    ),
+    { requireSync: true },
+  );
+  /** "Canvas mesh (holes per inch)", or "Stitches per inch" for punch needle. */
+  protected readonly meshFieldLabel = computed(() => {
+    const unit = craftProfile(this.newPatternType()).canvas?.meshUnit;
+    return unit ? unit.charAt(0).toUpperCase() + unit.slice(1) : 'Canvas mesh (holes per inch)';
+  });
+  protected meshLabel(mesh: number): string {
+    return canvasMeshLabel(this.newPatternType(), mesh);
+  }
 
   constructor() {
     this.newPatternForm.controls.type.valueChanges.subscribe((type) =>

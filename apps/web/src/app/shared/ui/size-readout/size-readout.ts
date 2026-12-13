@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import {
   boardsNeeded,
+  canvasMeshLabel,
   canvasSheetPlan,
   craftProfile,
   cutSquareIn,
@@ -98,7 +99,9 @@ export class SizeReadout {
   protected readonly unitLabel = computed(() => {
     switch (craftProfile(this.type()).sizing) {
       case 'canvas-mesh':
-        return `${this.unitSize()}-mesh canvas`;
+        return craftProfile(this.type()).canvas?.meshUnit
+          ? canvasMeshLabel(this.type(), this.unitSize())
+          : `${this.unitSize()}-mesh canvas`;
       case 'drill-size':
         return `${this.unitSize()}mm drills`;
       case 'bead-line':

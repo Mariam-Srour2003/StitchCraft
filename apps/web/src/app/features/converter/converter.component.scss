@@ -217,14 +217,12 @@
 .converter-page__compare {
   display: grid;
   gap: var(--sc-space-2);
-  margin-top: var(--sc-space-3);
 }
 
 .converter-page__compare-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
   gap: var(--sc-space-3);
-  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -232,13 +230,10 @@
 .converter-page__compare-item {
   display: grid;
   justify-items: center;
-  gap: var(--sc-space-1);
-  padding: var(--sc-space-2);
   border: 1px solid var(--sc-color-border);
   border-radius: var(--sc-radius-md);
 }
 
 .converter-page__compare-item--chosen {
-  border-color: var(--sc-color-primary);
-  border-width: 2px;
+  border: 2px solid var(--sc-color-primary);
 }

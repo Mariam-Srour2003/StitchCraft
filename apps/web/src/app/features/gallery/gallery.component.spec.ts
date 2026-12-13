@@ -97,6 +97,7 @@ describe('GalleryComponent', () => {
       'Mosaic',
       'Pixel quilt',
       'Friendship bracelet (alpha)',
+      'Punch needle',
     ]);
     chips[4].click();
     await fixture.whenStable();

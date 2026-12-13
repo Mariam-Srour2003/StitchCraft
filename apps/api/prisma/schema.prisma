@@ -74,6 +74,7 @@ enum PatternType {
   pixel_quilt
   plastic_canvas
   friendship_bracelet
+  punch_needle
 }
 
 model Pattern {

@@ -19,7 +19,8 @@ export type PatternType =
   | 'crochet_filet'
   | 'mosaic'
   | 'pixel_quilt'
-  | 'friendship_bracelet';
+  | 'friendship_bracelet'
+  | 'punch_needle';
 
 /** Every pattern type, in the order screens list them. */
 export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
@@ -38,6 +39,7 @@ export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
   'mosaic',
   'pixel_quilt',
   'friendship_bracelet',
+  'punch_needle',
 ];
 
 /**

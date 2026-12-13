@@ -193,6 +193,7 @@ const PAST_PARTICIPLE: Record<CraftProfile['verb'], string> = {
   knit: 'knitted',
   crochet: 'crocheted',
   knot: 'knotted',
+  punch: 'punched',
 };
 
 @Component({

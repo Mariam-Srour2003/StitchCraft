@@ -187,4 +187,17 @@ describe('SizeReadout', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Fits on one 10.5" × 13.5" sheet');
   });
+
+  it('reads punch needle as stitches per inch, with the trace-it-mirrored note', () => {
+    fixture.componentRef.setInput('type', 'punch_needle');
+    fixture.componentRef.setInput('width', 40);
+    fixture.componentRef.setInput('height', 40);
+    fixture.componentRef.setInput('unitSize', 8);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('8 stitches per inch');
+    expect(text).toContain('mirrored');
+    expect(text).toContain('5.0" × 5.0"'); // 40 stitches at 8 per inch
+  });
 });
