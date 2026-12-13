@@ -14,7 +14,7 @@ import {
 import {
   BASEPLATE_SIZES,
   BEAD_CATALOGUE_IDS,
-  MOSAIC_TILE_SIZES_MM,
+  MOSAIC_PIECE_SIZES_MM,
   QUILT_SQUARE_SIZES_IN,
 } from '@hobbygrid/color';
 import {
@@ -146,10 +146,10 @@ export class CreateConversionDto {
   @IsIn(BASEPLATE_SIZES)
   baseplateStuds?: number;
 
-  /** Tile mosaics: tile side in mm. */
+  /** Mosaics: piece side in mm (tiles, bricks, cubes, notes or rhinestones). */
   @IsOptional()
   @Type(() => Number)
-  @IsIn(MOSAIC_TILE_SIZES_MM)
+  @IsIn(MOSAIC_PIECE_SIZES_MM)
   tileSizeMm?: number;
 
   /** Tile mosaics: grout gap in mm. */

@@ -80,6 +80,16 @@ export const GLOSSARY: readonly { term: string; definition: string }[] = [
       'A frame holding warp threads one more than the beads across. Each row of beads is picked up left to right, pushed up between the warps and locked by passing back through them on top.',
   },
   {
+    term: 'Punch needle',
+    definition:
+      "Loops of yarn punched through monk's cloth from the back with a hollow needle. The design is traced mirrored, because the loops show on the other side.",
+  },
+  {
+    term: 'Rhinestone template',
+    definition:
+      'A sheet with a hole for every stone. Brush the stones in, lift them with transfer tape and iron them onto fabric. Sizes go by SS number: SS16 is 3.9 mm, SS20 is 4.7 mm and the easiest to handle.',
+  },
+  {
     term: 'Fuse beads',
     definition:
       'Small plastic beads (Perler, Hama, Artkal) placed on a pegboard and ironed so they melt together.',

@@ -19,6 +19,12 @@ import { hexToRgb, srgbToLab } from '../space/srgb-lab';
  *   the only colours available.
  * - **Sticky notes**: the common 3 x 3 in (76 mm) note on a wall or window,
  *   sold in pads of 100.
+ * - **Rhinestones** (hotfix or glue-on flatbacks), set in a template for a
+ *   T-shirt or bag: SS6 2 mm, SS10 2.8 mm, SS16 3.9 mm and SS20 4.7 mm,
+ *   sold by the gross (144). SS20 is the easiest to start with. A gap of
+ *   about 1 mm keeps the stones from touching (Planet Rhinestone size chart;
+ *   EduTech Wiki, "Hotfix stone"; checked December 2026). The background is
+ *   usually left empty: erase it, and only the stones are counted.
  *
  * The fixed colour sets below are generic approximations written for
  * Hobbygrid, named by colour rather than by any maker: check them against
@@ -45,8 +51,13 @@ export interface MosaicMaterialSpec {
   section: { one: string; many: string } | null;
   /** Spare pieces bought on top of the count, as a share. */
   spareFraction: number;
-  /** How pieces are bought: one by one, or in sheets or pads of a fixed size. */
-  buy: { unit: 'sheet' | 'piece' | 'pad'; label: string };
+  /**
+   * How pieces are bought: one by one, on sheets, or in pads or packs of
+   * `perUnit` pieces.
+   */
+  buy: { unit: 'sheet' | 'piece' | 'pad' | 'pack'; label: string; perUnit?: number };
+  /** Names for the piece sizes, e.g. 3.9 mm → "SS16"; shown beside the mm. */
+  sizeNames?: Readonly<Record<number, string>>;
   /** The only colours the pieces come in, or null for any colour (matched to DMC shades). */
   colors: readonly DmcColor[] | null;
   /** A sentence shown where colours are picked. */
@@ -61,6 +72,17 @@ export const CUBE_SQUARE_MM = 19;
 export const CUBE_FACE_SIDE = 3;
 export const STICKY_NOTE_MM = 76;
 export const STICKY_NOTES_PER_PAD = 100;
+/** Rhinestones are sold by the gross. */
+export const RHINESTONES_PER_GROSS = 144;
+/** Rhinestone sizes in mm and their stone-size names. */
+export const RHINESTONE_SIZES: Readonly<Record<number, string>> = {
+  2: 'SS6',
+  2.8: 'SS10',
+  3.9: 'SS16',
+  4.7: 'SS20',
+};
+/** Rhinestones: a few spare for the ones that flip or roll away. */
+export const RHINESTONE_SPARE_FRACTION = 0.1;
 /** Loose building-brick pieces: a few spares for the ones that go missing. */
 export const BRICK_SPARE_FRACTION = 0.05;
 
@@ -124,6 +146,26 @@ export const STICKY_NOTE_COLORS: readonly DmcColor[] = [
   ['S9', 'White', '#F7F7F2'],
 ].map(([code, name, hex]) => swatch('Sticky note', code, name, hex));
 
+/** Common rhinestone colours, named generically. */
+export const RHINESTONE_COLORS: readonly DmcColor[] = [
+  ['R01', 'Crystal (clear)', '#E8EEF2'],
+  ['R02', 'Jet black', '#141414'],
+  ['R03', 'Silver', '#B8BCC2'],
+  ['R04', 'Gold', '#C9A24A'],
+  ['R05', 'Red', '#B3122A'],
+  ['R06', 'Light pink', '#F2B6C6'],
+  ['R07', 'Fuchsia', '#D0237A'],
+  ['R08', 'Orange', '#F07A1E'],
+  ['R09', 'Yellow', '#F2D23C'],
+  ['R10', 'Light green', '#7FCB6A'],
+  ['R11', 'Emerald', '#0B7A4B'],
+  ['R12', 'Aqua', '#5CC4D9'],
+  ['R13', 'Sapphire', '#1C3F9C'],
+  ['R14', 'Purple', '#6A3AA2'],
+  ['R15', 'Light purple', '#B79BDB'],
+  ['R16', 'Brown', '#7A4A26'],
+].map(([code, name, hex]) => swatch('Rhinestone', code, name, hex));
+
 export const MOSAIC_MATERIALS: Readonly<Record<MosaicMaterial, MosaicMaterialSpec>> = {
   tile: {
     id: 'tile',
@@ -178,11 +220,39 @@ export const MOSAIC_MATERIALS: Readonly<Record<MosaicMaterial, MosaicMaterialSpe
     gapAdjustable: true,
     section: null,
     spareFraction: 0,
-    buy: { unit: 'pad', label: `Pads of ${STICKY_NOTES_PER_PAD}` },
+    buy: { unit: 'pad', label: `Pads of ${STICKY_NOTES_PER_PAD}`, perUnit: STICKY_NOTES_PER_PAD },
     colors: STICKY_NOTE_COLORS,
     colorNote: 'Colours most sticky-note packs include. Swap any for the colours you have.',
   },
+  rhinestone: {
+    id: 'rhinestone',
+    label: 'Rhinestones',
+    piece: { one: 'stone', many: 'stones' },
+    sizesMm: Object.keys(RHINESTONE_SIZES).map(Number),
+    defaultSizeMm: 3.9,
+    defaultGapMm: 1,
+    gapAdjustable: true,
+    section: null,
+    spareFraction: RHINESTONE_SPARE_FRACTION,
+    buy: { unit: 'pack', label: 'Gross (144)', perUnit: RHINESTONES_PER_GROSS },
+    sizeNames: RHINESTONE_SIZES,
+    colors: RHINESTONE_COLORS,
+    colorNote:
+      'Common rhinestone colours, named generically. Leave the background empty so only the ' +
+      'design is set in stones.',
+  },
 };
+
+/** Every piece size any mosaic material offers, in mm: what a conversion may ask for. */
+export const MOSAIC_PIECE_SIZES_MM: readonly number[] = [
+  ...new Set(Object.values(MOSAIC_MATERIALS).flatMap((m) => m.sizesMm)),
+].sort((a, b) => a - b);
+
+/** "3.9 mm (SS16)", or "20 mm" for sizes without a name. */
+export function mosaicSizeLabel(material: MosaicMaterialSpec, mm: number): string {
+  const name = material.sizeNames?.[mm];
+  return name ? `${mm} mm (${name})` : `${mm} mm`;
+}
 
 export const MOSAIC_MATERIAL_OPTIONS: readonly MosaicMaterialSpec[] =
   Object.values(MOSAIC_MATERIALS);

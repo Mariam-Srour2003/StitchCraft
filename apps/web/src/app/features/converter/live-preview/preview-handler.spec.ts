@@ -8,7 +8,7 @@ import type {
   PreviewResponse,
   PreviewResultMessage,
 } from './preview-protocol';
-import { PREVIEW_MAX_CELLS, previewGridSize } from './preview-protocol';
+import { compareColourCounts, PREVIEW_MAX_CELLS, previewGridSize } from './preview-protocol';
 
 const red: Rgb = { r: 220, g: 30, b: 30 };
 const blue: Rgb = { r: 30, g: 30, b: 220 };
@@ -222,5 +222,50 @@ describe('enhancePixels', () => {
     const flat = Array.from({ length: 10 }, () => ({ r: 120, g: 120, b: 120 }));
     expect(enhancePixels(flat)).toEqual(flat);
     expect(enhancePixels([])).toEqual([]);
+  });
+});
+
+describe('colour comparison (compareCounts)', () => {
+  it('builds one preview per colour count from a single resize', async () => {
+    const { env, handle, posted, flush } = setup();
+    handle(image());
+    handle({
+      type: 'preview',
+      jobId: 1,
+      imageId: 1,
+      settings: settings({ colorCount: 2 }),
+      compareCounts: [1, 2],
+    });
+    await flush();
+
+    expect(env.resize).toHaveBeenCalledTimes(1);
+    const result = posted[0].message as PreviewResultMessage;
+    expect(result.variants?.map((v) => v.colorCount)).toEqual([1, 2]);
+    expect(result.variants?.[0].palette).toHaveLength(1);
+    expect(result.variants?.[1].palette).toHaveLength(2);
+    // The main grid is the chosen count's.
+    expect(result.palette).toHaveLength(2);
+    expect(posted[0].transfer).toHaveLength(2);
+  });
+
+  it('leaves variants out of an ordinary preview', async () => {
+    const { handle, posted, flush } = setup();
+    handle(image());
+    handle({ type: 'preview', jobId: 1, imageId: 1, settings: settings() });
+    await flush();
+    expect((posted[0].message as PreviewResultMessage).variants).toBeUndefined();
+  });
+});
+
+describe('compareColourCounts', () => {
+  it('shows half, the chosen count and double', () => {
+    expect(compareColourCounts(16)).toEqual([8, 16, 32]);
+  });
+
+  it('stays within the limits and drops repeats', () => {
+    expect(compareColourCounts(40)).toEqual([20, 40, 60]);
+    expect(compareColourCounts(3)).toEqual([2, 3, 6]);
+    expect(compareColourCounts(2, 2, 2)).toEqual([2]);
+    expect(compareColourCounts(6, 2, 6)).toEqual([3, 6]);
   });
 });

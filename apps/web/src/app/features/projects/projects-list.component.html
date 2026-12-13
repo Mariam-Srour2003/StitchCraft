@@ -166,10 +166,10 @@
           }
         } @else if (newPatternSizing() === 'canvas-mesh') {
           <label>
-            Canvas mesh (holes per inch)
+            {{ meshFieldLabel() }}
             <select formControlName="meshCount">
               @for (mesh of meshOptions(); track mesh) {
-                <option [ngValue]="mesh">{{ mesh }}-mesh</option>
+                <option [ngValue]="mesh">{{ meshLabel(mesh) }}</option>
               }
             </select>
           </label>
@@ -197,6 +197,15 @@
               <select formControlName="tileSizeMm">
                 @for (size of tileSizes; track size) {
                   <option [ngValue]="size">{{ size }} mm</option>
+                }
+              </select>
+            </label>
+          } @else if (newPatternMosaic().sizesMm.length > 1) {
+            <label>
+              {{ newPatternMosaic().piece.one | titlecase }} size
+              <select formControlName="tileSizeMm" data-testid="new-piece-size">
+                @for (size of newPatternMosaic().sizesMm; track size) {
+                  <option [ngValue]="size">{{ mosaicSizeLabel(newPatternMosaic(), size) }}</option>
                 }
               </select>
             </label>

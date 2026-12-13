@@ -1,11 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { TitleCasePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom, map, startWith } from 'rxjs';
+import { firstValueFrom, map, startWith, tap } from 'rxjs';
 
 import {
   BEAD_CATALOGUES,
+  canvasMeshLabel,
   craftProfile,
   DEFAULT_BEAD_CATALOGUE_ID,
   DEFAULT_GROUT_COLOR,
@@ -16,6 +18,7 @@ import {
   BASEPLATE_SIZES,
   DEFAULT_BASEPLATE_STUDS,
   MOSAIC_MATERIAL_OPTIONS,
+  mosaicSizeLabel,
   MOSAIC_MATERIALS,
   MOSAIC_TILE_SIZES_MM,
   QUILT_SQUARE_SIZES_IN,
@@ -66,7 +69,7 @@ const BOARD_PRESETS = [
 @Component({
   selector: 'sc-projects-list',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, Button, EmptyState, Modal],
+  imports: [ReactiveFormsModule, RouterLink, TitleCasePipe, Button, EmptyState, Modal],
   templateUrl: './projects-list.component.html',
   styleUrl: './projects-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -161,9 +164,20 @@ export class ProjectsListComponent {
     this.newPatternForm.controls.mosaicMaterial.valueChanges.pipe(
       startWith(this.newPatternForm.controls.mosaicMaterial.value),
       map((material) => MOSAIC_MATERIALS[material]),
+      // Each material starts at its own piece size and gap (a rhinestone isn't 20 mm).
+      tap((spec) => {
+        const controls = this.newPatternForm.controls;
+        if (!spec.sizesMm.includes(controls.tileSizeMm.value) && spec.id !== 'tile') {
+          controls.tileSizeMm.setValue(spec.defaultSizeMm);
+        } else if (spec.id === 'tile' && !this.tileSizes.includes(controls.tileSizeMm.value)) {
+          controls.tileSizeMm.setValue(DEFAULT_TILE_SIZE_MM);
+        }
+      }),
     ),
     { initialValue: MOSAIC_MATERIALS.tile },
   );
+  /** "3.9 mm (SS16)": piece sizes for materials that offer a choice. */
+  protected readonly mosaicSizeLabel = mosaicSizeLabel;
   protected readonly groutColors = GROUT_COLOR_VALUES;
   protected readonly quiltSquares = QUILT_SQUARE_SIZES_IN.map((inches) => ({
     value: inches,
@@ -223,6 +237,20 @@ export class ProjectsListComponent {
     ),
     { requireSync: true },
   );
+  private readonly newPatternType = toSignal(
+    this.newPatternForm.controls.type.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.type.value),
+    ),
+    { requireSync: true },
+  );
+  /** "Canvas mesh (holes per inch)", or "Stitches per inch" for punch needle. */
+  protected readonly meshFieldLabel = computed(() => {
+    const unit = craftProfile(this.newPatternType()).canvas?.meshUnit;
+    return unit ? unit.charAt(0).toUpperCase() + unit.slice(1) : 'Canvas mesh (holes per inch)';
+  });
+  protected meshLabel(mesh: number): string {
+    return canvasMeshLabel(this.newPatternType(), mesh);
+  }
 
   constructor() {
     this.newPatternForm.controls.type.valueChanges.subscribe((type) =>

@@ -1,3 +1,4 @@
+import { TitleCasePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -38,6 +39,7 @@ import {
   BASEPLATE_SIZES,
   DEFAULT_BASEPLATE_STUDS,
   MOSAIC_MATERIAL_OPTIONS,
+  mosaicSizeLabel,
   MOSAIC_MATERIALS,
   MOSAIC_TILE_SIZES_MM,
   QUILT_SQUARE_SIZES_IN,
@@ -114,6 +116,7 @@ import { SizeReadout } from '@app/shared/ui/size-readout/size-readout';
 import { Slider } from '@app/shared/ui/slider/slider';
 
 import { LivePreview, LivePreviewClient } from './live-preview/live-preview-client';
+import { compareColourCounts } from './live-preview/preview-protocol';
 import { PREVIEW_WORKER_FACTORY } from './live-preview/preview-worker-factory';
 import { AdviceState, PhotoAdvice } from './photo-advice/photo-advice';
 import { FaceMarker, PhotoCropper } from './photo-cropper/photo-cropper';
@@ -211,6 +214,7 @@ const clampDimension = (n: number) =>
   selector: 'sc-converter',
   standalone: true,
   imports: [
+    TitleCasePipe,
     Button,
     DescribeDesign,
     FileDrop,
@@ -245,6 +249,7 @@ export class ConverterComponent {
   protected readonly tileSizeOptions = TILE_SIZE_OPTIONS;
   /** Mosaic materials: tiles, building bricks, puzzle cubes, sticky notes (#59). */
   protected readonly mosaicMaterialOptions = MOSAIC_MATERIAL_OPTIONS;
+  protected readonly mosaicSizeLabel = mosaicSizeLabel;
   protected readonly baseplateOptions = BASEPLATE_SIZES;
   protected readonly quiltSquareOptions = QUILT_SQUARE_OPTIONS;
   protected readonly cropShapeOptions = CROP_SHAPE_OPTIONS;
@@ -457,6 +462,23 @@ export class ConverterComponent {
   protected readonly livePreview = signal<LivePreview | null>(null);
   protected readonly livePreviewState = signal<'idle' | 'loading' | 'ready'>('idle');
   private readonly previewRequests = new Subject<void>();
+  /**
+   * Colour comparison: the same photo at fewer and more colours, side by
+   * side, so people can see what more colours buy before they choose. It has
+   * its own worker, so the main preview isn't held up.
+   */
+  private compareClient: LivePreviewClient | null = null;
+  protected readonly compareOpen = signal(false);
+  protected readonly comparison = signal<LivePreview | null>(null);
+  protected readonly comparisonState = signal<'idle' | 'loading' | 'ready'>('idle');
+  /** The counts the comparison shows: half, the chosen count and double. */
+  protected readonly compareCounts = computed(() =>
+    compareColourCounts(
+      this.colorCount(),
+      2,
+      Math.min(60, this.chosenColorSet()?.colors.length ?? 60),
+    ),
+  );
   /** The photo as it will be converted, at screen size: what the preview converts. */
   private readonly previewSource = computed(() => {
     const display = this.display();
@@ -892,13 +914,58 @@ export class ConverterComponent {
         const source = this.previewSource();
         if (source && this.livePreviewClient) {
           const set = this.chosenColorSet();
-          this.livePreviewClient.request(
-            source,
-            this.conversionParams(),
-            set ? colorSetCatalogue(set) : undefined,
-          );
+          const catalogue = set ? colorSetCatalogue(set) : undefined;
+          this.livePreviewClient.request(source, this.conversionParams(), catalogue);
+          if (this.compareOpen() && !this.twoLevel()) {
+            this.compareClient ??= this.startCompareClient();
+            this.compareClient?.request(
+              source,
+              this.conversionParams(),
+              catalogue,
+              this.compareCounts(),
+            );
+          }
         }
       });
+  }
+
+  /** Opens the side-by-side colour comparison (or closes it). */
+  toggleCompare(): void {
+    const open = !this.compareOpen();
+    this.compareOpen.set(open);
+    if (!open) {
+      this.compareClient?.cancel();
+      this.comparison.set(null);
+      this.comparisonState.set('idle');
+      return;
+    }
+    this.requestPreview();
+  }
+
+  /** Picks one of the compared colour counts. */
+  useCompareCount(count: number): void {
+    this.setColorCount(count);
+    this.requestPreview();
+  }
+
+  private startCompareClient(): LivePreviewClient | null {
+    const worker = this.previewWorkerFactory();
+    if (!worker) return null;
+    const client = new LivePreviewClient(worker, {
+      ready: (preview) => {
+        this.comparison.set(preview);
+        this.comparisonState.set('ready');
+      },
+      failed: () => {
+        this.compareClient?.dispose();
+        this.compareClient = null;
+        this.compareOpen.set(false);
+        this.comparison.set(null);
+        this.comparisonState.set('idle');
+      },
+    });
+    this.destroyRef.onDestroy(() => client.dispose());
+    return client;
   }
 
   /** The worker failed: fall back to the server check's preview, as before. */
@@ -916,10 +983,14 @@ export class ConverterComponent {
       return;
     }
     this.livePreviewState.set('loading');
+    if (this.compareOpen()) this.comparisonState.set('loading');
     this.previewRequests.next();
   }
 
   private clearLivePreview(): void {
+    this.compareClient?.cancel();
+    this.comparison.set(null);
+    this.comparisonState.set('idle');
     this.livePreviewClient?.cancel();
     this.livePreview.set(null);
     this.livePreviewState.set('idle');

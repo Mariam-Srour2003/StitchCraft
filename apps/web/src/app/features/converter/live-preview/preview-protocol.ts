@@ -26,6 +26,12 @@ export interface PreviewJobMessage {
    * worker can't look it up, so the converter sends the colours themselves.
    */
   colorSet?: readonly DmcColor[];
+  /**
+   * Side-by-side comparison: build the preview once for each of these colour
+   * counts (in place of settings.colorCount) and send them all back as
+   * `variants`. The photo is resized once for all of them.
+   */
+  compareCounts?: readonly number[];
 }
 
 export type PreviewRequest = PreviewImageMessage | PreviewJobMessage;
@@ -41,6 +47,16 @@ export interface PreviewResultMessage {
   cells: Int16Array;
   /** Time spent in the worker: resize + conversion. */
   ms: number;
+  /** A comparison job's previews, one per asked colour count, in the order asked. */
+  variants?: PreviewVariant[];
+}
+
+/** One preview of a comparison: the same photo and settings at another colour count. */
+export interface PreviewVariant {
+  /** The colour count asked for; the palette can hold fewer when the photo needs fewer. */
+  colorCount: number;
+  palette: PaletteEntry[];
+  cells: Int16Array;
 }
 
 export interface PreviewErrorMessage {
@@ -57,6 +73,23 @@ export type PreviewResponse = PreviewResultMessage | PreviewErrorMessage;
  * a second at the 500x500 maximum.
  */
 export const PREVIEW_MAX_CELLS = 160 * 160;
+
+/** Most previews a comparison builds side by side. */
+export const MAX_COMPARE_COUNTS = 4;
+
+/**
+ * The colour counts to compare around the chosen one: half as many, the
+ * chosen count and twice as many, kept within `min`..`max` and without
+ * repeats. Fewer colours make a simpler, flatter picture; more colours a
+ * closer one with more to buy and sort.
+ */
+export function compareColourCounts(current: number, min = 2, max = 60): number[] {
+  const lo = Math.max(1, Math.min(min, max));
+  const clamp = (n: number) => Math.max(lo, Math.min(max, Math.round(n)));
+  return [...new Set([clamp(current / 2), clamp(current), clamp(current * 2)])].sort(
+    (a, b) => a - b,
+  );
+}
 
 /** The grid a preview is built on for a pattern of this size. */
 export function previewGridSize(width: number, height: number): { width: number; height: number } {

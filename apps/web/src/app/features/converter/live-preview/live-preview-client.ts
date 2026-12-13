@@ -23,6 +23,8 @@ export interface LivePreview {
   workerMs: number;
   /** From the request being sent to the answer arriving. */
   totalMs: number;
+  /** A comparison's previews, one per colour count asked for. */
+  variants?: { colorCount: number; rows: Int16Array[]; palette: PaletteEntry[] }[];
 }
 
 export interface LivePreviewListener {
@@ -55,7 +57,12 @@ export class LivePreviewClient {
    * Previews `image` (the photo as it will be converted) with these settings,
    * matching against `colorSet` when the user picked one of their colour sets.
    */
-  request(image: RgbaImage, settings: AnalyzeImageParams, colorSet?: readonly DmcColor[]): void {
+  request(
+    image: RgbaImage,
+    settings: AnalyzeImageParams,
+    colorSet?: readonly DmcColor[],
+    compareCounts?: readonly number[],
+  ): void {
     if (image !== this.sentImage) {
       this.sentImage = image;
       // A copy, transferred: the component keeps its own pixels.
@@ -73,6 +80,7 @@ export class LivePreviewClient {
         imageId: this.imageId,
         settings,
         ...(colorSet ? { colorSet } : {}),
+        ...(compareCounts?.length ? { compareCounts } : {}),
       },
       [],
     );
@@ -98,10 +106,19 @@ export class LivePreviewClient {
       return;
     }
     const { width, height, cells } = message;
-    const rows = Array.from({ length: height }, (_, y) =>
-      cells.subarray(y * width, (y + 1) * width),
-    );
+    const toRows = (grid: Int16Array) =>
+      Array.from({ length: height }, (_, y) => grid.subarray(y * width, (y + 1) * width));
+    const rows = toRows(cells);
     this.listener.ready({
+      ...(message.variants
+        ? {
+            variants: message.variants.map((v) => ({
+              colorCount: v.colorCount,
+              rows: toRows(v.cells),
+              palette: v.palette,
+            })),
+          }
+        : {}),
       width,
       height,
       rows,

@@ -318,6 +318,7 @@ describe('ProjectsListComponent', () => {
       'Mosaic',
       'Pixel quilt',
       'Friendship bracelet (alpha)',
+      'Punch needle',
     ]);
   });
 

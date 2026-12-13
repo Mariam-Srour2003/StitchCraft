@@ -35,7 +35,7 @@ export interface CraftProfile {
    */
   family: { id: string; label: string; styleLabel: string } | null;
   /** How the craft is worked, for headings like "Will it knit?". */
-  verb: 'stitch' | 'paint' | 'place' | 'knit' | 'crochet' | 'knot';
+  verb: 'stitch' | 'paint' | 'place' | 'knit' | 'crochet' | 'knot' | 'punch';
   /** Heading of the colour legend, named after what each colour is bought as. */
   legendTitle: string;
   /**
@@ -302,6 +302,11 @@ export interface CanvasSizing {
   sheets?: Readonly<Partial<Record<number, { widthIn: number; heightIn: number }>>>;
   /** How the canvas is cut and finished, shown beside its size. */
   finishingNote?: string;
+  /**
+   * What the count measures, when it isn't the canvas's holes per inch: punch
+   * needle counts stitches per inch on monk's cloth. Read as "8 stitches per inch".
+   */
+  meshUnit?: string;
 }
 
 /** One pegboard shape of a pegboard craft. */
@@ -362,7 +367,8 @@ const STRANDED_COTTON_REFERENCE =
  */
 export const DELICA_11 = { name: 'Delica 11/0', widthMm: 1.3, heightMm: 1.6, perGram: 200 };
 
-export type CellNoun = 'Stitches' | 'Drills' | 'Beads' | 'Knots' | 'Tiles' | 'Blocks' | 'Squares';
+export type CellNoun =
+  'Stitches' | 'Drills' | 'Beads' | 'Knots' | 'Tiles' | 'Blocks' | 'Squares' | 'Loops';
 
 /** See `CraftProfile.instructions`. */
 export interface CraftInstructions {
@@ -924,6 +930,65 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       buyAs: null,
     },
   },
+  punch_needle: {
+    type: 'punch_needle',
+    label: 'Punch needle',
+    shortLabel: 'Punch Needle',
+    cellNoun: 'Loops',
+    family: null,
+    verb: 'punch',
+    legendTitle: 'Yarn legend',
+    // Punched into monk's cloth with a rug punch needle and worsted or rug
+    // yarn: about 7 to 8 stitches per inch with heavy worsted, up to 12 with
+    // thinner yarn (Rug Hooking magazine / Oxford Company pattern notes,
+    // checked December 2026). The cloth needs a wide margin to grip in the
+    // frame. It is punched from the back, so the chart is traced mirrored.
+    sizing: 'canvas-mesh',
+    canvas: {
+      meshes: [6, 8, 10, 12],
+      defaultMesh: 8,
+      marginInches: 3,
+      meshUnit: 'stitches per inch',
+      finishingNote:
+        "Trace the design mirrored onto the back of the monk's cloth: the loops form on the " +
+        'other side. Leave about 3" all round to grip in the frame.',
+    },
+    palette: 'dmc',
+    colourNote: STRANDED_COTTON_REFERENCE,
+    paletteNote: null,
+    defaultGauge: null,
+    cellAspect: 1,
+    instructions: null,
+    tooManyColorsAdvice: null,
+    colorLimit: null,
+    gaugeLabels: null,
+    colorworkChecks: null,
+    allowsCustomColors: true,
+    view: { edit: 'block', read: 'pile' },
+    boardGuides: false,
+    partialStitches: false,
+    mirrorView: true,
+    paceEstimate: true,
+    machineEmbroidery: false,
+    converter: {
+      // Loops blur single stitches: flat areas, few colours, specks cleared.
+      defaultDither: 'none',
+      allowsDither: false,
+      placedPieceByPiece: false,
+      paintRegions: false,
+      focusFacesByDefault: true,
+      defaultColorCount: 10,
+      cleanupMinRegion: 3,
+      twoLevel: null,
+    },
+    shopping: {
+      group: 'yarns',
+      unit: null,
+      columnLabel: null,
+      countLabel: 'loops',
+      buyAs: null,
+    },
+  },
   friendship_bracelet: {
     type: 'friendship_bracelet',
     label: 'Friendship bracelet (alpha)',
@@ -1368,4 +1433,10 @@ export function canvasSheetPlan(
   const turned = plan(height, width);
   const best = turned.total < upright.total ? turned : upright;
   return { widthIn: sheet.widthIn, heightIn: sheet.heightIn, ...best };
+}
+
+/** "8-mesh canvas", or "8 stitches per inch" for crafts counted another way. */
+export function canvasMeshLabel(type: PatternType, mesh: number): string {
+  const unit = craftProfile(type).canvas?.meshUnit;
+  return unit ? `${mesh} ${unit}` : `${mesh}-mesh`;
 }

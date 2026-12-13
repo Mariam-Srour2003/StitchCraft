@@ -137,7 +137,11 @@ export function mosaicUnitsToBuy(count: number, settings: MosaicSettings): numbe
     case 'sheet':
       return tileSheetsNeeded(count, settings.tileSizeMm);
     case 'pad':
-      return Math.ceil(count / STICKY_NOTES_PER_PAD);
+    case 'pack': {
+      const material = MOSAIC_MATERIALS[settings.material];
+      const perUnit = material.buy.perUnit ?? STICKY_NOTES_PER_PAD;
+      return Math.ceil(mosaicPiecesWithSpare(count, settings) / perUnit);
+    }
     default:
       return mosaicPiecesWithSpare(count, settings);
   }

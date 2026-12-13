@@ -16,7 +16,6 @@ import {
   mosaicSettings,
   type MosaicSettings,
   mosaicUnitsToBuy,
-  STICKY_NOTES_PER_PAD,
   quiltCutting,
   quiltSquareFor,
   MATERIAL_BRAND_LABELS,
@@ -475,8 +474,12 @@ function mosaicDetail(acc: Accumulator): string {
     return `${tilesWithSpare(acc.count)} tiles with 10% spare; sheets of ${tilesPerSheet(acc.size)}`;
   }
   const material = MOSAIC_MATERIALS[settings.material];
-  if (material.buy.unit === 'pad')
-    return `${acc.count} ${material.piece.many}; pads of ${STICKY_NOTES_PER_PAD}`;
+  if (material.buy.unit === 'pad' || material.buy.unit === 'pack') {
+    const withSpare = mosaicPiecesWithSpare(acc.count, settings);
+    const spare =
+      material.spareFraction > 0 ? ` with ${Math.round(material.spareFraction * 100)}% spare` : '';
+    return `${withSpare} ${material.piece.many}${spare}; ${material.buy.label.toLowerCase()}`;
+  }
   return material.spareFraction > 0
     ? `${mosaicPiecesWithSpare(acc.count, settings)} ${material.piece.many} with ${Math.round(material.spareFraction * 100)}% spare`
     : `${acc.count} ${material.piece.many}`;
@@ -487,5 +490,6 @@ function mosaicBuyUnit(acc: Accumulator): [string, string] {
   const material = MOSAIC_MATERIALS[acc.mosaic?.material ?? 'tile'];
   if (material.buy.unit === 'sheet') return ['sheet', 'sheets'];
   if (material.buy.unit === 'pad') return ['pad', 'pads'];
+  if (material.buy.unit === 'pack') return ['gross', 'gross'];
   return [material.piece.one, material.piece.many];
 }

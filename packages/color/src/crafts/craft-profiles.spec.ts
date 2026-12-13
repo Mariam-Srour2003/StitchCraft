@@ -9,6 +9,7 @@ import {
   craftBoard,
   craftLattice,
   craftProfile,
+  canvasMeshLabel,
   canvasSheetPlan,
   craftStitch,
   wordChartLayoutFor,
@@ -87,8 +88,11 @@ describe('craft profiles', () => {
     expect(with_('partialStitches')).toEqual(['cross_stitch']);
   });
 
-  it('only fuse beads offer the mirrored (as ironed) view', () => {
-    expect(PATTERN_TYPE_VALUES.filter((t) => craftProfile(t).mirrorView)).toEqual(['fuse_bead']);
+  it('offers the mirrored view for crafts worked from the back: fuse beads and punch needle', () => {
+    expect(PATTERN_TYPE_VALUES.filter((t) => craftProfile(t).mirrorView)).toEqual([
+      'fuse_bead',
+      'punch_needle',
+    ]);
   });
 
   it('knitting colourwork: DMC as a colour reference, gauge sizing, yarn with no pack estimate', () => {
@@ -178,6 +182,7 @@ describe('craft profiles', () => {
         'Mosaic',
         'Pixel Quilt',
         'Bracelet',
+        'Punch Needle',
       ]);
       expect(choices.find((c) => c.id === 'crochet')).toEqual({
         id: 'crochet',
@@ -310,7 +315,15 @@ describe('craft profiles', () => {
     // Plastic canvas starts at 12 and bracelets at 6 (#59): each colour is another leading string.
     expect(defaultColorCount('plastic_canvas')).toBe(12);
     expect(defaultColorCount('friendship_bracelet')).toBe(6);
-    const fewer = ['latch_hook', 'mosaic', 'pixel_quilt', 'plastic_canvas', 'friendship_bracelet'];
+    expect(defaultColorCount('punch_needle')).toBe(10);
+    const fewer = [
+      'latch_hook',
+      'mosaic',
+      'pixel_quilt',
+      'plastic_canvas',
+      'friendship_bracelet',
+      'punch_needle',
+    ];
     for (const type of PATTERN_TYPE_VALUES.filter((t) => !fewer.includes(t))) {
       expect(defaultColorCount(type)).toBe(DEFAULT_COLOR_COUNT);
     }
@@ -326,8 +339,12 @@ describe('craft profiles', () => {
       'needlepoint',
       'plastic_canvas',
       'latch_hook',
+      'punch_needle',
     ]);
     expect(canvasMesh('plastic_canvas')).toBe(7);
+    expect(canvasMesh('punch_needle')).toBe(8);
+    expect(canvasMeshLabel('punch_needle', 8)).toBe('8 stitches per inch');
+    expect(canvasMeshLabel('needlepoint', 13)).toBe('13-mesh');
     expect(craftProfile('plastic_canvas').canvas?.marginInches).toBe(0);
   });
 
@@ -525,6 +542,7 @@ describe('craft profiles', () => {
       pixel_quilt: 'Fabric legend',
       plastic_canvas: 'Yarn legend',
       friendship_bracelet: 'Floss legend',
+      punch_needle: 'Yarn legend',
     });
   });
 
@@ -544,6 +562,7 @@ describe('craft profiles', () => {
         'needlepoint',
         'plastic_canvas',
         'friendship_bracelet',
+        'punch_needle',
       ].sort(),
     );
   });

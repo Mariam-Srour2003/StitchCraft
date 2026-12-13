@@ -19,7 +19,11 @@ import {
   PREVIEW_DEBOUNCE_MS,
 } from './converter.component';
 import type { PreviewWorker } from './live-preview/live-preview-client';
-import type { PreviewRequest, PreviewResponse } from './live-preview/preview-protocol';
+import type {
+  PreviewRequest,
+  PreviewResponse,
+  PreviewResultMessage,
+} from './live-preview/preview-protocol';
 import { PREVIEW_WORKER_FACTORY } from './live-preview/preview-worker-factory';
 
 jest.mock('@app/core/browser/image-io', () => ({
@@ -1116,6 +1120,47 @@ describe('ConverterComponent', () => {
       expect(
         fixture.nativeElement.querySelector('.converter-page__pattern-preview img'),
       ).toBeNull();
+    });
+
+    it('compares colour counts side by side on a second worker, and picks one', async () => {
+      await liveComponent();
+      const compareWorker = new FakeWorker();
+      // The first worker draws the main preview; the comparison asks for its own.
+      const factory = jest.fn().mockReturnValueOnce(compareWorker);
+      (component as unknown as { previewWorkerFactory: () => PreviewWorker }).previewWorkerFactory =
+        factory;
+      component.setPreviewMode('pattern');
+      component.setColorCount(16);
+      await settle();
+      worker.reply(result(worker.lastJobId()));
+      fixture.detectChanges();
+
+      const button = fixture.nativeElement.querySelector('[data-testid="compare-colours"]');
+      expect(button.textContent).toContain('Compare colour counts');
+      component.toggleCompare();
+      await settle();
+      const job = compareWorker.sent.find((m) => m.type === 'preview');
+      expect(job).toMatchObject({ compareCounts: [8, 16, 32] });
+
+      const jobId = compareWorker.lastJobId();
+      compareWorker.reply({
+        ...(result(jobId) as PreviewResultMessage),
+        variants: [8, 16, 32].map((colorCount) => ({
+          colorCount,
+          palette,
+          cells: new Int16Array([0, 0]),
+        })),
+      });
+      fixture.detectChanges();
+      const items = fixture.nativeElement.querySelectorAll('.converter-page__compare-item');
+      expect(items).toHaveLength(3);
+      expect(items[1].textContent).toContain('Your choice');
+      expect(items[2].textContent).toContain('Use 32');
+
+      component.useCompareCount(32);
+      expect(component['colorCount']()).toBe(32);
+      component.toggleCompare();
+      expect(component['comparison']()).toBeNull();
     });
 
     it('only sends the photo again after it was edited', async () => {
