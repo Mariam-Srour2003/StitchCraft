@@ -1,4 +1,4 @@
-import type { BeadStitch, BoardShape, PatternType } from './pattern.model';
+import type { BeadStitch, BoardShape, PatternType, MosaicMaterial } from './pattern.model';
 
 export type ConversionJobStatus = 'queued' | 'processing' | 'completed' | 'failed';
 
@@ -54,6 +54,10 @@ export interface ConversionParams {
    * pixels darker than it become filled blocks. Unset means automatic (Otsu).
    */
   filetThreshold?: number;
+  /** Mosaics only: what the pieces are (#59); sets the colours matched and the piece size. */
+  mosaicMaterial?: MosaicMaterial;
+  /** Building-brick mosaics only: studs along one side of the baseplate. */
+  baseplateStuds?: number;
   /** Tile mosaics only: tile side in mm. */
   tileSizeMm?: number;
   /** Tile mosaics only: grout gap in mm. */

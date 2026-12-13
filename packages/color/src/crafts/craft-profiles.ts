@@ -7,6 +7,7 @@ import type {
   LatticeOutline,
   PatternMeta,
   PatternType,
+  WordChartLayout,
 } from '@hobbygrid/types';
 import { pegboardLattice, SQUARE_LATTICE } from '@hobbygrid/types';
 
@@ -34,7 +35,7 @@ export interface CraftProfile {
    */
   family: { id: string; label: string; styleLabel: string } | null;
   /** How the craft is worked, for headings like "Will it knit?". */
-  verb: 'stitch' | 'paint' | 'place' | 'knit' | 'crochet';
+  verb: 'stitch' | 'paint' | 'place' | 'knit' | 'crochet' | 'knot';
   /** Heading of the colour legend, named after what each colour is bought as. */
   legendTitle: string;
   /**
@@ -266,8 +267,8 @@ export interface BeginnerProfile {
 /** One stitch of a staggered-lattice craft. */
 export interface CraftStitch {
   label: string;
-  /** Which way every other line of beads is pushed by half a bead. */
-  offset: Exclude<LatticeOffset, 'none'>;
+  /** Which way every other line of beads is pushed by half a bead; 'none' on a loom (#59). */
+  offset: LatticeOffset;
   /**
    * The bead lies turned a quarter turn compared with `seedBead`
    * (brick stitch's beads have their holes upright), so the cell's width
@@ -293,6 +294,14 @@ export interface CanvasSizing {
   defaultMesh: number;
   /** Unworked canvas to leave on each side for blocking and finishing, in inches. */
   marginInches: number;
+  /**
+   * Plastic canvas (#59): the sheet sold at each mesh, in inches. The piece
+   * is cut out of it along the bars, so there is no margin; a design bigger
+   * than one sheet is stitched in pieces and joined.
+   */
+  sheets?: Readonly<Partial<Record<number, { widthIn: number; heightIn: number }>>>;
+  /** How the canvas is cut and finished, shown beside its size. */
+  finishingNote?: string;
 }
 
 /** One pegboard shape of a pegboard craft. */
@@ -357,7 +366,7 @@ export type CellNoun = 'Stitches' | 'Drills' | 'Beads' | 'Knots' | 'Tiles' | 'Bl
 
 /** See `CraftProfile.instructions`. */
 export interface CraftInstructions {
-  layout: 'rows' | 'diagonals' | 'mesh';
+  layout: 'rows' | 'diagonals' | 'mesh' | 'knots';
   /** Can be worked in the round as well as flat (a flat / in the round choice shows). */
   rounds: boolean;
   /** Stitch named in each step ("4 sc in A"), or null to just count ("4 A"). */
@@ -915,6 +924,124 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       buyAs: null,
     },
   },
+  friendship_bracelet: {
+    type: 'friendship_bracelet',
+    label: 'Friendship bracelet (alpha)',
+    shortLabel: 'Bracelet',
+    cellNoun: 'Knots',
+    family: null,
+    verb: 'knot',
+    legendTitle: 'Floss legend',
+    // Alphas are knotted in embroidery floss, one knot per square: base
+    // strings across, a leading string per colour. Tension decides the
+    // size: knotters report about 5 to 7 rows per cm (BraceletBook forum,
+    // checked December 2026), so 60 rows per 10 cm is the default and the
+    // knotter's own count replaces it.
+    sizing: 'gauge',
+    palette: 'dmc',
+    paletteNote: null,
+    defaultGauge: { stitches: 50, rows: 60 },
+    gaugeLabels: {
+      stitches: 'Knots across per 10 cm',
+      rows: 'Rows per 10 cm',
+      short: 'knots',
+      hint:
+        'Measure 10 rows of a bracelet you have knotted and scale up: tension changes the ' +
+        'size more than anything else.',
+    },
+    cellAspect: 60 / 50,
+    instructions: { layout: 'knots', rounds: false, stitch: null },
+    colorworkChecks: null,
+    tooManyColorsAdvice: null,
+    colorLimit: null,
+    allowsCustomColors: true,
+    view: { edit: 'block', read: 'block' },
+    boardGuides: false,
+    partialStitches: false,
+    mirrorView: false,
+    paceEstimate: true,
+    machineEmbroidery: false,
+    converter: {
+      // Every colour is another leading string to carry: few colours, no dithering specks.
+      defaultDither: 'none',
+      allowsDither: false,
+      placedPieceByPiece: false,
+      paintRegions: false,
+      focusFacesByDefault: true,
+      twoLevel: null,
+      defaultColorCount: 6,
+      cleanupMinRegion: 2,
+    },
+    shopping: {
+      group: 'yarns',
+      unit: null,
+      columnLabel: null,
+      countLabel: 'knots',
+      buyAs: 'dmc-thread',
+    },
+  },
+  plastic_canvas: {
+    type: 'plastic_canvas',
+    label: 'Plastic canvas',
+    shortLabel: 'Plastic Canvas',
+    cellNoun: 'Stitches',
+    family: null,
+    verb: 'stitch',
+    legendTitle: 'Yarn legend',
+    // Counts are holes per inch: 5, 7, 10 and 14 are the usual ones (Wikipedia,
+    // "Plastic canvas"); 7 with worsted yarn is the beginner's mesh. Sheets are
+    // 10.5" x 13.5" at 7 and 10 mesh, 8.5" x 11" at 14 mesh (Hobby Lobby, Mary
+    // Maxim, checked December 2026). The piece is cut out along the bars, with
+    // no margin, and its edges overcast.
+    sizing: 'canvas-mesh',
+    canvas: {
+      meshes: [5, 7, 10, 14],
+      defaultMesh: 7,
+      marginInches: 0,
+      sheets: {
+        7: { widthIn: 10.5, heightIn: 13.5 },
+        10: { widthIn: 10.5, heightIn: 13.5 },
+        14: { widthIn: 8.5, heightIn: 11 },
+      },
+      finishingNote:
+        'Cut the piece out along the bars just outside the design, trim off the nubs, then ' +
+        'overcast the edges (or whipstitch pieces together for a box or ornament).',
+    },
+    palette: 'dmc',
+    colourNote: STRANDED_COTTON_REFERENCE,
+    paletteNote: null,
+    defaultGauge: null,
+    cellAspect: 1,
+    instructions: null,
+    tooManyColorsAdvice: null,
+    colorLimit: null,
+    gaugeLabels: null,
+    colorworkChecks: null,
+    allowsCustomColors: true,
+    view: { edit: 'block', read: 'symbol' },
+    boardGuides: false,
+    partialStitches: false,
+    mirrorView: false,
+    paceEstimate: true,
+    machineEmbroidery: false,
+    converter: {
+      // Coarse mesh and thick yarn: flat areas of colour read best.
+      defaultDither: 'none',
+      allowsDither: true,
+      placedPieceByPiece: false,
+      paintRegions: false,
+      focusFacesByDefault: true,
+      twoLevel: null,
+      defaultColorCount: 12,
+    },
+    shopping: {
+      group: 'canvas-yarn',
+      unit: 'yard',
+      columnLabel: 'Yarn (yards)',
+      countLabel: 'stitches',
+      buyAs: null,
+    },
+  },
   bead_weaving: {
     type: 'bead_weaving',
     label: 'Bead weaving',
@@ -932,6 +1059,8 @@ export const CRAFT_PROFILES: Readonly<Record<PatternType, CraftProfile>> = {
       options: {
         peyote: { label: 'Peyote', offset: 'columns', turned: false },
         brick: { label: 'Brick', offset: 'rows', turned: true },
+        // Loom: beads lie side by side on the weft, holes across like peyote, in a plain grid.
+        loom: { label: 'Loom', offset: 'none', turned: false },
       },
     },
     // No openly licensed seed-bead colour list is bundled yet, so photos are
@@ -1186,4 +1315,57 @@ export function seedBeadCellMm(
   return craftStitch(type, stitch)?.turned
     ? { width: bead.heightMm, height: bead.widthMm }
     : { width: bead.widthMm, height: bead.heightMm };
+}
+
+/**
+ * How a pattern's word chart reads its grid, or null when it has none:
+ * peyote and brick by their stagger, loom row by row (#59). Shaped
+ * pegboards and every other craft have no word chart.
+ */
+export function wordChartLayoutFor(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'beadStitch' | 'boardShape'> = {},
+): WordChartLayout | null {
+  const stitch = craftStitch(type, meta.beadStitch);
+  if (!stitch) return null;
+  if (stitch.id === 'loom') return 'loom';
+  return stitch.offset === 'none' ? null : stitch.offset;
+}
+
+/** How many plastic canvas sheets a design takes, laid either way round. */
+export interface CanvasSheetPlan {
+  widthIn: number;
+  heightIn: number;
+  /** Sheets across and down; 1 x 1 when the design fits on one sheet. */
+  across: number;
+  down: number;
+  total: number;
+}
+
+/**
+ * The sheets a plastic canvas design is cut from (#59), or null for crafts
+ * and meshes without a sheet size. Whichever way round takes fewer sheets.
+ */
+export function canvasSheetPlan(
+  type: PatternType,
+  width: number,
+  height: number,
+  meshCount?: number,
+): CanvasSheetPlan | null {
+  const canvas = craftProfile(type).canvas;
+  const mesh = canvasMesh(type, meshCount);
+  const sheet = mesh ? canvas?.sheets?.[mesh] : undefined;
+  if (!sheet || !mesh || width <= 0 || height <= 0) return null;
+  // Holes along each side of the sheet; the design's stitches must fit inside them.
+  const holesW = Math.floor(sheet.widthIn * mesh);
+  const holesH = Math.floor(sheet.heightIn * mesh);
+  const plan = (w: number, h: number) => {
+    const across = Math.ceil(w / holesW);
+    const down = Math.ceil(h / holesH);
+    return { across, down, total: across * down };
+  };
+  const upright = plan(width, height);
+  const turned = plan(height, width);
+  const best = turned.total < upright.total ? turned : upright;
+  return { widthIn: sheet.widthIn, heightIn: sheet.heightIn, ...best };
 }

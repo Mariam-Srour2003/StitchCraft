@@ -239,7 +239,7 @@ export class EditorStore {
   readonly lattice = computed(() => patternLattice(this.typeSignal(), this.metaSignal()));
 
   /** "Skeins" / "Drill bags" for the legend's buy column, or null when the type isn't bought by count. */
-  readonly buyLabel = computed(() => materialColumnLabel(this.typeSignal()));
+  readonly buyLabel = computed(() => materialColumnLabel(this.typeSignal(), this.metaSignal()));
 
   readonly legendRows = computed<LegendRow[]>(() => {
     const palette = this.paletteSignal();
@@ -265,6 +265,7 @@ export class EditorStore {
         backstitchLength: lineLengths[i],
         partialStitches: partials[i],
         tileSizeMm,
+        mosaicMaterial: meta.mosaicMaterial,
         quiltSquareIn,
       });
       return {

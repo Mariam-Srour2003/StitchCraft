@@ -88,11 +88,19 @@ describe('tile mosaic', () => {
   });
 
   it('fills in a mosaic pattern’s settings: 20 mm tiles, 2 mm grey grout', () => {
-    expect(mosaicSettings({})).toEqual({ tileSizeMm: 20, groutMm: 2, groutColor: 'grey' });
+    expect(mosaicSettings({})).toEqual({
+      material: 'tile',
+      tileSizeMm: 20,
+      groutMm: 2,
+      groutColor: 'grey',
+      sectionSide: 15,
+    });
     expect(mosaicSettings({ tileSizeMm: 10, groutMm: 0, groutColor: 'black' })).toEqual({
+      material: 'tile',
       tileSizeMm: 10,
       groutMm: 0,
       groutColor: 'black',
+      sectionSide: 29,
     });
   });
 });

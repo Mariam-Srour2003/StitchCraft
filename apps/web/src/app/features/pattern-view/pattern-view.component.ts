@@ -1,3 +1,4 @@
+import { TitleCasePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -20,6 +21,7 @@ import {
   mosaicSettings,
   quiltSquareFor,
   writtenInstructions,
+  wordChartLayoutFor,
 } from '@hobbygrid/color';
 import type { GroutColor, KnitMethod, Pattern } from '@hobbygrid/types';
 import {
@@ -116,6 +118,7 @@ const GROUT_OPTIONS: SegmentedToggleOption<GroutColor>[] = [
     Slider,
     WordChart,
     ShareDialogComponent,
+    TitleCasePipe,
   ],
   templateUrl: './pattern-view.component.html',
   styleUrl: './pattern-view.component.scss',
@@ -167,6 +170,11 @@ export class PatternViewComponent {
   protected readonly lattice = computed(() => {
     const p = this.pattern();
     return p ? patternLattice(p.type, p.meta) : patternLattice('cross_stitch');
+  });
+  /** Peyote, brick or loom word chart; null for crafts without one. */
+  protected readonly wordChartLayout = computed(() => {
+    const p = this.pattern();
+    return p ? wordChartLayoutFor(p.type, p.meta) : null;
   });
 
   /** "Peyote" / "Brick" for bead weaving; null otherwise. */
@@ -317,7 +325,7 @@ export class PatternViewComponent {
 
   protected readonly buyLabel = computed(() => {
     const p = this.pattern();
-    return p ? materialColumnLabel(p.type) : null;
+    return p ? materialColumnLabel(p.type, p.meta) : null;
   });
 
   protected readonly legendRows = computed<LegendRow[]>(() => {
@@ -336,6 +344,7 @@ export class PatternViewComponent {
             backstitchLength: lineLengths[i],
             partialStitches: partials[i],
             tileSizeMm: mosaicSettings(p.meta).tileSizeMm,
+            mosaicMaterial: p.meta.mosaicMaterial,
             quiltSquareIn: quiltSquareFor(p.meta),
           });
           return {

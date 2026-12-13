@@ -13,6 +13,10 @@ import {
   DEFAULT_QUILT_SQUARE_IN,
   DEFAULT_TILE_SIZE_MM,
   formatInches,
+  BASEPLATE_SIZES,
+  DEFAULT_BASEPLATE_STUDS,
+  MOSAIC_MATERIAL_OPTIONS,
+  MOSAIC_MATERIALS,
   MOSAIC_TILE_SIZES_MM,
   QUILT_SQUARE_SIZES_IN,
 } from '@hobbygrid/color';
@@ -25,6 +29,7 @@ import {
   Pattern,
   PatternType,
   Project,
+  MosaicMaterial,
 } from '@hobbygrid/types';
 
 import { SettingsStore } from '@app/core/settings/settings.store';
@@ -135,7 +140,9 @@ export class ProjectsListComponent {
     }),
     // Bead weaving: peyote or brick.
     beadStitch: new FormControl<BeadStitch>('peyote', { nonNullable: true }),
-    // Mosaics: tile size, grout gap and grout colour.
+    // Mosaics: material (#59), tile size, grout gap and grout colour; baseplate for bricks.
+    mosaicMaterial: new FormControl<MosaicMaterial>('tile', { nonNullable: true }),
+    baseplateStuds: new FormControl(DEFAULT_BASEPLATE_STUDS, { nonNullable: true }),
     tileSizeMm: new FormControl(DEFAULT_TILE_SIZE_MM, { nonNullable: true }),
     groutMm: new FormControl(DEFAULT_GROUT_MM, {
       nonNullable: true,
@@ -147,6 +154,16 @@ export class ProjectsListComponent {
   });
 
   protected readonly tileSizes = MOSAIC_TILE_SIZES_MM;
+  protected readonly mosaicMaterials = MOSAIC_MATERIAL_OPTIONS;
+  protected readonly baseplateSizes = BASEPLATE_SIZES;
+  /** The chosen mosaic material: tile size and grout only apply to some materials. */
+  protected readonly newPatternMosaic = toSignal(
+    this.newPatternForm.controls.mosaicMaterial.valueChanges.pipe(
+      startWith(this.newPatternForm.controls.mosaicMaterial.value),
+      map((material) => MOSAIC_MATERIALS[material]),
+    ),
+    { initialValue: MOSAIC_MATERIALS.tile },
+  );
   protected readonly groutColors = GROUT_COLOR_VALUES;
   protected readonly quiltSquares = QUILT_SQUARE_SIZES_IN.map((inches) => ({
     value: inches,

@@ -154,7 +154,7 @@ export class SharedPatternComponent {
 
   protected readonly buyLabel = computed(() => {
     const p = this.pattern();
-    return p ? materialColumnLabel(p.type) : null;
+    return p ? materialColumnLabel(p.type, p.meta) : null;
   });
 
   protected readonly total = computed(() => {
@@ -178,6 +178,8 @@ export class SharedPatternComponent {
           strands: this.settings.strands(),
           backstitchLength: lineLengths[i],
           partialStitches: partials[i],
+          tileSizeMm: p.meta.tileSizeMm,
+          mosaicMaterial: p.meta.mosaicMaterial,
         })?.quantity,
       }))
       .filter((row) => row.count > 0 || row.extra > 0)

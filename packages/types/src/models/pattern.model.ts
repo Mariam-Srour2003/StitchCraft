@@ -11,13 +11,15 @@ export type PatternType =
   | 'fuse_bead'
   | 'knit_colorwork'
   | 'needlepoint'
+  | 'plastic_canvas'
   | 'latch_hook'
   | 'bead_weaving'
   | 'crochet_c2c'
   | 'crochet_tapestry'
   | 'crochet_filet'
   | 'mosaic'
-  | 'pixel_quilt';
+  | 'pixel_quilt'
+  | 'friendship_bracelet';
 
 /** Every pattern type, in the order screens list them. */
 export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
@@ -27,6 +29,7 @@ export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
   'fuse_bead',
   'knit_colorwork',
   'needlepoint',
+  'plastic_canvas',
   'latch_hook',
   'bead_weaving',
   'crochet_c2c',
@@ -34,6 +37,7 @@ export const PATTERN_TYPE_VALUES: readonly PatternType[] = [
   'crochet_filet',
   'mosaic',
   'pixel_quilt',
+  'friendship_bracelet',
 ];
 
 /**
@@ -47,8 +51,21 @@ export type KnitMethod = 'flat' | 'round';
  * half a bead lower. Brick: beads in rows, every other row half a bead to
  * the right.
  */
-export type BeadStitch = 'peyote' | 'brick';
-export const BEAD_STITCH_VALUES: readonly BeadStitch[] = ['peyote', 'brick'];
+export type BeadStitch = 'peyote' | 'brick' | 'loom';
+export const BEAD_STITCH_VALUES: readonly BeadStitch[] = ['peyote', 'brick', 'loom'];
+
+/**
+ * What a mosaic is made of (#59). One cell is one piece: a glass or ceramic
+ * tile, a 1 x 1 building-brick plate on a baseplate, one square of a
+ * puzzle cube's face, or one sticky note on a wall.
+ */
+export type MosaicMaterial = 'tile' | 'brick' | 'cube' | 'sticky-note';
+export const MOSAIC_MATERIAL_VALUES: readonly MosaicMaterial[] = [
+  'tile',
+  'brick',
+  'cube',
+  'sticky-note',
+];
 
 /** Grout colours a tile mosaic can be shown with. */
 export type GroutColor = 'white' | 'grey' | 'black';
@@ -95,6 +112,13 @@ export interface PatternMeta {
   boardShape?: BoardShape;
   /** Bead weaving only: the stitch, which sets how beads are offset. Peyote when absent. */
   beadStitch?: BeadStitch;
+  /** Mosaics only: what the pieces are; glass or ceramic tiles when absent. */
+  mosaicMaterial?: MosaicMaterial;
+  /**
+   * Building-brick mosaics only: studs along one side of the baseplate (16,
+   * 32 or 48), which sets the sections of the baseplate map. 32 when absent.
+   */
+  baseplateStuds?: number;
   /** Tile mosaics only: side of one square tile in mm (10, 12, 20 or 25). */
   tileSizeMm?: number;
   /** Tile mosaics only: grout gap between tiles in mm. */

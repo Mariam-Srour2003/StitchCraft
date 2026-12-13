@@ -86,7 +86,7 @@
               ><span class="sc-stat__label">Bead packs</span>
             </div>
           }
-          @if (list().tiles.length > 0) {
+          @if (totals().sheets > 0) {
             <div class="sc-stat">
               <span class="sc-stat__value">{{ totals().sheets }}</span
               ><span class="sc-stat__label">Tile sheets</span>
@@ -471,14 +471,14 @@
 
         @if (list().tiles.length > 0) {
           <section class="sc-card">
-            <h2>Mosaic tiles</h2>
+            <h2>Mosaic pieces</h2>
             <table class="sc-table">
               <thead>
                 <tr>
-                  <th scope="col">Tile colour</th>
-                  <th scope="col">Size</th>
-                  <th scope="col" class="sc-num">Tiles</th>
-                  <th scope="col" class="sc-num">Sheets</th>
+                  <th scope="col">Colour</th>
+                  <th scope="col">Size and material</th>
+                  <th scope="col" class="sc-num">Pieces</th>
+                  <th scope="col" class="sc-num">To buy</th>
                 </tr>
               </thead>
               <tbody>
@@ -493,15 +493,17 @@
                     <td class="sc-num">{{ line.count }}</td>
                     <td class="sc-num">
                       <strong>{{ line.needed }}</strong>
+                      {{ line.needed === 1 ? line.neededUnit?.[0] : line.neededUnit?.[1] }}
                     </td>
                   </tr>
                 }
               </tbody>
             </table>
             <p class="sc-muted">
-              Includes 10% spare for cuts and breakage, in ~30 cm sheets. Colours are DMC thread
-              colours used as a reference: pick tiles to match by eye, or convert with your own
-              colour set.
+              Tiles include 10% spare for cuts and breakage, in ~30 cm sheets, and their colours are
+              DMC shades used as a reference: pick tiles to match by eye, or convert with your own
+              colour set. Building bricks include a few spares; puzzle cubes and sticky notes use
+              their own colours.
             </p>
           </section>
         }

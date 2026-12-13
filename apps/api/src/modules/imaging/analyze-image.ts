@@ -217,7 +217,12 @@ async function simulateConversion(
     lattice,
     cleanup: effectiveCleanup(target.cleanup, target.pixelArt),
     dither: effectiveDither(target.targetType, target.dither, target.pixelArt),
-    catalogue: conversionCatalogue(target.targetType, target.beadCatalogueId, colorSet),
+    catalogue: conversionCatalogue(
+      target.targetType,
+      target.beadCatalogueId,
+      colorSet,
+      target.mosaicMaterial,
+    ),
     twoLevel: twoLevelOptions(target.targetType, target.filetThreshold),
     // the trial grid can be smaller than the pattern; scale the area threshold with it
     minRegionSize: craftProfile(target.targetType).converter.paintRegions

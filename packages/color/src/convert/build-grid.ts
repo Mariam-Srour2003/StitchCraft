@@ -1,6 +1,7 @@
 import { beadColorsForConversion, DEFAULT_BEAD_CATALOGUE_ID, findBeadCatalogue } from '../beads';
 import { planRareColorMerge } from '../cleanup/merge-rare-colors';
 import { craftProfile } from '../crafts/craft-profiles';
+import { mosaicMaterialColors } from '../crafts/mosaic-materials';
 import { ditherToPalette } from '../dither/error-diffusion';
 import { twoLevelRows } from '../crochet/crochet';
 import { DMC_COLORS, findDmcByCode } from '../dmc';
@@ -15,6 +16,7 @@ import type {
   DitherMode,
   DmcColor,
   EncodedRow,
+  MosaicMaterial,
   PaletteEntry,
   PatternType,
   RelativeBox,
@@ -93,6 +95,7 @@ export function conversionCatalogue(
   targetType: PatternType | undefined,
   beadCatalogueId: string | undefined,
   colorSet?: readonly DmcColor[],
+  mosaicMaterial?: MosaicMaterial,
 ): readonly DmcColor[] {
   if (
     colorSet &&
@@ -100,6 +103,11 @@ export function conversionCatalogue(
     (!targetType || craftProfile(targetType).allowsCustomColors)
   ) {
     return colorSet;
+  }
+  // Bricks, puzzle cubes and sticky notes only come in their own colours (#59).
+  if (targetType && craftProfile(targetType).sizing === 'tile-size') {
+    const fixed = mosaicMaterialColors(mosaicMaterial);
+    if (fixed) return fixed;
   }
   if (!targetType || craftProfile(targetType).palette !== 'beads') return DMC_COLORS;
   const catalogue =
@@ -166,6 +174,8 @@ export interface ConversionSettings {
   colorSet?: readonly DmcColor[];
   /** Two-level crafts (filet crochet): brightness cut-off 0-255; unset = automatic (Otsu). */
   filetThreshold?: number;
+  /** Mosaics only: what the pieces are; bricks, cubes and sticky notes have fixed colours. */
+  mosaicMaterial?: MosaicMaterial;
 }
 
 /**
@@ -194,6 +204,7 @@ export function conversionOptions(
       settings.targetType,
       settings.beadCatalogueId,
       settings.colorSet,
+      settings.mosaicMaterial,
     ),
     minRegionSize,
     twoLevel: twoLevelOptions(settings.targetType, settings.filetThreshold),

@@ -11,7 +11,12 @@ import {
   Min,
 } from 'class-validator';
 
-import { BEAD_CATALOGUE_IDS, MOSAIC_TILE_SIZES_MM, QUILT_SQUARE_SIZES_IN } from '@hobbygrid/color';
+import {
+  BASEPLATE_SIZES,
+  BEAD_CATALOGUE_IDS,
+  MOSAIC_TILE_SIZES_MM,
+  QUILT_SQUARE_SIZES_IN,
+} from '@hobbygrid/color';
 import {
   BEAD_STITCH_VALUES,
   BeadStitch,
@@ -19,6 +24,8 @@ import {
   BoardShape,
   DITHER_MODES,
   DitherMode,
+  MOSAIC_MATERIAL_VALUES,
+  MosaicMaterial,
   MAX_PATTERN_DIMENSION,
   PATTERN_TYPE_VALUES,
   PatternType,
@@ -127,6 +134,17 @@ export class CreateConversionDto {
   @Min(0)
   @Max(255)
   filetThreshold?: number;
+
+  /** Mosaics: what the pieces are (tiles, building bricks, puzzle cubes, sticky notes). */
+  @IsOptional()
+  @IsIn(MOSAIC_MATERIAL_VALUES)
+  mosaicMaterial?: MosaicMaterial;
+
+  /** Building-brick mosaics: studs along one side of the baseplate. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn(BASEPLATE_SIZES)
+  baseplateStuds?: number;
 
   /** Tile mosaics: tile side in mm. */
   @IsOptional()

@@ -146,4 +146,11 @@
   list-style: none;
   font-variant-numeric: tabular-nums;
   line-height: 1.6;
+
+  &__cube-face {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.85em;
+    letter-spacing: 0.1em;
+  }
 }

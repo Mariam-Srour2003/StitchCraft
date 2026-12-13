@@ -6,16 +6,17 @@ import {
   cuttingInstruction,
   formatInches,
   formatYards,
+  MOSAIC_MATERIALS,
   mosaicSettings,
+  mosaicUnitsToBuy,
+  STICKY_NOTES_PER_PAD,
   piecingOrder,
   piecingRowText,
   quiltCutting,
   quiltSquareFor,
   sheetMap,
   stripPiecingSavings,
-  tileSheetsNeeded,
   tilesPerSheet,
-  tilesPerSheetSide,
   tilesWithSpare,
 } from '@hobbygrid/color';
 import type { Pattern } from '@hobbygrid/types';
@@ -66,7 +67,7 @@ export function drawCraftPages(
 /** Every how many cells a mosaic chart draws a bold line: at each sheet's edge. */
 export function chartBoldEvery(pattern: Pattern): number {
   return craftProfile(pattern.type).boardGuides === 'tile-sheet'
-    ? tilesPerSheetSide(mosaicSettings(pattern.meta).tileSizeMm)
+    ? (mosaicSettings(pattern.meta).sectionSide ?? 10)
     : 10;
 }
 
@@ -83,15 +84,23 @@ function heading(doc: PdfDoc, title: string, subtitle?: string): void {
  * labelled A1, A2 ..., then where each section sits and the tiles to buy.
  */
 function drawSheetMap(doc: PdfDoc, pattern: Pattern, decoded: Int16Array[], counts: number[]) {
-  const { tileSizeMm, groutMm } = mosaicSettings(pattern.meta);
-  const side = tilesPerSheetSide(tileSizeMm);
+  const settings = mosaicSettings(pattern.meta);
+  const { tileSizeMm, groutMm } = settings;
+  const material = MOSAIC_MATERIALS[settings.material];
+  const side = settings.sectionSide ?? Math.max(pattern.width, pattern.height);
   const map = sheetMap(pattern.width, pattern.height, side);
+  const section = material.section ?? { one: 'section', many: 'sections' };
+  const pieces = material.piece.many;
+  const sizes =
+    settings.material === 'tile'
+      ? `${tileSizeMm} mm tiles, ${groutMm} mm grout. Sections of ${side} × ${side} tiles - one ` +
+        `${tilesPerSheet(tileSizeMm)}-tile sheet each`
+      : `${material.label}, ${tileSizeMm} mm each. Sections of ${side} × ${side} ${pieces} - one ` +
+        `${section.one} each`;
   heading(
     doc,
-    'Sheet map',
-    `${tileSizeMm} mm tiles, ${groutMm} mm grout. Sections of ${side} × ${side} tiles - one ` +
-      `${tilesPerSheet(tileSizeMm)}-tile sheet each - labelled by row (A, B ...) and column (1, 2 ...). ` +
-      'Lay or mount one section at a time.',
+    `${section.one[0].toUpperCase()}${section.one.slice(1)} map`,
+    `${sizes} - labelled by row (A, B ...) and column (1, 2 ...). Build one section at a time.`,
   );
 
   const top = doc.y;
@@ -132,23 +141,47 @@ function drawSheetMap(doc: PdfDoc, pattern: Pattern, decoded: Int16Array[], coun
   doc.fontSize(11).fillColor('#000000').text('Sections', MARGIN, doc.y);
   doc.moveDown(0.3).fontSize(9);
   for (const s of map.sections) {
+    // Puzzle cubes: the face each cube shows, top row first, as face-colour letters.
+    const face =
+      settings.material === 'cube'
+        ? ': ' +
+          Array.from({ length: s.rows.to - s.rows.from + 1 }, (_, dy) =>
+            Array.from({ length: s.columns.to - s.columns.from + 1 }, (_, dx) => {
+              const entry =
+                pattern.palette[decoded[s.rows.from - 1 + dy]?.[s.columns.from - 1 + dx] ?? -1];
+              return entry && 'code' in entry.color && entry.color.code ? entry.color.code : '.';
+            }).join(' '),
+          ).join(' / ')
+        : '';
     doc.text(
-      `${s.label}: columns ${s.columns.from}-${s.columns.to}, rows ${s.rows.from}-${s.rows.to}`,
+      `${s.label}: columns ${s.columns.from}-${s.columns.to}, rows ${s.rows.from}-${s.rows.to}${face}`,
       { width: CONTENT_WIDTH },
     );
   }
 
-  doc.moveDown(0.8).fontSize(11).text('Tiles to buy', { width: CONTENT_WIDTH });
+  const title = `${pieces[0].toUpperCase()}${pieces.slice(1)} to buy`;
+  doc.moveDown(0.8).fontSize(11).text(title, { width: CONTENT_WIDTH });
   doc.moveDown(0.3).fontSize(9);
+  if (settings.material === 'cube') {
+    doc.text(
+      `${map.sections.length} puzzle ${map.sections.length === 1 ? 'cube' : 'cubes'} ` +
+        `(${map.across} across × ${map.down} down); every cube has all six colours.`,
+      { width: CONTENT_WIDTH },
+    );
+  }
   pattern.palette.forEach((_, index) => {
     const count = counts[index] ?? 0;
     if (count <= 0) return;
-    const sheets = tileSheetsNeeded(count, tileSizeMm);
-    doc.text(
-      `${colourName(pattern, index)}: ${count} tiles, ${tilesWithSpare(count)} with 10% spare ` +
-        `= ${sheets} ${sheets === 1 ? 'sheet' : 'sheets'}`,
-      { width: CONTENT_WIDTH },
-    );
+    const units = mosaicUnitsToBuy(count, settings);
+    const text =
+      material.buy.unit === 'sheet'
+        ? `${count} tiles, ${tilesWithSpare(count)} with 10% spare = ${units} ${units === 1 ? 'sheet' : 'sheets'}`
+        : material.buy.unit === 'pad'
+          ? `${count} ${pieces} = ${units} ${units === 1 ? 'pad' : 'pads'} of ${STICKY_NOTES_PER_PAD}`
+          : material.spareFraction > 0
+            ? `${count} ${pieces}, ${units} with ${Math.round(material.spareFraction * 100)}% spare`
+            : `${count} ${pieces}`;
+    doc.text(`${colourName(pattern, index)}: ${text}`, { width: CONTENT_WIDTH });
   });
   noteDmcReference(doc, pattern);
 }

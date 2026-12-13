@@ -9,7 +9,9 @@ import {
   craftBoard,
   craftLattice,
   craftProfile,
+  canvasSheetPlan,
   craftStitch,
+  wordChartLayoutFor,
   DEFAULT_COLOR_COUNT,
   defaultColorCount,
   seedBeadCellMm,
@@ -125,6 +127,8 @@ describe('craft profiles', () => {
       'crochet_c2c',
       'crochet_tapestry',
       'crochet_filet',
+      // Alpha bracelets (#59): sized by knotting tension, written out knot by knot.
+      'friendship_bracelet',
     ] as const;
     const others = PATTERN_TYPE_VALUES.filter(
       (t) => !(yarnCrafts as readonly string[]).includes(t),
@@ -148,11 +152,12 @@ describe('craft profiles', () => {
       expect(craftProfile(type).instructions).not.toBeNull();
       expect(craftProfile(type).shopping.group).toBe('yarns');
     }
-    // Only knitting, tapestry crochet and bead weaving (#37) have non-square cells.
+    // Only knitting, tapestry crochet, bead weaving (#37) and bracelet knots (#59) have non-square cells.
     expect(PATTERN_TYPE_VALUES.filter((t) => craftProfile(t).cellAspect !== 1)).toEqual([
       'knit_colorwork',
       'bead_weaving',
       'crochet_tapestry',
+      'friendship_bracelet',
     ]);
   });
 
@@ -166,11 +171,13 @@ describe('craft profiles', () => {
         'Fuse Beads',
         'Knitting',
         'Needlepoint',
+        'Plastic Canvas',
         'Latch Hook',
         'Bead Weaving',
         'Crochet',
         'Mosaic',
         'Pixel Quilt',
+        'Bracelet',
       ]);
       expect(choices.find((c) => c.id === 'crochet')).toEqual({
         id: 'crochet',
@@ -228,6 +235,7 @@ describe('craft profiles', () => {
       'crochet_c2c',
       'crochet_tapestry',
       'crochet_filet',
+      'friendship_bracelet',
     ];
     // Mosaics and quilts (#40) have square cells but a palette note.
     const noted = ['mosaic', 'pixel_quilt'];
@@ -299,7 +307,10 @@ describe('craft profiles', () => {
     // Mosaics and quilts (#40) start low too: every colour is more tiles or fabric to buy.
     expect(defaultColorCount('mosaic')).toBe(12);
     expect(defaultColorCount('pixel_quilt')).toBe(12);
-    const fewer = ['latch_hook', 'mosaic', 'pixel_quilt'];
+    // Plastic canvas starts at 12 and bracelets at 6 (#59): each colour is another leading string.
+    expect(defaultColorCount('plastic_canvas')).toBe(12);
+    expect(defaultColorCount('friendship_bracelet')).toBe(6);
+    const fewer = ['latch_hook', 'mosaic', 'pixel_quilt', 'plastic_canvas', 'friendship_bracelet'];
     for (const type of PATTERN_TYPE_VALUES.filter((t) => !fewer.includes(t))) {
       expect(defaultColorCount(type)).toBe(DEFAULT_COLOR_COUNT);
     }
@@ -313,8 +324,11 @@ describe('craft profiles', () => {
     expect(canvasMesh('cross_stitch', 14)).toBeNull();
     expect(PATTERN_TYPE_VALUES.filter((t) => craftProfile(t).sizing === 'canvas-mesh')).toEqual([
       'needlepoint',
+      'plastic_canvas',
       'latch_hook',
     ]);
+    expect(canvasMesh('plastic_canvas')).toBe(7);
+    expect(craftProfile('plastic_canvas').canvas?.marginInches).toBe(0);
   });
 
   it('bead weaving: seed beads, DMC closest colours said honestly, sold by the gram', () => {
@@ -351,7 +365,11 @@ describe('craft profiles', () => {
   it('only bead weaving has stitches; every other craft is unstaggered', () => {
     for (const type of PATTERN_TYPE_VALUES) {
       expect(craftProfile(type).stitches === undefined).toBe(type !== 'bead_weaving');
-      if (type === 'knit_colorwork' || type === 'crochet_tapestry') {
+      if (
+        type === 'knit_colorwork' ||
+        type === 'crochet_tapestry' ||
+        type === 'friendship_bracelet'
+      ) {
         // Not staggered, but the stitches are wider than tall (height / width < 1).
         expect(craftLattice(type).offset).toBe('none');
         expect(craftLattice(type).cellAspect).toBeCloseTo(1 / craftProfile(type).cellAspect);
@@ -505,6 +523,8 @@ describe('craft profiles', () => {
       bead_weaving: 'Bead legend',
       mosaic: 'Tile legend',
       pixel_quilt: 'Fabric legend',
+      plastic_canvas: 'Yarn legend',
+      friendship_bracelet: 'Floss legend',
     });
   });
 
@@ -522,7 +542,56 @@ describe('craft profiles', () => {
         'knit_colorwork',
         'latch_hook',
         'needlepoint',
+        'plastic_canvas',
+        'friendship_bracelet',
       ].sort(),
     );
+  });
+});
+
+describe('wordChartLayoutFor', () => {
+  it('reads peyote by columns, brick by rows and loom row by row', () => {
+    expect(wordChartLayoutFor('bead_weaving', { beadStitch: 'peyote' })).toBe('columns');
+    expect(wordChartLayoutFor('bead_weaving', { beadStitch: 'brick' })).toBe('rows');
+    expect(wordChartLayoutFor('bead_weaving', { beadStitch: 'loom' })).toBe('loom');
+  });
+
+  it('gives a loom a plain, unstaggered grid', () => {
+    expect(craftStitch('bead_weaving', 'loom')?.offset).toBe('none');
+  });
+
+  it('has no word chart for other crafts', () => {
+    expect(wordChartLayoutFor('cross_stitch')).toBeNull();
+    expect(wordChartLayoutFor('fuse_bead')).toBeNull();
+  });
+});
+
+describe('canvasSheetPlan', () => {
+  it('fits a small 7-mesh design on one 10.5 x 13.5 inch sheet', () => {
+    expect(canvasSheetPlan('plastic_canvas', 40, 60, 7)).toEqual({
+      widthIn: 10.5,
+      heightIn: 13.5,
+      across: 1,
+      down: 1,
+      total: 1,
+    });
+  });
+
+  it('turns a wide design to use fewer sheets', () => {
+    // 90 x 70 does not fit upright (73 holes across) but does turned.
+    expect(canvasSheetPlan('plastic_canvas', 90, 70, 7)?.total).toBe(1);
+  });
+
+  it('splits a big design over several sheets', () => {
+    expect(canvasSheetPlan('plastic_canvas', 150, 100, 7)?.total).toBe(4);
+  });
+
+  it('uses the smaller 14-mesh sheet', () => {
+    expect(canvasSheetPlan('plastic_canvas', 10, 10, 14)?.widthIn).toBe(8.5);
+  });
+
+  it('is null for meshes without a sheet size and for other crafts', () => {
+    expect(canvasSheetPlan('plastic_canvas', 10, 10, 5)).toBeNull();
+    expect(canvasSheetPlan('needlepoint', 10, 10, 13)).toBeNull();
   });
 });

@@ -184,17 +184,38 @@
           </label>
         } @else if (newPatternSizing() === 'tile-size') {
           <label>
-            Tile size
-            <select formControlName="tileSizeMm">
-              @for (size of tileSizes; track size) {
-                <option [ngValue]="size">{{ size }} mm</option>
+            Made of
+            <select formControlName="mosaicMaterial" data-testid="new-mosaic-material">
+              @for (material of mosaicMaterials; track material.id) {
+                <option [ngValue]="material.id">{{ material.label }}</option>
               }
             </select>
           </label>
-          <label>
-            Grout gap (mm)
-            <input type="number" min="0" max="10" step="0.5" formControlName="groutMm" />
-          </label>
+          @if (newPatternMosaic().id === 'tile') {
+            <label>
+              Tile size
+              <select formControlName="tileSizeMm">
+                @for (size of tileSizes; track size) {
+                  <option [ngValue]="size">{{ size }} mm</option>
+                }
+              </select>
+            </label>
+          } @else if (newPatternMosaic().id === 'brick') {
+            <label>
+              Baseplate
+              <select formControlName="baseplateStuds">
+                @for (studs of baseplateSizes; track studs) {
+                  <option [ngValue]="studs">{{ studs }} × {{ studs }} studs</option>
+                }
+              </select>
+            </label>
+          }
+          @if (newPatternMosaic().gapAdjustable) {
+            <label>
+              {{ newPatternMosaic().id === 'tile' ? 'Grout gap (mm)' : 'Gap (mm)' }}
+              <input type="number" min="0" max="10" step="0.5" formControlName="groutMm" />
+            </label>
+          }
           <label>
             Grout colour
             <select formControlName="groutColor">

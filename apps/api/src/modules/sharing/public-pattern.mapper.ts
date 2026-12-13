@@ -8,7 +8,7 @@ import type {
   PublicPattern,
   PublicPatternMeta,
 } from '@hobbygrid/types';
-import { sharedPatternAllowsCopy } from '@hobbygrid/types';
+import { MOSAIC_MATERIAL_VALUES, sharedPatternAllowsCopy } from '@hobbygrid/types';
 
 import { buildPatternPreview } from './pattern-preview';
 
@@ -51,6 +51,10 @@ export function toPublicMeta(meta: unknown): PublicPatternMeta {
   if (typeof m.boardPegs === 'number') out.boardPegs = m.boardPegs;
   if (Array.isArray(m.backstitches)) out.backstitches = m.backstitches;
   if (Array.isArray(m.partialStitches)) out.partialStitches = m.partialStitches;
+  if (typeof m.mosaicMaterial === 'string' && MOSAIC_MATERIAL_VALUES.includes(m.mosaicMaterial)) {
+    out.mosaicMaterial = m.mosaicMaterial;
+  }
+  if (typeof m.tileSizeMm === 'number') out.tileSizeMm = m.tileSizeMm;
   return out;
 }
 

@@ -1,4 +1,11 @@
-import type { GroutColor, PatternMeta } from '@hobbygrid/types';
+import type { GroutColor, MosaicMaterial, PatternMeta } from '@hobbygrid/types';
+
+import {
+  CUBE_FACE_SIDE,
+  DEFAULT_BASEPLATE_STUDS,
+  MOSAIC_MATERIALS,
+  STICKY_NOTES_PER_PAD,
+} from './mosaic-materials';
 
 /**
  * Square-tile mosaics (glass or ceramic tesserae): sizes, grout, spare tiles,
@@ -49,17 +56,101 @@ export const TILES_PER_SHEET_SIDE: Readonly<Record<number, number>> = {
 /** The nominal sheet side the table above is built on, in mm. */
 export const TILE_SHEET_SIDE_MM = 300;
 
-/** A mosaic pattern's tile size, grout gap and grout colour, with defaults filled in. */
-export function mosaicSettings(meta: Pick<PatternMeta, 'tileSizeMm' | 'groutMm' | 'groutColor'>): {
+export interface MosaicSettings {
+  /** What the pieces are (#59): glass tiles unless the pattern says otherwise. */
+  material: MosaicMaterial;
+  /** Side of one piece in mm (a tile, a brick stud, a cube square, a sticky note). */
   tileSizeMm: number;
+  /** Gap between pieces in mm (grout for tiles; none for bricks and cubes). */
   groutMm: number;
   groutColor: GroutColor;
-} {
+  /**
+   * Pieces along one side of a building section: a tile sheet, a baseplate,
+   * a cube's face; null when pieces go up one by one (sticky notes).
+   */
+  sectionSide: number | null;
+}
+
+type MosaicMeta = Pick<
+  PatternMeta,
+  'tileSizeMm' | 'groutMm' | 'groutColor' | 'mosaicMaterial' | 'baseplateStuds'
+>;
+
+/**
+ * A mosaic pattern's material, piece size, gap, grout colour and section
+ * size, with defaults filled in. Sizes and gaps the material doesn't allow
+ * (a brick is always 8 mm, a cube never has grout) are replaced by its own.
+ */
+export function mosaicSettings(meta: Partial<MosaicMeta>): MosaicSettings {
+  const material = MOSAIC_MATERIALS[meta.mosaicMaterial ?? 'tile'] ?? MOSAIC_MATERIALS.tile;
+  const tileSizeMm =
+    meta.tileSizeMm && material.sizesMm.includes(meta.tileSizeMm)
+      ? meta.tileSizeMm
+      : material.id === 'tile' && meta.tileSizeMm && meta.tileSizeMm > 0
+        ? meta.tileSizeMm
+        : material.defaultSizeMm;
+  const groutMm =
+    material.gapAdjustable && meta.groutMm !== undefined && meta.groutMm >= 0
+      ? meta.groutMm
+      : material.defaultGapMm;
   return {
-    tileSizeMm: meta.tileSizeMm && meta.tileSizeMm > 0 ? meta.tileSizeMm : DEFAULT_TILE_SIZE_MM,
-    groutMm: meta.groutMm !== undefined && meta.groutMm >= 0 ? meta.groutMm : DEFAULT_GROUT_MM,
+    material: material.id,
+    tileSizeMm,
+    groutMm,
     groutColor: meta.groutColor ?? DEFAULT_GROUT_COLOR,
+    sectionSide: sectionSideFor(material.id, tileSizeMm, meta.baseplateStuds),
   };
+}
+
+function sectionSideFor(
+  material: MosaicMaterial,
+  tileSizeMm: number,
+  baseplateStuds: number | undefined,
+): number | null {
+  switch (material) {
+    case 'tile':
+      return tilesPerSheetSide(tileSizeMm);
+    case 'brick':
+      return baseplateStuds && baseplateStuds > 0 ? baseplateStuds : DEFAULT_BASEPLATE_STUDS;
+    case 'cube':
+      return CUBE_FACE_SIDE;
+    default:
+      return null;
+  }
+}
+
+/** Pieces to buy of one colour: the count plus the material's spare share, rounded up. */
+export function mosaicPiecesWithSpare(count: number, settings: MosaicSettings): number {
+  if (count <= 0) return 0;
+  const spare = MOSAIC_MATERIALS[settings.material].spareFraction;
+  // The epsilon keeps float noise (100 * 1.1 = 110.00000000000001) from adding a piece.
+  return Math.ceil(count * (1 + spare) - 1e-9);
+}
+
+/**
+ * What to buy of one colour, in the material's unit: whole tile sheets,
+ * loose pieces (bricks, cube squares), or pads of sticky notes.
+ */
+export function mosaicUnitsToBuy(count: number, settings: MosaicSettings): number {
+  if (count <= 0) return 0;
+  switch (MOSAIC_MATERIALS[settings.material].buy.unit) {
+    case 'sheet':
+      return tileSheetsNeeded(count, settings.tileSizeMm);
+    case 'pad':
+      return Math.ceil(count / STICKY_NOTES_PER_PAD);
+    default:
+      return mosaicPiecesWithSpare(count, settings);
+  }
+}
+
+/** Sections (tile sheets, baseplates, cubes) the whole design needs, or null without sections. */
+export function mosaicSectionsNeeded(
+  width: number,
+  height: number,
+  settings: MosaicSettings,
+): number | null {
+  if (!settings.sectionSide) return null;
+  return Math.ceil(width / settings.sectionSide) * Math.ceil(height / settings.sectionSide);
 }
 
 /** Tiles along one side of a sheet of this tile size. */

@@ -68,7 +68,12 @@ export class ConversionsService {
         ? { filetThreshold: dto.filetThreshold }
         : {}),
       ...(craftProfile(dto.targetType).sizing === 'tile-size'
-        ? { tileSizeMm: dto.tileSizeMm, groutMm: dto.groutMm }
+        ? {
+            tileSizeMm: dto.tileSizeMm,
+            groutMm: dto.groutMm,
+            mosaicMaterial: dto.mosaicMaterial,
+            baseplateStuds: dto.baseplateStuds,
+          }
         : {}),
       ...(craftProfile(dto.targetType).sizing === 'quilt-square'
         ? { quiltSquareIn: dto.quiltSquareIn }

@@ -2,7 +2,7 @@ import type { Backstitch } from '../models/backstitch';
 import type { EncodedRow } from '../models/grid';
 import type { PaletteEntry } from '../models/palette.model';
 import type { PartialStitch } from '../models/partial-stitch';
-import type { PatternType } from '../models/pattern.model';
+import type { PatternType, MosaicMaterial } from '../models/pattern.model';
 
 /** Licences a pattern can be published to the gallery under. */
 export type GalleryLicence = 'cc_by_4' | 'cc_by_nc_4' | 'cc0' | 'all_rights_reserved';
@@ -137,6 +137,9 @@ export interface PublicPatternMeta {
   boardPegs?: number;
   backstitches?: Backstitch[];
   partialStitches?: PartialStitch[];
+  /** Mosaics: what the pieces are and their size, so the colour key counts the right things. */
+  mosaicMaterial?: MosaicMaterial;
+  tileSizeMm?: number;
 }
 
 /** A small, downsampled picture of a pattern for gallery cards. */

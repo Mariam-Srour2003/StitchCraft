@@ -71,6 +71,7 @@ export class ConversionsProcessor extends WorkerHost {
       pixelArt: params.pixelArt,
       subjectWeighting: params.subjectWeighting,
       filetThreshold: params.filetThreshold,
+      mosaicMaterial: params.mosaicMaterial,
     });
 
     await job.updateProgress(85);

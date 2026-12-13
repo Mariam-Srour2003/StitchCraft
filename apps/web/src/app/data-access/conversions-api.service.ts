@@ -18,6 +18,8 @@ export type CreateConversionParams = AnalyzeImageParams & {
   tileSizeMm?: number;
   groutMm?: number;
   quiltSquareIn?: number;
+  /** Building-brick mosaics: studs along one side of the baseplate. */
+  baseplateStuds?: number;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -36,6 +38,8 @@ export class ConversionsApiService {
     if (params.groutMm !== undefined) formData.append('groutMm', String(params.groutMm));
     if (params.quiltSquareIn !== undefined)
       formData.append('quiltSquareIn', String(params.quiltSquareIn));
+    if (params.baseplateStuds !== undefined)
+      formData.append('baseplateStuds', String(params.baseplateStuds));
     // HttpClient sets the multipart Content-Type (with boundary) automatically for a FormData body.
     return this.api.post<{ jobId: string }>('/conversions', formData);
   }
@@ -101,5 +105,6 @@ function imageForm(file: Blob, fileName: string, params: AnalyzeImageParams): Fo
     formData.append('filetThreshold', String(params.filetThreshold));
   }
   if (params.boardShape !== undefined) formData.append('boardShape', params.boardShape);
+  if (params.mosaicMaterial !== undefined) formData.append('mosaicMaterial', params.mosaicMaterial);
   return formData;
 }

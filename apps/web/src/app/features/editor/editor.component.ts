@@ -19,9 +19,13 @@ import {
   CraftProfile,
   craftProfile,
   floatCheck,
+  MOSAIC_MATERIALS,
+  mosaicSettings,
+  wordChartLayoutFor,
 } from '@hobbygrid/color';
 import {
   backstitchLength,
+  BeadCatalogue,
   BoardPaper,
   catalogueLabel,
   ConfettiBlock,
@@ -38,7 +42,14 @@ import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { ExportApiService } from '@app/data-access/export-api.service';
 import { EditorAction, resolveShortcut, SHORTCUTS } from '@app/domain/editor/shortcuts';
+import {
+  PIXEL_ART_SCALES,
+  pixelArtFileName,
+  pixelArtImage,
+  type PixelArtScale,
+} from '@app/domain/export/pixel-art';
 import { defaultPaperForLocale, PRINT_PAPER_OPTIONS } from '@app/domain/export/print-paper';
+import { encodePng } from '@app/core/browser/image-io';
 import type { EditorTool } from '@app/domain/editor/tools';
 import { isLineTool, isPartialTool } from '@app/domain/editor/tools';
 import { measureText, SUPPORTED_CHARACTERS } from '@app/domain/grid/pixel-font';
@@ -181,6 +192,7 @@ const PAST_PARTICIPLE: Record<CraftProfile['verb'], string> = {
   place: 'placed',
   knit: 'knitted',
   crochet: 'crocheted',
+  knot: 'knotted',
 };
 
 @Component({
@@ -254,6 +266,10 @@ export class EditorComponent {
   protected readonly symmetryOptions = SYMMETRY_OPTIONS;
   protected readonly workModeOptions = WORK_MODE_OPTIONS;
   protected readonly paperOptions = PRINT_PAPER_OPTIONS;
+  /** Pixel art PNG (#59): 1, 4 or 8 image pixels per square. */
+  protected readonly pixelArtScales = PIXEL_ART_SCALES;
+  protected readonly pixelArtScale = signal<PixelArtScale>('1');
+  protected readonly downloadingPixels = signal(false);
   protected readonly knitMethodOptions = KNIT_METHOD_OPTIONS;
   protected readonly shortcuts = SHORTCUTS;
   /** The font's non-alphanumeric characters, listed as a hint under the lettering box. */
@@ -275,6 +291,10 @@ export class EditorComponent {
 
   /** Square grid, or bead weaving's staggered peyote/brick lattice. */
   protected readonly lattice = computed(() => patternLattice(this.store.type(), this.store.meta()));
+  /** Peyote, brick or loom word chart; null for crafts without one. */
+  protected readonly wordChartLayout = computed(() =>
+    wordChartLayoutFor(this.store.type(), this.store.meta()),
+  );
   /**
    * Beads on a staggered lattice: no grid corners for backstitch lines, and
    * a quarter turn would swap peyote for brick, so those tools are hidden.
@@ -433,6 +453,23 @@ export class EditorComponent {
   protected readonly beadCatalogue = computed(() =>
     usesBeads(this.store.type()) ? beadCatalogueFor(this.store.meta()) : null,
   );
+  /**
+   * Building bricks, puzzle cubes and sticky notes only come in their own
+   * colours (#59): the colour search offers those instead of DMC threads.
+   */
+  protected readonly mosaicCatalogue = computed<BeadCatalogue | null>(() => {
+    if (craftProfile(this.store.type()).sizing !== 'tile-size') return null;
+    const settings = mosaicSettings(this.store.meta());
+    const material = MOSAIC_MATERIALS[settings.material];
+    if (!material.colors) return null;
+    return {
+      id: `mosaic-${material.id}`,
+      brand: material.colors[0]?.brand ?? material.label,
+      line: material.label,
+      beadSizeMm: settings.tileSizeMm,
+      colors: [...material.colors],
+    };
+  });
 
   // ---- Switch bead brand ------------------------------------------------------
 
@@ -716,6 +753,35 @@ export class EditorComponent {
 
   save(): void {
     this.store.save();
+  }
+
+  /**
+   * Downloads the chart as pixel art (#59): one block of colour per square,
+   * empty squares transparent, made here in the browser - no server export.
+   */
+  async downloadPixelArt(): Promise<void> {
+    const width = this.store.width();
+    const height = this.store.height();
+    if (width <= 0 || height <= 0) return;
+    this.downloadingPixels.set(true);
+    try {
+      const image = pixelArtImage(
+        this.store.grid(),
+        width,
+        height,
+        this.store.palette(),
+        Number(this.pixelArtScale()),
+      );
+      const blob = await encodePng(image);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = pixelArtFileName(this.store.name(), image.width / width);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } finally {
+      this.downloadingPixels.set(false);
+    }
   }
 
   async exportPattern(): Promise<void> {

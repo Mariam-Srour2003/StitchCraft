@@ -35,6 +35,10 @@ import {
   DEFAULT_TILE_SIZE_MM,
   defaultColorCount,
   formatInches,
+  BASEPLATE_SIZES,
+  DEFAULT_BASEPLATE_STUDS,
+  MOSAIC_MATERIAL_OPTIONS,
+  MOSAIC_MATERIALS,
   MOSAIC_TILE_SIZES_MM,
   QUILT_SQUARE_SIZES_IN,
 } from '@hobbygrid/color';
@@ -55,6 +59,7 @@ import {
   PatternType,
   RelativeBox,
   VisionAdvice,
+  MosaicMaterial,
 } from '@hobbygrid/types';
 
 import { encodeJpeg, encodePng, loadImageFile } from '@app/core/browser/image-io';
@@ -238,6 +243,9 @@ export class ConverterComponent {
   protected readonly ditherOptions = DITHER_OPTIONS;
   protected readonly beadLineOptions = BEAD_LINE_OPTIONS;
   protected readonly tileSizeOptions = TILE_SIZE_OPTIONS;
+  /** Mosaic materials: tiles, building bricks, puzzle cubes, sticky notes (#59). */
+  protected readonly mosaicMaterialOptions = MOSAIC_MATERIAL_OPTIONS;
+  protected readonly baseplateOptions = BASEPLATE_SIZES;
   protected readonly quiltSquareOptions = QUILT_SQUARE_OPTIONS;
   protected readonly cropShapeOptions = CROP_SHAPE_OPTIONS;
   protected readonly previewOptions = PREVIEW_OPTIONS;
@@ -365,6 +373,10 @@ export class ConverterComponent {
   /** Mosaics: tile side and grout gap in mm. */
   protected readonly tileSizeMm = signal(DEFAULT_TILE_SIZE_MM);
   protected readonly groutMm = signal(DEFAULT_GROUT_MM);
+  /** Mosaics: what the pieces are, and (bricks) the baseplate size in studs. */
+  protected readonly mosaicMaterial = signal<MosaicMaterial>('tile');
+  protected readonly baseplateStuds = signal(DEFAULT_BASEPLATE_STUDS);
+  protected readonly mosaicMaterialSpec = computed(() => MOSAIC_MATERIALS[this.mosaicMaterial()]);
   /** Pixel quilts: finished square side in inches. */
   protected readonly quiltSquareIn = signal(DEFAULT_QUILT_SQUARE_IN);
   /** How the chosen craft is sized: tile pickers for mosaics, square sizes for quilts. */
@@ -684,6 +696,23 @@ export class ConverterComponent {
 
   setTileSize(mm: number): void {
     this.tileSizeMm.set(mm);
+  }
+
+  /**
+   * Bricks, puzzle cubes and sticky notes have their own piece size, gap and
+   * colours, so changing the material resets those and re-checks the photo.
+   */
+  setMosaicMaterial(material: MosaicMaterial): void {
+    const spec = MOSAIC_MATERIALS[material];
+    if (!spec) return;
+    this.mosaicMaterial.set(material);
+    this.tileSizeMm.set(spec.defaultSizeMm);
+    this.groutMm.set(spec.defaultGapMm);
+    this.requestAnalysis();
+  }
+
+  setBaseplateStuds(studs: number): void {
+    if (BASEPLATE_SIZES.includes(studs)) this.baseplateStuds.set(studs);
   }
 
   setGrout(mm: number): void {
@@ -1014,6 +1043,7 @@ export class ConverterComponent {
           ...this.conversionParams(),
           tileSizeMm: this.tileSizeMm(),
           groutMm: this.groutMm(),
+          ...(this.mosaicMaterial() === 'brick' ? { baseplateStuds: this.baseplateStuds() } : {}),
         };
       case 'quilt-square':
         return { ...this.conversionParams(), quiltSquareIn: this.quiltSquareIn() };
@@ -1045,6 +1075,10 @@ export class ConverterComponent {
         : {}),
       // square boards send nothing, exactly as before pegboard shapes existed
       ...(this.shapedBoard() ? { boardShape: this.chosenBoard() ?? undefined } : {}),
+      // Tiles send nothing either; other mosaic materials have their own colours (#59).
+      ...(this.sizing() === 'tile-size' && this.mosaicMaterial() !== 'tile'
+        ? { mosaicMaterial: this.mosaicMaterial() }
+        : {}),
     };
   }
 

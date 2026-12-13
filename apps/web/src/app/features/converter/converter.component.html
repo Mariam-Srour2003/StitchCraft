@@ -209,8 +209,9 @@
                 ariaLabel="Stitch"
               />
               <small class="converter-page__hint"
-                >Peyote staggers columns by half a bead; brick staggers rows. The photo is sampled
-                on that lattice with Delica-shaped beads, so it isn't stretched.</small
+                >Peyote staggers columns by half a bead; brick staggers rows; loom keeps a plain
+                grid with the beads side by side. The photo is sampled on that lattice with
+                Delica-shaped beads, so it isn't stretched.</small
               >
             </div>
           }
@@ -306,31 +307,65 @@
           }
 
           @if (sizing() === 'tile-size') {
+            <label class="converter-page__field">
+              <span>Made of</span>
+              <select
+                class="converter-page__select"
+                data-testid="mosaic-material"
+                (change)="setMosaicMaterial($any($event.target).value)"
+              >
+                @for (option of mosaicMaterialOptions; track option.id) {
+                  <option [value]="option.id" [selected]="option.id === mosaicMaterial()">
+                    {{ option.label }}
+                  </option>
+                }
+              </select>
+              <small class="converter-page__hint">{{ mosaicMaterialSpec().colorNote }}</small>
+            </label>
             <div class="converter-page__dimensions">
-              <label class="converter-page__field">
-                <span>Tile size</span>
-                <select
-                  class="converter-page__select"
-                  (change)="setTileSize(+$any($event.target).value)"
-                >
-                  @for (size of tileSizeOptions; track size.value) {
-                    <option [value]="size.value" [selected]="size.value === tileSizeMm()">
-                      {{ size.label }}
-                    </option>
-                  }
-                </select>
-              </label>
-              <label class="converter-page__field">
-                <span>Grout gap (mm)</span>
-                <input
-                  type="number"
-                  min="0"
-                  max="10"
-                  step="0.5"
-                  [value]="groutMm()"
-                  (change)="setGrout(+$any($event.target).value)"
-                />
-              </label>
+              @if (mosaicMaterial() === 'tile') {
+                <label class="converter-page__field">
+                  <span>Tile size</span>
+                  <select
+                    class="converter-page__select"
+                    (change)="setTileSize(+$any($event.target).value)"
+                  >
+                    @for (size of tileSizeOptions; track size.value) {
+                      <option [value]="size.value" [selected]="size.value === tileSizeMm()">
+                        {{ size.label }}
+                      </option>
+                    }
+                  </select>
+                </label>
+              } @else if (mosaicMaterial() === 'brick') {
+                <label class="converter-page__field">
+                  <span>Baseplate</span>
+                  <select
+                    class="converter-page__select"
+                    data-testid="baseplate"
+                    (change)="setBaseplateStuds(+$any($event.target).value)"
+                  >
+                    @for (studs of baseplateOptions; track studs) {
+                      <option [value]="studs" [selected]="studs === baseplateStuds()">
+                        {{ studs }} × {{ studs }} studs
+                      </option>
+                    }
+                  </select>
+                </label>
+              }
+              @if (mosaicMaterialSpec().gapAdjustable) {
+                <label class="converter-page__field">
+                  <span>{{ mosaicMaterial() === 'tile' ? 'Grout gap (mm)' : 'Gap (mm)' }}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="10"
+                    step="0.5"
+                    [value]="groutMm()"
+                    (change)="setGrout(+$any($event.target).value)"
+                  />
+                </label>
+              }
             </div>
           } @else if (sizing() === 'quilt-square') {
             <label class="converter-page__field">

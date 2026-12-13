@@ -1,8 +1,9 @@
-import type { PatternType } from '@hobbygrid/types';
+import type { MosaicMaterial, PatternMeta, PatternType } from '@hobbygrid/types';
 
 import { canvasMesh, craftProfile, type MaterialColumnLabel } from '../crafts/craft-profiles';
 import { DEFAULT_QUILT_SQUARE_IN, formatYards, quiltYardsNeeded } from '../crafts/pixel-quilt';
-import { DEFAULT_TILE_SIZE_MM, tileSheetsNeeded } from '../crafts/tile-mosaic';
+import { MOSAIC_MATERIALS, mosaicMaterialOf } from '../crafts/mosaic-materials';
+import { DEFAULT_TILE_SIZE_MM, mosaicSettings, mosaicUnitsToBuy } from '../crafts/tile-mosaic';
 
 /**
  * Shopping-quantity estimates: how many skeins of floss (cross-stitch) or bags
@@ -132,7 +133,7 @@ export function seedBeadGrams(beadCount: number, beadsPerGram: number, spareFrac
 export interface MaterialEstimate {
   /** Whole units, except yards, which are multiples of 1/8. */
   quantity: number;
-  unit: 'skein' | 'bag' | 'pack' | 'yard' | 'gram' | 'sheet';
+  unit: 'skein' | 'bag' | 'pack' | 'yard' | 'gram' | 'sheet' | 'piece' | 'pad';
 }
 
 /**
@@ -152,6 +153,8 @@ export function estimateMaterial(
     partialStitches?: number;
     /** Tile mosaics: tile side in mm, which sets tiles per sheet. */
     tileSizeMm?: number;
+    /** Mosaics: what the pieces are (#59), which sets how they are bought. */
+    mosaicMaterial?: MosaicMaterial;
     /** Pixel quilts: finished square side in inches. */
     quiltSquareIn?: number;
   } = {},
@@ -172,8 +175,15 @@ export function estimateMaterial(
   if (unit === 'bag') return { quantity: drillBagsNeeded(count), unit: 'bag' };
   if (unit === 'pack') return { quantity: beadPacksNeeded(count), unit: 'pack' };
   if (unit === 'sheet') {
-    const tileSize = options.tileSizeMm ?? DEFAULT_TILE_SIZE_MM;
-    return { quantity: tileSheetsNeeded(count, tileSize), unit: 'sheet' };
+    // Tiles come in sheets; building bricks and cube squares loose; sticky notes in pads.
+    const settings = mosaicSettings({
+      tileSizeMm: options.tileSizeMm ?? DEFAULT_TILE_SIZE_MM,
+      mosaicMaterial: options.mosaicMaterial,
+    });
+    return {
+      quantity: mosaicUnitsToBuy(count, settings),
+      unit: MOSAIC_MATERIALS[settings.material].buy.unit,
+    };
   }
   if (unit === 'yard') {
     const square = options.quiltSquareIn ?? DEFAULT_QUILT_SQUARE_IN;
@@ -210,8 +220,16 @@ export function formatMaterialQuantity(estimate: MaterialEstimate): string {
   return estimate.unit === 'yard' ? formatYards(estimate.quantity) : String(estimate.quantity);
 }
 
-/** Column header for shopping quantities by pattern type; null when the type isn't bought by count. */
-export function materialColumnLabel(type: PatternType): MaterialColumnLabel | null {
+/**
+ * Column header for shopping quantities by pattern type; null when the type
+ * isn't bought by count. Mosaics name what their material is bought as
+ * ("Tile sheets", "1 x 1 plates", "Pads of 100").
+ */
+export function materialColumnLabel(
+  type: PatternType,
+  meta?: Pick<PatternMeta, 'mosaicMaterial'>,
+): MaterialColumnLabel | string | null {
+  if (craftProfile(type).sizing === 'tile-size') return mosaicMaterialOf(meta).buy.label;
   return craftProfile(type).shopping.columnLabel;
 }
 

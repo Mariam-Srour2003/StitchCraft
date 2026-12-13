@@ -11,7 +11,12 @@ import {
   seedBeadGrams,
   formatInches,
   formatYards,
+  MOSAIC_MATERIALS,
+  mosaicPiecesWithSpare,
   mosaicSettings,
+  type MosaicSettings,
+  mosaicUnitsToBuy,
+  STICKY_NOTES_PER_PAD,
   quiltCutting,
   quiltSquareFor,
   MATERIAL_BRAND_LABELS,
@@ -52,6 +57,8 @@ export interface ShoppingLine {
   detail?: string;
   /** Mosaics and quilts: the tile or finished square size, e.g. "20 mm" or 2". */
   sizeLabel?: string;
+  /** Mosaics: what `needed` counts, singular and plural: sheet(s), plate(s), pad(s) (#59). */
+  neededUnit?: [string, string];
   owned: number;
   toBuy: number;
   /** Which selected patterns use it. */
@@ -109,6 +116,8 @@ interface Accumulator {
   spareFraction?: number;
   /** Tile size (mm) for tiles, finished square (in) for fabric. */
   size: number;
+  /** Mosaics: material, size and section of the pieces (#59). */
+  mosaic?: MosaicSettings;
   patterns: Set<string>;
   beadCatalogueId: string | null;
   unit: CraftProfile['shopping']['unit'];
@@ -179,9 +188,11 @@ export function buildShoppingList(
         : profile.sizing === 'quilt-square'
           ? quiltSquareFor(pattern.meta)
           : 0;
+    const mosaic = profile.sizing === 'tile-size' ? mosaicSettings(pattern.meta) : undefined;
+    // A red tile, a red brick and a red sticky note are different things to buy.
     const sizePrefix =
       profile.sizing === 'tile-size'
-        ? `${size} mm `
+        ? `${size} mm ${mosaic && mosaic.material !== 'tile' ? `${mosaic.material} ` : ''}`
         : profile.sizing === 'quilt-square'
           ? `${formatInches(size)}" `
           : '';
@@ -225,6 +236,7 @@ export function buildShoppingList(
           perUnit: shopping.perUnit,
           spareFraction: shopping.spareFraction,
           size,
+          mosaic,
           patterns: new Set<string>(),
           beadCatalogueId: beadCatalogue?.id ?? null,
         } satisfies Accumulator);
@@ -267,7 +279,9 @@ export function buildShoppingList(
       case 'rug-yarn':
         return latchHookPacksNeeded(acc.count);
       case 'tile':
-        return tileSheetsNeeded(acc.count, acc.size);
+        return acc.mosaic
+          ? mosaicUnitsToBuy(acc.count, acc.mosaic)
+          : tileSheetsNeeded(acc.count, acc.size);
       case 'fabric':
         return quiltCutting(acc.count, acc.size).yards;
       default:
@@ -275,8 +289,7 @@ export function buildShoppingList(
     }
   };
   const detailFor = (kind: Kind, acc: Accumulator): string | undefined => {
-    if (kind === 'tile')
-      return `${tilesWithSpare(acc.count)} tiles with 10% spare; sheets of ${tilesPerSheet(acc.size)}`;
+    if (kind === 'tile') return mosaicDetail(acc);
     if (kind === 'fabric') return cuttingText(quiltCutting(acc.count, acc.size));
     return undefined;
   };
@@ -301,7 +314,9 @@ export function buildShoppingList(
           patterns: [...acc.patterns],
           beadCatalogueId: acc.beadCatalogueId,
           ...(detail ? { detail } : {}),
-          ...(kind === 'tile' ? { sizeLabel: `${acc.size} mm` } : {}),
+          ...(kind === 'tile'
+            ? { sizeLabel: mosaicSizeLabel(acc), neededUnit: mosaicBuyUnit(acc) }
+            : {}),
           ...(kind === 'fabric' ? { sizeLabel: `${formatInches(acc.size)}"` } : {}),
           unit: acc.unit,
           shopItem: acc.shopItem,
@@ -365,11 +380,13 @@ export function shoppingListText(list: ShoppingList): string {
   }
 
   if (list.tiles.length) {
-    lines.push('Mosaic tiles (DMC colours as a reference; 10% spare included):');
-    for (const l of list.tiles)
+    lines.push('Mosaic pieces (spare included where the material needs it):');
+    for (const l of list.tiles) {
+      const [one, many] = l.neededUnit ?? ['sheet', 'sheets'];
       lines.push(
-        `- ${l.sizeLabel} ${colourCode(l)} ${l.label} × ${l.needed} ${l.needed === 1 ? 'sheet' : 'sheets'}`,
+        `- ${l.sizeLabel} ${colourCode(l)} ${l.label} × ${l.needed} ${l.needed === 1 ? one : many}`,
       );
+    }
   }
   if (list.fabric.length) {
     lines.push('Quilt fabric (DMC colours as a reference):');
@@ -441,4 +458,34 @@ export function orderListText(
     );
   }
   return lines.length ? lines.join('\n') + '\n' : '';
+}
+
+/** "20 mm" for tiles; "8 mm building bricks" etc. for the other mosaic materials (#59). */
+function mosaicSizeLabel(acc: Accumulator): string {
+  const material = acc.mosaic?.material ?? 'tile';
+  return material === 'tile'
+    ? `${acc.size} mm`
+    : `${acc.size} mm ${MOSAIC_MATERIALS[material].label.toLowerCase()}`;
+}
+
+/** How a mosaic colour is bought: sheets with spare for tiles, loose pieces or pads otherwise. */
+function mosaicDetail(acc: Accumulator): string {
+  const settings = acc.mosaic;
+  if (!settings || settings.material === 'tile') {
+    return `${tilesWithSpare(acc.count)} tiles with 10% spare; sheets of ${tilesPerSheet(acc.size)}`;
+  }
+  const material = MOSAIC_MATERIALS[settings.material];
+  if (material.buy.unit === 'pad')
+    return `${acc.count} ${material.piece.many}; pads of ${STICKY_NOTES_PER_PAD}`;
+  return material.spareFraction > 0
+    ? `${mosaicPiecesWithSpare(acc.count, settings)} ${material.piece.many} with ${Math.round(material.spareFraction * 100)}% spare`
+    : `${acc.count} ${material.piece.many}`;
+}
+
+/** What a mosaic line's "needed" counts. */
+function mosaicBuyUnit(acc: Accumulator): [string, string] {
+  const material = MOSAIC_MATERIALS[acc.mosaic?.material ?? 'tile'];
+  if (material.buy.unit === 'sheet') return ['sheet', 'sheets'];
+  if (material.buy.unit === 'pad') return ['pad', 'pads'];
+  return [material.piece.one, material.piece.many];
 }

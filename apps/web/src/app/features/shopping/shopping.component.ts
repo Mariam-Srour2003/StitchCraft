@@ -120,7 +120,10 @@ export class ShoppingComponent {
     bags: this.list().drills.reduce((sum, l) => sum + l.needed, 0),
     packs: this.list().beads.reduce((sum, l) => sum + l.needed, 0),
     grams: this.list().seedBeads.reduce((sum, l) => sum + l.needed, 0),
-    sheets: this.list().tiles.reduce((sum, l) => sum + l.needed, 0),
+    // Only glass tiles come in sheets; bricks, cube squares and sticky notes are counted on their lines.
+    sheets: this.list()
+      .tiles.filter((l) => (l.neededUnit?.[0] ?? 'sheet') === 'sheet')
+      .reduce((sum, l) => sum + l.needed, 0),
     yards: formatYards(this.list().fabric.reduce((sum, l) => sum + l.needed, 0)),
   }));
 

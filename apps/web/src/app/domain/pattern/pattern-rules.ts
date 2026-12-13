@@ -16,7 +16,6 @@ import {
   mosaicSettings,
   quiltSquareFor,
   seedBeadCellMm,
-  tilesPerSheetSide,
 } from '@hobbygrid/color';
 import type {
   BeadCatalogue,
@@ -27,6 +26,7 @@ import type {
   KnitMethod,
   PatternMeta,
   PatternType,
+  MosaicMaterial,
 } from '@hobbygrid/types';
 import {
   hasLatticeOutline,
@@ -110,9 +110,15 @@ export function boardPegsFor(meta: Pick<PatternMeta, 'beadCatalogueId' | 'boardP
   return meta.boardPegs ?? defaultBoardPegs(beadCatalogueFor(meta).beadSizeMm);
 }
 
-/** Tiles along one side of a mosaic pattern's tile sheet. */
-export function sheetSideFor(meta: Pick<PatternMeta, 'tileSizeMm'>): number {
-  return tilesPerSheetSide(mosaicSettings(meta).tileSizeMm);
+/**
+ * Pieces along one side of a mosaic's building section: a tile sheet, a
+ * baseplate, a puzzle cube's face (#59). Sticky notes have none, so their
+ * charts keep the usual 10-cell guides.
+ */
+export function sheetSideFor(
+  meta: Pick<PatternMeta, 'tileSizeMm' | 'mosaicMaterial' | 'baseplateStuds'>,
+): number {
+  return mosaicSettings(meta).sectionSide ?? 10;
 }
 
 /**
@@ -123,7 +129,10 @@ export function sheetSideFor(meta: Pick<PatternMeta, 'tileSizeMm'>): number {
  */
 export function boldLineInterval(
   type: PatternType,
-  meta: Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs' | 'tileSizeMm'>,
+  meta: Pick<
+    PatternMeta,
+    'beadCatalogueId' | 'boardPegs' | 'tileSizeMm' | 'mosaicMaterial' | 'baseplateStuds'
+  >,
 ): number {
   switch (craftProfile(type).boardGuides) {
     case 'pegboard':
@@ -141,7 +150,10 @@ export function boldLineInterval(
  */
 export function boardSideFor(
   type: PatternType,
-  meta: Pick<PatternMeta, 'beadCatalogueId' | 'boardPegs' | 'tileSizeMm'>,
+  meta: Pick<
+    PatternMeta,
+    'beadCatalogueId' | 'boardPegs' | 'tileSizeMm' | 'mosaicMaterial' | 'baseplateStuds'
+  >,
 ): number | null {
   return craftProfile(type).boardGuides ? boldLineInterval(type, meta) : null;
 }
@@ -158,7 +170,7 @@ export interface TileStyle {
  */
 export function tileStyleFor(
   type: PatternType,
-  meta: Pick<PatternMeta, 'tileSizeMm' | 'groutMm' | 'groutColor'>,
+  meta: Pick<PatternMeta, 'tileSizeMm' | 'groutMm' | 'groutColor' | 'mosaicMaterial'>,
   groutColor?: GroutColor,
 ): TileStyle | null {
   if (craftProfile(type).sizing !== 'tile-size') return null;
@@ -172,7 +184,7 @@ export function tileStyleFor(
 /** Grout gap in mm for the size readout (0 for crafts without grout). */
 export function groutMmFor(
   type: PatternType,
-  meta: Pick<PatternMeta, 'tileSizeMm' | 'groutMm'>,
+  meta: Pick<PatternMeta, 'tileSizeMm' | 'groutMm' | 'mosaicMaterial'>,
 ): number {
   return craftProfile(type).sizing === 'tile-size' ? mosaicSettings(meta).groutMm : 0;
 }
@@ -403,6 +415,8 @@ export interface CraftSizing {
   groutColor?: GroutColor;
   quiltSquareIn?: number;
   boardShape?: BoardShape;
+  mosaicMaterial?: MosaicMaterial;
+  baseplateStuds?: number;
 }
 
 /** The old name for CraftSizing (fuse beads came first). */
@@ -437,6 +451,8 @@ export function sizingMeta(
   | 'groutColor'
   | 'quiltSquareIn'
   | 'boardShape'
+  | 'mosaicMaterial'
+  | 'baseplateStuds'
 > {
   switch (craftProfile(type).sizing) {
     case 'gauge': {
@@ -452,8 +468,19 @@ export function sizingMeta(
       return { meshCount: canvasMesh(type, beads?.meshCount) ?? undefined };
     case 'seed-bead':
       return { beadStitch: craftStitch(type, beads?.beadStitch)?.id };
-    case 'tile-size':
-      return mosaicSettings(beads ?? {});
+    case 'tile-size': {
+      const settings = mosaicSettings(beads ?? {});
+      return {
+        tileSizeMm: settings.tileSizeMm,
+        groutMm: settings.groutMm,
+        groutColor: settings.groutColor,
+        // Tiles are the default; only other materials are written down (#59).
+        ...(settings.material !== 'tile' ? { mosaicMaterial: settings.material } : {}),
+        ...(settings.material === 'brick' && settings.sectionSide
+          ? { baseplateStuds: settings.sectionSide }
+          : {}),
+      };
+    }
     case 'quilt-square':
       return { quiltSquareIn: quiltSquareFor(beads ?? {}) };
     case 'drill-size':

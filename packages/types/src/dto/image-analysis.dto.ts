@@ -1,5 +1,5 @@
 import type { DitherMode } from '../models/conversion.model';
-import type { BeadStitch, BoardShape, PatternType } from '../models/pattern.model';
+import type { BeadStitch, BoardShape, PatternType, MosaicMaterial } from '../models/pattern.model';
 
 /** How much one finding matters for the finished piece. */
 export type AdviceSeverity = 'good' | 'info' | 'warning' | 'problem';
@@ -112,6 +112,8 @@ export interface AnalyzeImageParams {
   filetThreshold?: number;
   /** Fuse beads only: square, hexagon or round pegboard. */
   boardShape?: BoardShape;
+  /** Mosaics only: what the pieces are; bricks, cubes and sticky notes have fixed colours. */
+  mosaicMaterial?: MosaicMaterial;
 }
 
 /**

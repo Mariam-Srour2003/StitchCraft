@@ -16,6 +16,7 @@ import {
   DitherMode,
   DmcColor,
   ImageAnalysis,
+  MosaicMaterial,
   PatternType,
   SQUARE_LATTICE,
   TextDesign,
@@ -60,6 +61,8 @@ export interface ConvertImageOptions {
   subjectWeighting?: boolean;
   /** Two-level crafts (filet): brightness cut-off, 0-255; unset = automatic (Otsu). */
   filetThreshold?: number;
+  /** Mosaics only: bricks, puzzle cubes and sticky notes are matched to their own colours. */
+  mosaicMaterial?: MosaicMaterial;
 }
 
 @Injectable()

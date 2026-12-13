@@ -5,6 +5,7 @@ import {
   formatInches,
   formatYards,
   mosaicSettings,
+  MOSAIC_MATERIALS,
   piecingOrder,
   piecingRowText,
   quiltCutting,
@@ -12,7 +13,6 @@ import {
   sheetMap,
   type SheetSection,
   stripPiecingSavings,
-  tilesPerSheetSide,
 } from '@hobbygrid/color';
 import type { Pattern } from '@hobbygrid/types';
 
@@ -26,18 +26,34 @@ import type { Pattern } from '@hobbygrid/types';
 type Grid = readonly ArrayLike<number>[];
 
 export interface SheetGuide {
+  /** What one section is: "sheet", "baseplate" or "cube" (#59). */
+  section: { one: string; many: string };
+  /** What one piece is: "tile", "plate", "square". */
+  piece: { one: string; many: string };
   sheetSide: number;
   across: number;
   down: number;
-  sections: (SheetSection & { tiles: number })[];
+  sections: (SheetSection & {
+    tiles: number;
+    /**
+     * Puzzle cubes only: the face to turn the cube to, top row first, as the
+     * face colours' letters ("W W R"), so each cube can be set in turn.
+     */
+    face?: string[];
+  })[];
 }
 
 /** Mosaics: the design split into sheet-sized sections A1, A2 ..., with tiles in each. */
 export function sheetGuide(pattern: Pattern, grid: Grid): SheetGuide | null {
   if (!craftProfile(pattern.type).chartPages?.includes('sheet-map')) return null;
-  const side = tilesPerSheetSide(mosaicSettings(pattern.meta).tileSizeMm);
-  const map = sheetMap(pattern.width, pattern.height, side);
+  const settings = mosaicSettings(pattern.meta);
+  const material = MOSAIC_MATERIALS[settings.material];
+  // Sticky notes go up one by one: nothing to split the design into.
+  if (!settings.sectionSide || !material.section) return null;
+  const map = sheetMap(pattern.width, pattern.height, settings.sectionSide);
   return {
+    section: material.section,
+    piece: material.piece,
     sheetSide: map.sheetSide,
     across: map.across,
     down: map.down,
@@ -48,7 +64,18 @@ export function sheetGuide(pattern: Pattern, grid: Grid): SheetGuide | null {
           if ((grid[y]?.[x] ?? -1) >= 0) tiles++;
         }
       }
-      return { ...section, tiles };
+      const face =
+        settings.material === 'cube'
+          ? Array.from({ length: section.rows.to - section.rows.from + 1 }, (_, dy) =>
+              Array.from({ length: section.columns.to - section.columns.from + 1 }, (_, dx) => {
+                const cell =
+                  grid[section.rows.from - 1 + dy]?.[section.columns.from - 1 + dx] ?? -1;
+                const color = cell >= 0 ? pattern.palette[cell]?.color : undefined;
+                return color && 'code' in color && color.code ? color.code : '·';
+              }).join(' '),
+            )
+          : undefined;
+      return { ...section, tiles, ...(face ? { face } : {}) };
     }),
   };
 }

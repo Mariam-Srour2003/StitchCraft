@@ -10,6 +10,8 @@ import {
   DITHER_MODES,
   DitherMode,
   MAX_PATTERN_DIMENSION,
+  MOSAIC_MATERIAL_VALUES,
+  MosaicMaterial,
   PATTERN_TYPE_VALUES,
   PatternType,
 } from '@hobbygrid/types';
@@ -54,6 +56,11 @@ export class AnalyzeImageDto {
   @IsOptional()
   @IsIn(BEAD_CATALOGUE_IDS)
   beadCatalogueId?: string;
+
+  /** Mosaics: what the pieces are; bricks, cubes and sticky notes have fixed colours. */
+  @IsOptional()
+  @IsIn(MOSAIC_MATERIAL_VALUES)
+  mosaicMaterial?: MosaicMaterial;
 
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
