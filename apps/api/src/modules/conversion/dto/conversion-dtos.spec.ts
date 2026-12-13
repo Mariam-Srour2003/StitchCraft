@@ -162,3 +162,27 @@ describe('#33 knitting gauge', () => {
     });
   });
 });
+
+describe('CreateConversionDto mosaic piece sizes', () => {
+  const validate = (extra: Record<string, string>) =>
+    pipe.transform(
+      { projectId: 'proj-1', ...fields({ targetType: 'mosaic', ...extra }) },
+      { type: 'body', metatype: CreateConversionDto },
+    );
+
+  it.each([
+    ['tile', '20'],
+    ['brick', '8'],
+    ['cube', '19'],
+    ['sticky-note', '76'],
+    ['rhinestone', '3.9'],
+  ])('accepts the piece size the converter sends for %s', async (mosaicMaterial, tileSizeMm) => {
+    await expect(validate({ mosaicMaterial, tileSizeMm })).resolves.toMatchObject({
+      tileSizeMm: Number(tileSizeMm),
+    });
+  });
+
+  it('rejects a size no material has', async () => {
+    await expect(validate({ tileSizeMm: '13' })).rejects.toBeInstanceOf(BadRequestException);
+  });
+});

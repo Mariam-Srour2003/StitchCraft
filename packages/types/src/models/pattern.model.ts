@@ -59,12 +59,13 @@ export const BEAD_STITCH_VALUES: readonly BeadStitch[] = ['peyote', 'brick', 'lo
  * tile, a 1 x 1 building-brick plate on a baseplate, one square of a
  * puzzle cube's face, or one sticky note on a wall.
  */
-export type MosaicMaterial = 'tile' | 'brick' | 'cube' | 'sticky-note';
+export type MosaicMaterial = 'tile' | 'brick' | 'cube' | 'sticky-note' | 'rhinestone';
 export const MOSAIC_MATERIAL_VALUES: readonly MosaicMaterial[] = [
   'tile',
   'brick',
   'cube',
   'sticky-note',
+  'rhinestone',
 ];
 
 /** Grout colours a tile mosaic can be shown with. */

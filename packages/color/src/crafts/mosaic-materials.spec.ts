@@ -7,7 +7,10 @@ import {
   CUBE_COLORS,
   MOSAIC_MATERIAL_OPTIONS,
   MOSAIC_MATERIALS,
+  MOSAIC_PIECE_SIZES_MM,
   mosaicMaterialOf,
+  mosaicSizeLabel,
+  RHINESTONE_COLORS,
   STICKY_NOTE_COLORS,
 } from './mosaic-materials';
 import {
@@ -18,12 +21,13 @@ import {
 } from './tile-mosaic';
 
 describe('mosaic materials (#59)', () => {
-  it('offers tiles, building bricks, puzzle cubes and sticky notes, tiles first', () => {
+  it('offers tiles, building bricks, puzzle cubes, sticky notes and rhinestones, tiles first', () => {
     expect(MOSAIC_MATERIAL_OPTIONS.map((m) => m.id)).toEqual([
       'tile',
       'brick',
       'cube',
       'sticky-note',
+      'rhinestone',
     ]);
     expect(mosaicMaterialOf(undefined).id).toBe('tile');
     expect(mosaicMaterialOf({ mosaicMaterial: 'cube' }).id).toBe('cube');
@@ -128,5 +132,49 @@ describe('mosaic materials (#59)', () => {
       'Blue',
       'Green',
     ]);
+  });
+});
+
+describe('rhinestones (#59)', () => {
+  const settings = (meta = {}) => mosaicSettings({ mosaicMaterial: 'rhinestone', ...meta });
+
+  it('starts at SS16 with a 1 mm gap and offers SS6 to SS20', () => {
+    expect(settings()).toMatchObject({ tileSizeMm: 3.9, groutMm: 1, sectionSide: null });
+    expect(settings({ tileSizeMm: 4.7 }).tileSizeMm).toBe(4.7);
+    expect(settings({ tileSizeMm: 20 }).tileSizeMm).toBe(3.9);
+    const spec = MOSAIC_MATERIALS.rhinestone;
+    expect(spec.sizesMm.map((mm) => mosaicSizeLabel(spec, mm))).toEqual([
+      '2 mm (SS6)',
+      '2.8 mm (SS10)',
+      '3.9 mm (SS16)',
+      '4.7 mm (SS20)',
+    ]);
+    expect(mosaicSizeLabel(MOSAIC_MATERIALS.tile, 20)).toBe('20 mm');
+  });
+
+  it('buys whole gross (144) with 10% spare', () => {
+    expect(mosaicPiecesWithSpare(131, settings())).toBe(145);
+    expect(mosaicUnitsToBuy(131, settings())).toBe(2);
+    expect(mosaicUnitsToBuy(130, settings())).toBe(1);
+    expect(mosaicUnitsToBuy(0, settings())).toBe(0);
+  });
+
+  it('matches photos to the rhinestone colours only', () => {
+    expect(conversionCatalogue('mosaic', undefined, undefined, 'rhinestone')).toEqual(
+      RHINESTONE_COLORS,
+    );
+  });
+
+  it('still sells sticky notes by the pad of 100', () => {
+    expect(mosaicUnitsToBuy(101, mosaicSettings({ mosaicMaterial: 'sticky-note' }))).toBe(2);
+  });
+});
+
+describe('MOSAIC_PIECE_SIZES_MM', () => {
+  it("holds every material's piece sizes, so the API accepts bricks, cubes and notes too", () => {
+    for (const material of MOSAIC_MATERIAL_OPTIONS) {
+      for (const mm of material.sizesMm) expect(MOSAIC_PIECE_SIZES_MM).toContain(mm);
+    }
+    expect(MOSAIC_PIECE_SIZES_MM).toEqual(expect.arrayContaining([8, 19, 76, 3.9]));
   });
 });

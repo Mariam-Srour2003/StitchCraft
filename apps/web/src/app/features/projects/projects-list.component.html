@@ -200,6 +200,15 @@
                 }
               </select>
             </label>
+          } @else if (newPatternMosaic().sizesMm.length > 1) {
+            <label>
+              {{ newPatternMosaic().piece.one | titlecase }} size
+              <select formControlName="tileSizeMm" data-testid="new-piece-size">
+                @for (size of newPatternMosaic().sizesMm; track size) {
+                  <option [ngValue]="size">{{ mosaicSizeLabel(newPatternMosaic(), size) }}</option>
+                }
+              </select>
+            </label>
           } @else if (newPatternMosaic().id === 'brick') {
             <label>
               Baseplate

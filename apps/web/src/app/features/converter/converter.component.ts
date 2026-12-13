@@ -1,3 +1,4 @@
+import { TitleCasePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -38,6 +39,7 @@ import {
   BASEPLATE_SIZES,
   DEFAULT_BASEPLATE_STUDS,
   MOSAIC_MATERIAL_OPTIONS,
+  mosaicSizeLabel,
   MOSAIC_MATERIALS,
   MOSAIC_TILE_SIZES_MM,
   QUILT_SQUARE_SIZES_IN,
@@ -212,6 +214,7 @@ const clampDimension = (n: number) =>
   selector: 'sc-converter',
   standalone: true,
   imports: [
+    TitleCasePipe,
     Button,
     DescribeDesign,
     FileDrop,
@@ -246,6 +249,7 @@ export class ConverterComponent {
   protected readonly tileSizeOptions = TILE_SIZE_OPTIONS;
   /** Mosaic materials: tiles, building bricks, puzzle cubes, sticky notes (#59). */
   protected readonly mosaicMaterialOptions = MOSAIC_MATERIAL_OPTIONS;
+  protected readonly mosaicSizeLabel = mosaicSizeLabel;
   protected readonly baseplateOptions = BASEPLATE_SIZES;
   protected readonly quiltSquareOptions = QUILT_SQUARE_OPTIONS;
   protected readonly cropShapeOptions = CROP_SHAPE_OPTIONS;

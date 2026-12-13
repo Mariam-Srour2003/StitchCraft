@@ -391,6 +391,21 @@
                     }
                   </select>
                 </label>
+              } @else if (mosaicMaterialSpec().sizesMm.length > 1) {
+                <label class="converter-page__field">
+                  <span>{{ mosaicMaterialSpec().piece.one | titlecase }} size</span>
+                  <select
+                    class="converter-page__select"
+                    data-testid="piece-size"
+                    (change)="setTileSize(+$any($event.target).value)"
+                  >
+                    @for (size of mosaicMaterialSpec().sizesMm; track size) {
+                      <option [value]="size" [selected]="size === tileSizeMm()">
+                        {{ mosaicSizeLabel(mosaicMaterialSpec(), size) }}
+                      </option>
+                    }
+                  </select>
+                </label>
               } @else if (mosaicMaterial() === 'brick') {
                 <label class="converter-page__field">
                   <span>Baseplate</span>

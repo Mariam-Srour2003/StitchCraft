@@ -9,6 +9,7 @@ import {
   MOSAIC_MATERIALS,
   mosaicSettings,
   mosaicUnitsToBuy,
+  mosaicPiecesWithSpare,
   STICKY_NOTES_PER_PAD,
   piecingOrder,
   piecingRowText,
@@ -178,9 +179,11 @@ function drawSheetMap(doc: PdfDoc, pattern: Pattern, decoded: Int16Array[], coun
         ? `${count} tiles, ${tilesWithSpare(count)} with 10% spare = ${units} ${units === 1 ? 'sheet' : 'sheets'}`
         : material.buy.unit === 'pad'
           ? `${count} ${pieces} = ${units} ${units === 1 ? 'pad' : 'pads'} of ${STICKY_NOTES_PER_PAD}`
-          : material.spareFraction > 0
-            ? `${count} ${pieces}, ${units} with ${Math.round(material.spareFraction * 100)}% spare`
-            : `${count} ${pieces}`;
+          : material.buy.unit === 'pack'
+            ? `${count} ${pieces}, ${mosaicPiecesWithSpare(count, settings)} with ${Math.round(material.spareFraction * 100)}% spare = ${units} ${material.buy.label.toLowerCase()}`
+            : material.spareFraction > 0
+              ? `${count} ${pieces}, ${units} with ${Math.round(material.spareFraction * 100)}% spare`
+              : `${count} ${pieces}`;
     doc.text(`${colourName(pattern, index)}: ${text}`, { width: CONTENT_WIDTH });
   });
   noteDmcReference(doc, pattern);
