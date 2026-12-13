@@ -72,6 +72,8 @@ enum PatternType {
   crochet_filet
   mosaic
   pixel_quilt
+  plastic_canvas
+  friendship_bracelet
 }
 
 model Pattern {

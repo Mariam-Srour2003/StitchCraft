@@ -2,6 +2,7 @@ import type { KnitMethod, PatternType } from '@hobbygrid/types';
 
 import { c2cInstructions, filetInstructions } from '../crochet/crochet';
 import { colorLetter, rowInstructions } from '../knitting/colorwork';
+import { alphaInstructions } from './alpha-bracelet';
 import { craftProfile } from './craft-profiles';
 
 type GridRow = Int16Array | readonly number[];
@@ -79,6 +80,23 @@ export function writtenInstructions(
             `(${widest} tiles), then decrease.`,
           'Odd rows (↗) read their diagonal from bottom-left to top-right, even rows (↙) from ' +
             'top-right to bottom-left.',
+        ],
+        colorKey: true,
+        method: 'flat',
+        lines: lines.map((l) => ({ row: l.row, text: l.text, colors: l.runs.map((r) => r.color) })),
+      };
+    }
+    case 'knots': {
+      const lines = alphaInstructions(rows, label);
+      return {
+        heading: 'Row by row',
+        title: 'Alpha bracelet, row by row',
+        notes: [
+          `Row 1 is the top of the chart. Tie on ${width} base strings and one leading string ` +
+            'per colour. Each square is one knot of its colour around one base string.',
+          'Odd rows go left to right in forward knots (f); even rows come back right to left ' +
+            "in backward knots (b). To change colour, pick up that colour's leading string and " +
+            'carry the one you put down behind the base strings.',
         ],
         colorKey: true,
         method: 'flat',

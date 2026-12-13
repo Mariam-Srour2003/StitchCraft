@@ -164,4 +164,27 @@ describe('SizeReadout', () => {
     expect(text).toContain('2" finished squares (cut 2½")');
     expect(text).not.toContain('sheet');
   });
+
+  it('shows the plastic canvas sheets and how to cut the piece out, with no margin (#59)', () => {
+    fixture.componentRef.setInput('type', 'plastic_canvas');
+    fixture.componentRef.setInput('width', 150);
+    fixture.componentRef.setInput('height', 100);
+    fixture.componentRef.setInput('unitSize', 7);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('4 sheets of 10.5" × 13.5"');
+    expect(text).toContain('overcast the edges');
+    expect(text).not.toContain('margin');
+  });
+
+  it('says a small plastic canvas design fits on one sheet', () => {
+    fixture.componentRef.setInput('type', 'plastic_canvas');
+    fixture.componentRef.setInput('width', 30);
+    fixture.componentRef.setInput('height', 30);
+    fixture.componentRef.setInput('unitSize', 7);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Fits on one 10.5" × 13.5" sheet');
+  });
 });

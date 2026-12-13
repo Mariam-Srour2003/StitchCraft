@@ -1,7 +1,13 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { boardsNeeded, craftProfile, cutSquareIn, formatInches } from '@hobbygrid/color';
+import {
+  boardsNeeded,
+  canvasSheetPlan,
+  craftProfile,
+  cutSquareIn,
+  formatInches,
+} from '@hobbygrid/color';
 import { CellLattice, latticeCellCount, PatternType, SQUARE_LATTICE } from '@hobbygrid/types';
 
 import { cellNoun } from '@app/domain/pattern/pattern-rules';
@@ -72,6 +78,16 @@ export class SizeReadout {
       this.lattice(),
       this.groutMm(),
     ),
+  );
+
+  /** Plastic canvas (#59): the sheets the design is cut from. */
+  protected readonly canvasSheets = computed(() =>
+    canvasSheetPlan(this.type(), this.width(), this.height(), this.unitSize()),
+  );
+
+  /** Plastic canvas: how the piece is cut out and finished. */
+  protected readonly canvasFinishing = computed(
+    () => craftProfile(this.type()).canvas?.finishingNote ?? null,
   );
 
   /** Canvas crafts: the canvas to buy, design plus margin. */

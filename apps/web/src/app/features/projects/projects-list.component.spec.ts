@@ -309,6 +309,7 @@ describe('ProjectsListComponent', () => {
       'Fuse beads',
       'Knitting colourwork',
       'Needlepoint',
+      'Plastic canvas',
       'Latch hook',
       'Bead weaving',
       'Crochet: Corner-to-corner',
@@ -316,6 +317,7 @@ describe('ProjectsListComponent', () => {
       'Crochet: Filet',
       'Mosaic',
       'Pixel quilt',
+      'Friendship bracelet (alpha)',
     ]);
   });
 
