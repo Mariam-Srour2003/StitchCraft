@@ -17,6 +17,7 @@ import {
   finishedSizeCm,
   storedGauge,
   writtenInstructions,
+  wordChartLayoutFor,
 } from '@hobbygrid/color';
 import type { CellLattice, Pattern, PrintPaper, Rgb } from '@hobbygrid/types';
 import {
@@ -40,6 +41,7 @@ import {
   partialCountByIndex,
   peyoteIntro,
   wordChart,
+  loomIntro,
 } from '@hobbygrid/types';
 
 import { chartBoldEvery, drawCraftPages } from './build-craft-pages';
@@ -1083,9 +1085,10 @@ function drawWordChart(
   decoded: Int16Array[],
   lattice: CellLattice,
 ): void {
-  if (lattice.offset === 'none') return;
+  const layout = wordChartLayoutFor(pattern.type, pattern.meta);
+  if (!layout || lattice.outline) return;
   const stitch = craftStitch(pattern.type, pattern.meta.beadStitch);
-  const rows = wordChart(decoded, pattern.width, pattern.height, lattice.offset);
+  const rows = wordChart(decoded, pattern.width, pattern.height, layout);
   const margin = spec.margin;
   const textWidth = spec.width - 2 * margin;
 
@@ -1095,13 +1098,15 @@ function drawWordChart(
     .text(`Word chart - ${stitch?.label ?? 'bead weaving'}`, margin, margin);
   doc.moveDown(0.5).fontSize(9);
   doc.text(
-    lattice.offset === 'columns'
+    layout === 'columns'
       ? `${peyoteIntro(pattern.width, { ascii: true })} L-R means left to right.`
-      : 'Brick stitch, worked from the top of the chart: row 1 is the ladder row; each following ' +
+      : layout === 'loom'
+        ? `${loomIntro(pattern.width)} L-R means left to right.`
+        : 'Brick stitch, worked from the top of the chart: row 1 is the ladder row; each following ' +
           'row is worked back the other way. L-R means left to right.',
     { width: textWidth },
   );
-  if (lattice.offset === 'columns' && isOddCountPeyote(pattern.width)) {
+  if (layout === 'columns' && isOddCountPeyote(pattern.width)) {
     for (const note of [ODD_COUNT_TURNS['figure-8'], ODD_COUNT_TURNS.modified]) {
       doc.moveDown(0.3).text(note, { width: textWidth });
     }

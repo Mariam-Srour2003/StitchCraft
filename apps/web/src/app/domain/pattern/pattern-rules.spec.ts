@@ -205,10 +205,11 @@ describe('printsBoardPages', () => {
       expect(boldLineInterval('bead_weaving', {})).toBe(10);
     });
 
-    it('offers peyote and brick, peyote by default, stored in meta', () => {
+    it('offers peyote, brick and loom, peyote by default, stored in meta', () => {
       expect(stitchOptions('bead_weaving')).toEqual([
         { value: 'peyote', label: 'Peyote' },
         { value: 'brick', label: 'Brick' },
+        { value: 'loom', label: 'Loom' },
       ]);
       expect(stitchOptions('cross_stitch')).toEqual([]);
       expect(patternStitch('bead_weaving', {})).toBe('peyote');

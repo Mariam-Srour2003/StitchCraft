@@ -13,7 +13,7 @@ const palette: PaletteEntry[] = [
 describe('WordChart', () => {
   let fixture: ComponentFixture<WordChart>;
 
-  const render = (rows: number[][], offset: 'columns' | 'rows' = 'columns') => {
+  const render = (rows: number[][], offset: 'columns' | 'rows' | 'loom' = 'columns') => {
     fixture = TestBed.createComponent(WordChart);
     fixture.componentRef.setInput(
       'grid',
@@ -81,5 +81,17 @@ describe('WordChart', () => {
     );
     expect(el.querySelector('.sc-word-chart__turns')).toBeNull();
     expect(el.textContent).toContain('Brick stitch');
+  });
+
+  it('loom (#59): the warp count, then every row left to right', () => {
+    const el = render(
+      [
+        [0, 0, 1],
+        [1, 1, 0],
+      ],
+      'loom',
+    );
+    expect(el.querySelector('.sc-word-chart__intro')?.textContent).toContain('4 warp threads');
+    expect(rowTexts(el)).toEqual(['Row 1 (L→R): 2 A, 1 B (3)', 'Row 2 (L→R): 2 B, 1 A (3)']);
   });
 });

@@ -5,11 +5,12 @@ import {
   catalogueLabel,
   formatWordChartRow,
   isOddCountPeyote,
-  LatticeOffset,
+  loomIntro,
   ODD_COUNT_TURNS,
   PaletteEntry,
   peyoteIntro,
   wordChart,
+  WordChartLayout,
 } from '@hobbygrid/types';
 
 /**
@@ -28,8 +29,11 @@ export class WordChart {
   readonly width = input.required<number>();
   readonly height = input.required<number>();
   readonly palette = input.required<readonly PaletteEntry[]>();
-  /** 'columns' for peyote, 'rows' for brick. */
-  readonly offset = input.required<Exclude<LatticeOffset, 'none'>>();
+  /** 'columns' for peyote, 'rows' for brick, 'loom' for loom weaving (#59). */
+  readonly offset = input.required<WordChartLayout>();
+
+  /** Loom: how many warps to string, and how each row is woven. */
+  protected readonly loomIntro = computed(() => loomIntro(this.width()));
 
   /** Peyote: even- or odd-count, by the chart's width. */
   protected readonly peyoteIntro = computed(() => peyoteIntro(this.width()));

@@ -106,6 +106,20 @@
             Export board pages (PDF)
           </sc-button>
         }
+        <sc-segmented-toggle
+          [options]="pixelArtScales"
+          [value]="pixelArtScale()"
+          (valueChange)="pixelArtScale.set($event)"
+          ariaLabel="Pixel art size: pixels per square"
+        />
+        <sc-button
+          variant="secondary"
+          [disabled]="downloadingPixels()"
+          (pressed)="downloadPixelArt()"
+          data-testid="download-pixel-art"
+        >
+          Pixel art PNG
+        </sc-button>
       </sc-toolbar>
       <sc-size-readout
         [type]="store.type()"
@@ -222,7 +236,7 @@
             [selectedIndex]="store.selectedPaletteIndex()"
             (selectIndex)="store.setSelectedPaletteIndex($event)"
           />
-          @if (beadCatalogue(); as catalogue) {
+          @if (beadCatalogue() ?? mosaicCatalogue(); as catalogue) {
             <sc-bead-color-search
               [catalogue]="catalogue"
               [paletteCodes]="paletteDmcCodes()"
@@ -586,7 +600,7 @@
           />
         </section>
 
-        @if (lattice().offset !== 'none' && !shapedBoard()) {
+        @if (wordChartLayout(); as layout) {
           <details class="editor-page__panel" open>
             <summary>Word chart</summary>
             <sc-word-chart
@@ -594,7 +608,7 @@
               [width]="store.width()"
               [height]="store.height()"
               [palette]="store.palette()"
-              [offset]="lattice().offset === 'rows' ? 'rows' : 'columns'"
+              [offset]="layout"
             />
           </details>
         }

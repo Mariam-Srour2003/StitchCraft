@@ -161,14 +161,14 @@
           @if (paletteNote(); as note) {
             <p class="sc-muted view__note">{{ note }}</p>
           }
-          @if (lattice().offset !== 'none' && !lattice().outline) {
+          @if (wordChartLayout(); as layout) {
             <h2>Word chart</h2>
             <sc-word-chart
               [grid]="grid()"
               [width]="p.width"
               [height]="p.height"
               [palette]="p.palette"
-              [offset]="lattice().offset === 'rows' ? 'rows' : 'columns'"
+              [offset]="layout"
             />
           }
         </aside>
@@ -218,12 +218,12 @@
       }
 
       @if (sheetGuide(); as sheets) {
-        <section class="sc-card view__guide" aria-label="Sheet map">
-          <h2>Sheet map</h2>
+        <section class="sc-card view__guide" [attr.aria-label]="sheets.section.one + ' map'">
+          <h2>{{ sheets.section.one | titlecase }} map</h2>
           <p class="sc-muted">
-            Sections of {{ sheets.sheetSide }} × {{ sheets.sheetSide }} tiles, one sheet each,
-            lettered by row and numbered by column. Lay or mount one section at a time; the bold
-            lines on the chart are the sheet edges.
+            Sections of {{ sheets.sheetSide }} × {{ sheets.sheetSide }} {{ sheets.piece.many }}, one
+            {{ sheets.section.one }} each, lettered by row and numbered by column. Build one section
+            at a time; the bold lines on the chart are the {{ sheets.section.one }} edges.
           </p>
           <div
             class="view__sheet-grid"
@@ -236,7 +236,14 @@
                   >columns {{ section.columns.from }}–{{ section.columns.to }}, rows
                   {{ section.rows.from }}–{{ section.rows.to }}</span
                 >
-                <span>{{ section.tiles }} tiles</span>
+                <span>{{ section.tiles }} {{ sheets.piece.many }}</span>
+                @if (section.face; as face) {
+                  <span class="view__cube-face" [attr.aria-label]="'Face of cube ' + section.label">
+                    @for (line of face; track $index) {
+                      <code>{{ line }}</code>
+                    }
+                  </span>
+                }
               </div>
             }
           </div>

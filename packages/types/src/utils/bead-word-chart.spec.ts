@@ -2,6 +2,8 @@ import {
   beadLetter,
   formatWordChartRow,
   isOddCountPeyote,
+  loomIntro,
+  loomWarpThreads,
   ODD_COUNT_TURNS,
   peyoteIntro,
   wordChart,
@@ -258,5 +260,31 @@ describe('wordChart: brick stitch', () => {
 
   it('is empty for an empty grid', () => {
     expect(wordChart([], 0, 0, 'rows')).toEqual([]);
+  });
+});
+
+describe('wordChart: loom', () => {
+  it('reads every row left to right, one line per weft pass', () => {
+    const rows = wordChart(
+      grid([
+        [0, 0, 1],
+        [1, E, 2],
+      ]),
+      3,
+      2,
+      'loom',
+    );
+    expect(rows.map((r) => formatWordChartRow(r))).toEqual([
+      'Row 1 (L→R): 2 A, 1 B',
+      'Row 2 (L→R): 1 B, 1 skip, 1 C',
+    ]);
+    expect(rows.map((r) => r.beads)).toEqual([3, 2]);
+    expect(rows.every((r) => !r.strung && !r.turn)).toBe(true);
+  });
+
+  it('needs one more warp thread than beads across', () => {
+    expect(loomWarpThreads(20)).toBe(21);
+    expect(loomWarpThreads(0)).toBe(0);
+    expect(loomIntro(20)).toContain('21 warp threads');
   });
 });

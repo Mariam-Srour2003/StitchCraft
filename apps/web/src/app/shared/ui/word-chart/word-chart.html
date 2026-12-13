@@ -7,7 +7,9 @@
     <li>{{ note }}</li>
     }
   </ul>
-  } } @else {
+  } } @else if (offset() === 'loom') {
+  <p class="sc-word-chart__intro">{{ loomIntro() }}</p>
+  } @else {
   <p class="sc-word-chart__intro">
     Brick stitch, from the top of the chart: row 1 is the ladder row, then work each row back the
     other way.

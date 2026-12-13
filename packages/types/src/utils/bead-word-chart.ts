@@ -1,6 +1,27 @@
 import { EMPTY_CELL } from '../models/grid';
 import type { LatticeOffset } from './offset-lattice';
 
+/**
+ * How a word chart reads the grid: peyote (`columns`, every other column
+ * half a bead lower), brick (`rows`, every other row half a bead along) or
+ * loom (#59): a plain grid woven one whole row at a time.
+ */
+export type WordChartLayout = Exclude<LatticeOffset, 'none'> | 'loom';
+
+/** Warp threads a loom needs for a design this many beads wide: one between and beside each bead. */
+export function loomWarpThreads(width: number): number {
+  return width > 0 ? width + 1 : 0;
+}
+
+/** The introduction to a loom word chart. */
+export function loomIntro(width: number): string {
+  return (
+    `Loom: string ${loomWarpThreads(width)} warp threads, one more than the ${width} beads across. ` +
+    'For each row, pick up its beads left to right, push them up between the warps from below, ' +
+    'then pass the needle back through them above the warps. Work from the top of the chart.'
+  );
+}
+
 /** A run of same-coloured beads in a word chart; `paletteIndex` -1 is a gap (no bead). */
 export interface WordChartRun {
   paletteIndex: number;
@@ -113,7 +134,7 @@ export function wordChart(
   grid: readonly ArrayLike<number>[],
   width: number,
   height: number,
-  offset: Exclude<LatticeOffset, 'none'>,
+  offset: WordChartLayout,
 ): WordChartRow[] {
   const rows: WordChartRow[] = [];
   if (width <= 0 || height <= 0) return rows;
@@ -130,6 +151,14 @@ export function wordChart(
     const beads = ordered.filter((v) => v !== EMPTY_CELL).length;
     rows.push({ label, rows: numbers, direction, runs, beads, strung, ...(turn ? { turn } : {}) });
   };
+
+  if (offset === 'loom') {
+    // Loom (#59): every row is one pass of the weft. Pick up the whole row
+    // left to right, press it up between the warps, then go back through
+    // the beads above the warps.
+    for (let y = 0; y < height; y++) line(`Row ${y + 1}`, [y + 1], 'ltr', Array.from(grid[y]));
+    return rows;
+  }
 
   if (offset === 'rows') {
     for (let y = 0; y < height; y++) {
