@@ -44,6 +44,7 @@ describe('AuthService', () => {
         id: 'user-1',
         email: 'a@b.com',
         name: 'Ada',
+        role: 'user',
         createdAt: new Date('2026-01-01'),
       });
       prisma.user.update.mockResolvedValueOnce({});
@@ -58,12 +59,15 @@ describe('AuthService', () => {
         id: 'user-1',
         email: 'a@b.com',
         name: 'Ada',
+        role: 'user',
         createdAt: '2026-01-01T00:00:00.000Z',
       });
       expect(result.accessToken).toEqual(expect.any(String));
       expect(result.refreshToken).toEqual(expect.any(String));
 
       const createArgs = prisma.user.create.mock.calls[0][0];
+      // The role is never taken from the request; the column default applies.
+      expect(createArgs.data).not.toHaveProperty('role');
       expect(createArgs.data.passwordHash).not.toBe('password123');
       expect(await bcrypt.compare('password123', createArgs.data.passwordHash)).toBe(true);
     });

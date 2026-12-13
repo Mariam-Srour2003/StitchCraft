@@ -1,16 +1,16 @@
 {
-  "name": "@stitchcraft/web",
+  "name": "@hobbygrid/web",
   "version": "0.0.1",
   "private": true,
   "scripts": {
     "start": "ng serve",
-    "build": "ng build",
+    "build": "ng build && node ../../tools/pwa/build-service-worker.mjs",
     "test": "ng test",
     "lint": "ng lint"
   },
   "dependencies": {
-    "@stitchcraft/types": "workspace:*",
-    "@stitchcraft/color": "workspace:*",
+    "@hobbygrid/types": "workspace:*",
+    "@hobbygrid/color": "workspace:*",
     "@angular/animations": "^18.2.0",
     "@angular/common": "^18.2.0",
     "@angular/compiler": "^18.2.0",

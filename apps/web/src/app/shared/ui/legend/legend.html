@@ -1,6 +1,6 @@
 <table class="sc-legend">
   <caption class="sc-legend__caption">
-    Floss/drill legend
+    {{ title() }}
   </caption>
   <thead>
     <tr>
@@ -30,14 +30,16 @@
       <td>{{ labelFor(row) }}</td>
       <td class="sc-legend__count">{{ row.count }}</td>
       @if (buyLabel()) {
-      <td class="sc-legend__count">{{ row.buy ?? 0 }}</td>
+      <td class="sc-legend__count">{{ row.buyText ?? row.buy ?? 0 }}</td>
       } @if (showProgress()) {
       <td class="sc-legend__count">{{ percentDone(row) }}%</td>
       }
     </tr>
     } @empty {
     <tr>
-      <td [attr.colspan]="columnCount()" class="sc-legend__empty">No stitches placed yet.</td>
+      <td [attr.colspan]="columnCount()" class="sc-legend__empty">
+        No {{ countLabel().toLowerCase() }} placed yet.
+      </td>
     </tr>
     }
   </tbody>

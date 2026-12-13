@@ -7,11 +7,20 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+/// What an account may do beyond its own data. Never settable through the API:
+/// granted with SQL or the ADMIN_EMAILS start-up setting (see README).
+enum UserRole {
+  user
+  moderator
+  admin
+}
+
 model User {
   id               String    @id @default(uuid())
   email            String    @unique
   passwordHash     String
   name             String
+  role             UserRole  @default(user)
   refreshTokenHash String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -19,6 +28,17 @@ model User {
   projects      Project[]
   palettes      Palette[]
   conversionJobs ConversionJob[]
+  colorSets     ColorSet[]
+  patternReports PatternReport[] @relation("ReportReporter")
+  resolvedReports PatternReport[] @relation("ReportResolver")
+  patternLikes   PatternLike[]
+  comments       PatternComment[]
+  commentReports CommentReport[] @relation("CommentReportReporter")
+  resolvedCommentReports CommentReport[] @relation("CommentReportResolver")
+  challengeEntries  ChallengeEntry[] @relation("ChallengeEntrant")
+  authoredChallenges Challenge[]    @relation("ChallengeCreator")
+  hostedSals        StitchAlong[]
+  salParticipations SalParticipant[]
 
   @@map("users")
 }
@@ -43,6 +63,17 @@ enum PatternType {
   color_by_number
   diamond
   fuse_bead
+  knit_colorwork
+  needlepoint
+  latch_hook
+  bead_weaving
+  crochet_c2c
+  crochet_tapestry
+  crochet_filet
+  mosaic
+  pixel_quilt
+  plastic_canvas
+  friendship_bracelet
 }
 
 model Pattern {
@@ -52,19 +83,321 @@ model Pattern {
   type      PatternType
   width     Int
   height    Int
-  /// PaletteEntry[] (see @stitchcraft/types) - stored as JSON, validated at the DTO layer
+  /// PaletteEntry[] (see @hobbygrid/types) - stored as JSON, validated at the DTO layer
   palette   Json
-  /// EncodedRow[] run-length-encoded grid rows (see @stitchcraft/types)
+  /// EncodedRow[] run-length-encoded grid rows (see @hobbygrid/types)
   grid      Json
-  /// PatternMeta (fabricCount, drillSizeMm, createdFrom, ...)
+  /// PatternMeta (fabricCount, drillSizeMm, beadStitch, createdFrom, ...)
   meta      Json
+  /// Unguessable link token (192-bit, base64url) while the pattern is shared
+  /// by link; null when not shared. Revoking clears it, regenerating replaces it.
+  shareToken String?  @unique
+  sharedAt   DateTime?
+  /// Times this pattern was copied by someone else through its link or the gallery.
+  copyCount  Int      @default(0)
+  /// The shared pattern this one was copied from (credit), if any.
+  copiedFromPatternId String?
+  /// Set when a moderator removes the pattern from the gallery; the owner
+  /// cannot republish it while set. Who and when are on the resolved reports.
+  galleryRemovedAt DateTime?
+  /// Number of pattern_likes rows. Maintained by a database trigger (see the
+  /// add_likes_and_comments migration) so cascades from deleted users keep it
+  /// right; never written by the application.
+  likeCount  Int      @default(0)
+  /// The owner can turn comments off; existing comments are kept but hidden.
+  commentsEnabled Boolean @default(true)
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  copiedFrom     Pattern?        @relation("PatternCopies", fields: [copiedFromPatternId], references: [id], onDelete: SetNull)
+  copies         Pattern[]       @relation("PatternCopies")
+  galleryListing GalleryListing?
+  reports        PatternReport[]
+  likes          PatternLike[]
+  comments       PatternComment[]
+  challengeEntries ChallengeEntry[]
+  stitchAlongs   StitchAlong[]
 
   @@index([projectId])
   @@map("patterns")
+}
+
+enum GalleryLicence {
+  cc_by_4
+  cc_by_nc_4
+  cc0
+  all_rights_reserved
+}
+
+/// A pattern published to the public gallery. Deleting the row unpublishes.
+model GalleryListing {
+  id          String         @id @default(uuid())
+  patternId   String         @unique
+  title       String
+  description String?
+  craftType   PatternType
+  licence     GalleryLicence
+  /// How the author wants to be credited (optional; the account name is never shown).
+  creditName  String?
+  /// When the owner ticked "I own the rights to this image" - required to publish.
+  rightsConfirmedAt DateTime
+  /// Set automatically once the pattern has REPORT_HIDE_THRESHOLD open reports;
+  /// hidden listings are left out of the gallery pending moderator review.
+  hiddenAt    DateTime?
+  publishedAt DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  pattern Pattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+
+  @@index([craftType, publishedAt])
+  @@index([publishedAt])
+  @@map("gallery_listings")
+}
+
+enum ReportReason {
+  copyright
+  inappropriate
+  spam
+  other
+}
+
+enum ReportStatus {
+  open
+  dismissed
+  actioned
+}
+
+/// A user's report about a shared or published pattern, for moderation.
+/// One report per user per pattern, so one account cannot hide a listing alone.
+model PatternReport {
+  id         String       @id @default(uuid())
+  patternId  String
+  reporterId String
+  reason     ReportReason
+  details    String?
+  status     ReportStatus @default(open)
+  createdAt  DateTime     @default(now())
+  /// Audit: when and by which moderator the report was resolved
+  /// (dismissed, or actioned = removed from the gallery).
+  resolvedAt DateTime?
+  /// Null once resolved only if that moderator's account was later deleted.
+  resolvedById String?
+  /// Optional note from the moderator.
+  resolutionNote String?
+  /// Whether the resolution also revoked the share link.
+  linkRevoked Boolean @default(false)
+
+  pattern    Pattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  reporter   User    @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy User?   @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@unique([patternId, reporterId])
+  @@index([patternId, status])
+  @@index([status, createdAt])
+  @@map("pattern_reports")
+}
+
+/// One user's like on a published pattern. The primary key makes liking idempotent.
+model PatternLike {
+  patternId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  pattern Pattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([patternId, userId])
+  @@index([patternId, createdAt])
+  @@index([userId])
+  @@map("pattern_likes")
+}
+
+/// A plain-text comment on a published pattern (1-1000 characters, checked
+/// by the API and a CHECK constraint).
+model PatternComment {
+  id        String    @id @default(uuid())
+  patternId String
+  /// Null once the author's account is deleted: the comment stays, shown as
+  /// "Deleted user", so replies around it still make sense.
+  authorId  String?
+  body      String
+  createdAt DateTime  @default(now())
+  editedAt  DateTime?
+  /// Set automatically at COMMENT_REPORT_HIDE_THRESHOLD open reports.
+  hiddenAt  DateTime?
+  /// Set when a moderator removes it; kept (invisible) for the report audit trail.
+  removedAt DateTime?
+
+  pattern Pattern         @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  author  User?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  reports CommentReport[]
+
+  @@index([patternId, createdAt, id])
+  @@index([authorId])
+  @@map("pattern_comments")
+}
+
+/// A user's report about a comment. One per user per comment.
+model CommentReport {
+  id             String       @id @default(uuid())
+  commentId      String
+  reporterId     String
+  reason         ReportReason
+  details        String?
+  status         ReportStatus @default(open)
+  createdAt      DateTime     @default(now())
+  resolvedAt     DateTime?
+  resolvedById   String?
+  resolutionNote String?
+
+  comment    PatternComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  reporter   User           @relation("CommentReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy User?          @relation("CommentReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@unique([commentId, reporterId])
+  @@index([commentId, status])
+  @@index([status, createdAt])
+  @@map("comment_reports")
+}
+
+/// A themed, time-boxed challenge set by a moderator or admin. Open from
+/// startsAt (inclusive) to endsAt (exclusive), both UTC; the API decides
+/// open/closed from its own clock. CHECKs keep endsAt after startsAt and
+/// maxEntriesPerUser in 1..10.
+model Challenge {
+  id                String        @id @default(uuid())
+  title             String
+  theme             String
+  description       String
+  /// Crafts that may enter; empty means any craft.
+  allowedCrafts     PatternType[] @default([])
+  maxEntriesPerUser Int           @default(1)
+  startsAt          DateTime
+  endsAt            DateTime
+  /// Null once the creating moderator's account is deleted; never shown publicly.
+  createdById       String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  createdBy User?            @relation("ChallengeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  entries   ChallengeEntry[]
+
+  @@index([startsAt])
+  @@index([endsAt])
+  @@map("challenges")
+}
+
+/// One gallery-published pattern entered in a challenge. A pattern enters a
+/// challenge once; a trigger (see the add_challenges_and_sals migration)
+/// refuses more than the challenge's maxEntriesPerUser per user.
+model ChallengeEntry {
+  id          String   @id @default(uuid())
+  challengeId String
+  patternId   String
+  userId      String
+  submittedAt DateTime @default(now())
+
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  pattern   Pattern   @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  user      User      @relation("ChallengeEntrant", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, patternId])
+  @@index([challengeId, submittedAt])
+  @@index([challengeId, userId])
+  @@index([userId])
+  @@index([patternId])
+  @@map("challenge_entries")
+}
+
+/// A stitch-along: a host shares one of their own patterns in parts (bands of
+/// rows of equal height), each unlocking on its own date.
+model StitchAlong {
+  id          String   @id @default(uuid())
+  hostId      String
+  patternId   String
+  title       String
+  description String?
+  /// How the host is credited; their account name is never shown.
+  creditName  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  host         User             @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  pattern      Pattern          @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  parts        SalPart[]
+  participants SalParticipant[]
+  updates      SalHostUpdate[]
+
+  @@index([hostId])
+  @@index([patternId])
+  @@index([createdAt])
+  @@map("stitch_alongs")
+}
+
+/// One part of a stitch-along: chart rows [rowStart, rowEnd), unlocking at
+/// unlocksAt (UTC). A trigger keeps unlock dates in part order.
+model SalPart {
+  id        String   @id @default(uuid())
+  salId     String
+  index     Int
+  rowStart  Int
+  rowEnd    Int
+  unlocksAt DateTime
+
+  sal      StitchAlong       @relation(fields: [salId], references: [id], onDelete: Cascade)
+  progress SalPartProgress[]
+
+  @@unique([salId, index])
+  @@unique([id, salId])
+  @@index([salId, unlocksAt])
+  @@map("sal_parts")
+}
+
+/// Someone who joined a stitch-along. Leaving deletes the row and, through
+/// the foreign key, all of their progress.
+model SalParticipant {
+  salId    String
+  userId   String
+  /// Opt-in: show their display name next to the parts they finished.
+  showName Boolean  @default(false)
+  joinedAt DateTime @default(now())
+
+  sal      StitchAlong       @relation(fields: [salId], references: [id], onDelete: Cascade)
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  progress SalPartProgress[]
+
+  @@id([salId, userId])
+  @@index([userId])
+  @@map("sal_participants")
+}
+
+/// A participant's "done" tick on one part.
+model SalPartProgress {
+  partId String
+  salId  String
+  userId String
+  doneAt DateTime @default(now())
+
+  part        SalPart        @relation(fields: [partId, salId], references: [id, salId], onDelete: Cascade)
+  participant SalParticipant @relation(fields: [salId, userId], references: [salId, userId], onDelete: Cascade)
+
+  @@id([partId, userId])
+  @@index([salId, userId])
+  @@map("sal_part_progress")
+}
+
+/// A host's short plain-text post on the stitch-along page (comment rules).
+model SalHostUpdate {
+  id        String   @id @default(uuid())
+  salId     String
+  body      String
+  createdAt DateTime @default(now())
+
+  sal StitchAlong @relation(fields: [salId], references: [id], onDelete: Cascade)
+
+  @@index([salId, createdAt])
+  @@map("sal_updates")
 }
 
 enum PaletteKind {
@@ -76,7 +409,7 @@ model Palette {
   ownerId   String
   kind      PaletteKind @default(custom)
   name      String
-  /// PaletteEntry[] with CustomColor entries (see @stitchcraft/types)
+  /// PaletteEntry[] with CustomColor entries (see @hobbygrid/types)
   entries   Json
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
@@ -85,6 +418,25 @@ model Palette {
 
   @@index([ownerId])
   @@map("palettes")
+}
+
+/// A user's own colours (the beads, yarn, tiles or paints they own), which
+/// photos can be converted with instead of a bundled catalogue.
+model ColorSet {
+  id        String       @id @default(uuid())
+  userId    String
+  name      String
+  /// The craft the set is meant for; only a hint, any craft may use it.
+  craftHint PatternType?
+  /// ColorSetColor[] ({ code?, name, hex }, see @hobbygrid/types) - validated at the DTO layer
+  colors    Json
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("color_sets")
 }
 
 enum ConversionJobStatus {
@@ -99,7 +451,7 @@ model ConversionJob {
   userId         String
   status         ConversionJobStatus @default(queued)
   progress       Int                 @default(0)
-  /// ConversionParams (see @stitchcraft/types)
+  /// ConversionParams (see @hobbygrid/types)
   params         Json
   resultPatternId String?
   error          String?

@@ -97,6 +97,11 @@ export function mirrorPoints(
   width: number,
   height: number,
   symmetry: Symmetry,
+  /**
+   * The mirror column of (x, y); `width - 1 - x` when omitted. A hexagon or
+   * round pegboard's staggered rows mirror per row.
+   */
+  mirrorColumn?: (x: number, y: number) => number,
 ): CellPosition[] {
   if (symmetry === 'none') return [...points];
   const seen = new Set<number>();
@@ -110,12 +115,12 @@ export function mirrorPoints(
   const mirrorX = symmetry === 'vertical' || symmetry === 'both';
   const mirrorY = symmetry === 'horizontal' || symmetry === 'both';
   for (const { x, y } of points) {
-    const mx = width - 1 - x;
+    const mx = mirrorColumn ? mirrorColumn(x, y) : width - 1 - x;
     const my = height - 1 - y;
     add(x, y);
     if (mirrorX) add(mx, y);
     if (mirrorY) add(x, my);
-    if (mirrorX && mirrorY) add(mx, my);
+    if (mirrorX && mirrorY) add(mirrorColumn ? mirrorColumn(x, my) : mx, my);
   }
   return out;
 }

@@ -4,11 +4,17 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import IORedis from 'ioredis';
 
 import { AuthModule } from './modules/auth/auth.module';
+import { ChallengesModule } from './modules/challenges/challenges.module';
+import { ColorSetsModule } from './modules/color-sets/color-sets.module';
+import { CommunityModule } from './modules/community/community.module';
 import { ConversionModule } from './modules/conversion/conversion.module';
 import { ExportModule } from './modules/export/export.module';
+import { ModerationModule } from './modules/moderation/moderation.module';
 import { PalettesModule } from './modules/palettes/palettes.module';
 import { PatternsModule } from './modules/patterns/patterns.module';
 import { ProjectsModule } from './modules/projects/projects.module';
+import { SharingModule } from './modules/sharing/sharing.module';
+import { StitchAlongsModule } from './modules/stitch-alongs/stitch-alongs.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -36,8 +42,14 @@ import { PrismaModule } from './prisma/prisma.module';
     ProjectsModule,
     PatternsModule,
     PalettesModule,
+    ColorSetsModule,
     ConversionModule,
     ExportModule,
+    SharingModule,
+    ModerationModule,
+    CommunityModule,
+    ChallengesModule,
+    StitchAlongsModule,
   ],
 })
 export class AppModule {}

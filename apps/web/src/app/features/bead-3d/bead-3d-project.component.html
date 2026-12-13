@@ -1,0 +1,108 @@
+<div class="b3d-page">
+  <a routerLink="/projects" class="b3d-page__back">← Projects</a>
+  @if (loading()) {
+    <p>Loading…</p>
+  } @else if (!spec()) {
+    <sc-empty-state
+      title="Not a 3D project"
+      description="This project wasn't made from a 3D template, so there is nothing to assemble."
+    />
+  } @else {
+    <header class="b3d-page__header">
+      <div>
+        <h1>{{ project()?.name }}</h1>
+        <p class="b3d-page__lede">{{ summary() }}</p>
+      </div>
+      <a class="b3d-page__action" [routerLink]="['/projects', id(), '3d', 'guide']">
+        Assembly guide (print)
+      </a>
+    </header>
+
+    <div class="b3d-page__columns">
+      <section class="b3d-page__pieces">
+        <h2>Pieces</h2>
+        @if (message(); as m) {
+          <p class="b3d-page__note" role="status">{{ m }}</p>
+        }
+        <ul class="b3d-pieces">
+          @for (entry of pieces(); track entry.pattern.id) {
+            <li class="b3d-pieces__item" [attr.data-piece]="entry.piece.pieceId">
+              <sc-pattern-thumbnail
+                [width]="entry.pattern.width"
+                [height]="entry.pattern.height"
+                [grid]="entry.pattern.grid"
+                [palette]="entry.pattern.palette"
+                [size]="64"
+                [label]="entry.pattern.name"
+              />
+              <div class="b3d-pieces__text">
+                <strong>{{ entry.pattern.name }}</strong>
+                <span>
+                  {{ entry.pattern.width }} × {{ entry.pattern.height }} ·
+                  {{ beadsIn(entry) }} beads each
+                </span>
+              </div>
+              <div class="b3d-pieces__actions">
+                <a [routerLink]="['/editor', entry.pattern.id]">Edit</a>
+                <label class="b3d-pieces__photo">
+                  {{ busyPieceId() === entry.pattern.id ? 'Converting…' : 'Fill from photo' }}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    [disabled]="busyPieceId() !== null"
+                    (change)="fillFromPhoto(entry, $event)"
+                  />
+                </label>
+              </div>
+            </li>
+          }
+        </ul>
+        <p class="b3d-page__note">
+          "Fill from photo" replaces a piece's colours with your photo (cropped to the piece's
+          shape, up to 8 bead colours) and keeps its doorway, slots and steps empty.
+        </p>
+      </section>
+
+      <aside class="b3d-page__preview">
+        <sc-bead-3d-preview [spec]="spec()!" [pieces]="previewPieces()" [size]="360" />
+      </aside>
+    </div>
+
+    <section>
+      <h2>Beads for the whole build</h2>
+      <table class="b3d-table b3d-materials">
+        <thead>
+          <tr>
+            <th>Colour</th>
+            <th>Beads</th>
+            <th>Packs</th>
+            <th>Used in</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of materials().lines; track line.key) {
+            <tr>
+              <td>
+                <span class="b3d-swatch" [style.background]="line.hex"></span>{{ line.label }}
+              </td>
+              <td>{{ line.count }}</td>
+              <td>{{ line.packs }}</td>
+              <td class="b3d-table__note">{{ line.pieces.join(', ') }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>Total</td>
+            <td>{{ materials().totalBeads }}</td>
+            <td>{{ materials().totalPacks }}</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+      <p class="b3d-page__note">
+        Counts include every copy of each piece. Packs are 1,000 beads with 5% spare.
+      </p>
+    </section>
+  }
+</div>

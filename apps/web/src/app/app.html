@@ -1,7 +1,7 @@
 <div class="app-shell">
   <a class="app-shell__skip sc-no-print" href="#main">Skip to content</a>
   <header class="app-shell__header sc-no-print">
-    <a class="app-shell__brand" routerLink="/">StitchCraft</a>
+    <a class="app-shell__brand" routerLink="/">Hobbygrid</a>
     <nav class="app-shell__nav" aria-label="Main navigation">
       @for (link of navLinks; track link.path) {
       <a
@@ -12,8 +12,16 @@
         >{{ link.label }}</a
       >
       }
+      <!-- Only a convenience: the API refuses moderation requests from other roles. -->
+      @if (authStore.isModerator()) {
+      <a routerLink="/moderation" routerLinkActive="app-shell__link--active" class="app-shell__link"
+        >Moderation</a
+      >
+      }
     </nav>
     <div class="app-shell__account">
+      <sc-install-button />
+      <sc-beginner-toggle />
       @if (authStore.isAuthenticated()) {
       <a routerLink="/settings" routerLinkActive="app-shell__link--active" class="app-shell__link"
         >Settings</a
@@ -26,8 +34,10 @@
       }
     </div>
   </header>
+  <sc-offline-banner class="sc-no-print" />
 
   <main class="app-shell__main" id="main" tabindex="-1">
     <router-outlet />
   </main>
+  <sc-update-toast class="sc-no-print" />
 </div>

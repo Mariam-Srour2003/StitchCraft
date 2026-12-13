@@ -2,10 +2,15 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import sharp from 'sharp';
 
-import type { AnalyzeImageParams } from '@stitchcraft/types';
+import type { AnalyzeImageParams } from '@hobbygrid/types';
 
 import type { ImageMeasurements } from './analyze-image';
-import { adviseFromMeasurements, analyzeImage, headAndShoulders } from './analyze-image';
+import {
+  adviseFromMeasurements,
+  analyzeImage,
+  findSpriteSize,
+  headAndShoulders,
+} from './analyze-image';
 
 const target = (over: Partial<AnalyzeImageParams> = {}): AnalyzeImageParams => ({
   targetType: 'cross_stitch',
@@ -84,6 +89,24 @@ describe('adviseFromMeasurements', () => {
       expect(result.advice.map((a) => a.code)).toContain('skin-needs-colors');
       expect(result.suggested.colorCount).toBe(24);
     });
+
+    it('does not suggest more colours than the chosen colour set has', () => {
+      const result = adviseFromMeasurements(
+        goodPhoto({ faces: [face(0.5)] }),
+        target({ colorCount: 10, colorSetId: 'set-1' }),
+        12,
+      );
+      expect(result.advice.map((a) => a.code)).not.toContain('skin-needs-colors');
+      expect(result.suggested.colorCount).toBe(10);
+    });
+
+    it('does not ask for more colours for filet crochet, which has two levels', () => {
+      const result = adviseFromMeasurements(
+        goodPhoto({ faces: [face(0.5)] }),
+        target({ colorCount: 10, targetType: 'crochet_filet' }),
+      );
+      expect(result.advice.map((a) => a.code)).not.toContain('skin-needs-colors');
+    });
   });
 
   it('warns about stretching and suggests proportional dimensions', () => {
@@ -94,6 +117,29 @@ describe('adviseFromMeasurements', () => {
     expect(result.advice[0]).toMatchObject({ code: 'aspect-mismatch', severity: 'problem' });
     expect(result.advice[0].fix).toEqual({ kind: 'size', width: 90, height: 60 });
     expect(result.suggested).toMatchObject({ width: 90, height: 60 });
+  });
+
+  it('bead weaving compares shapes as charted: tall Delica beads plus the half-bead stagger', () => {
+    // A square photo; peyote 40 beads wide x 32 rows = 52 x 52 mm, so it fits.
+    const fits = adviseFromMeasurements(
+      goodPhoto({ source: { width: 800, height: 800 } }),
+      target({ targetType: 'bead_weaving', beadStitch: 'peyote', width: 40, height: 32 }),
+    );
+    expect(fits.advice.map((a) => a.code)).not.toContain('aspect-mismatch');
+    expect(fits.suggested).toMatchObject({ width: 40, height: 32 });
+
+    // 40 x 40 peyote beads would squash it: suggest 32 rows. Brick turns the bead: 50 rows.
+    const squashed = adviseFromMeasurements(
+      goodPhoto({ source: { width: 800, height: 800 } }),
+      target({ targetType: 'bead_weaving', beadStitch: 'peyote', width: 40, height: 40 }),
+    );
+    expect(squashed.advice[0]).toMatchObject({ code: 'aspect-mismatch' });
+    expect(squashed.advice[0].fix).toEqual({ kind: 'size', width: 40, height: 32 });
+    const brick = adviseFromMeasurements(
+      goodPhoto({ source: { width: 800, height: 800 } }),
+      target({ targetType: 'bead_weaving', beadStitch: 'brick', width: 40, height: 40 }),
+    );
+    expect(brick.suggested).toMatchObject({ width: 40, height: 50 });
   });
 
   it('flags a photo smaller than the pattern and suggests shrinking', () => {
@@ -130,6 +176,27 @@ describe('adviseFromMeasurements', () => {
     expect(result.advice.find((a) => a.code === 'too-dark')?.fix).toBeUndefined();
     expect(result.advice.some((a) => a.fix?.kind === 'cleanup')).toBe(false);
     expect(result.suggested).toMatchObject({ cleanup: true, enhance: true });
+  });
+
+  describe('pixel art', () => {
+    it('never suggests cleanup or warns about single pixels, which are deliberate', () => {
+      const t = target({ pixelArt: true, width: 16, height: 16, dither: 'full' });
+      const result = adviseFromMeasurements(goodPhoto({ confetti: 0.3 }), t);
+      const found = result.advice.map((a) => a.code);
+      expect(found).not.toContain('confetti');
+      expect(found).not.toContain('blending');
+      expect(found).not.toContain('small-pattern');
+      expect(result.advice.some((a) => a.fix?.kind === 'cleanup')).toBe(false);
+    });
+
+    it('passes on the detected sprite size, only in pixel-art mode', () => {
+      const m = goodPhoto({ spriteSize: { width: 16, height: 16 } });
+      expect(adviseFromMeasurements(m, target({ pixelArt: true })).spriteSize).toEqual({
+        width: 16,
+        height: 16,
+      });
+      expect(adviseFromMeasurements(m, target()).spriteSize).toBeUndefined();
+    });
   });
 
   it('for paint by number, warns about tiny regions instead of confetti', () => {
@@ -186,6 +253,23 @@ describe('analyzeImage (real photo)', () => {
     expect(result.preview.dataUrl).toMatch(/^data:image\/png;base64,/);
   });
 
+  it('focuses the trial conversion on the face, as the conversion will', async () => {
+    const settings = { width: 60, height: 60, colorCount: 8 };
+    const preview = async (over: Partial<AnalyzeImageParams>) =>
+      (await analyzeImage(photo, target({ ...settings, ...over }))).preview.dataUrl;
+    const [off, on, crossDefault, paintDefault, paintOff] = await Promise.all([
+      preview({ subjectWeighting: false }),
+      preview({ subjectWeighting: true }),
+      preview({}),
+      preview({ targetType: 'color_by_number' }),
+      preview({ targetType: 'color_by_number', subjectWeighting: false }),
+    ]);
+    expect(on).not.toBe(off);
+    // On by default for cross-stitch; off by default for paint by number.
+    expect(crossDefault).toBe(on);
+    expect(paintDefault).toBe(paintOff);
+  }, 30_000);
+
   it('shrinks the preview for big patterns but keeps proportions', async () => {
     const result = await analyzeImage(photo, target({ width: 400, height: 200, cleanup: true }));
     expect(result.preview.width * result.preview.height).toBeLessThanOrEqual(120 * 120 + 200);
@@ -205,5 +289,49 @@ describe('analyzeImage (real photo)', () => {
     const result = await analyzeImage(tiny, target({ width: 40, height: 40 }));
     expect(result.faces).toEqual([]);
     expect(result.advice[0].code).toBe('low-resolution');
+  });
+
+  describe('pixel art and transparency', () => {
+    /** A 4x4 sprite (red square on a transparent ground) scaled 16x. */
+    const sprite = () => {
+      const size = 64;
+      const data = Buffer.alloc(size * size * 4);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const inside = x >= 16 && x < 48 && y >= 16 && y < 48;
+          data.set(inside ? [220, 30, 30, 255] : [0, 0, 0, 0], (y * size + x) * 4);
+        }
+      }
+      return sharp(data, { raw: { width: size, height: size, channels: 4 } })
+        .png()
+        .toBuffer();
+    };
+
+    it('detects the sprite size in pixel-art mode', async () => {
+      const result = await analyzeImage(
+        await sprite(),
+        target({ width: 64, height: 64, pixelArt: true }),
+      );
+      expect(result.spriteSize).toEqual({ width: 4, height: 4 });
+      const plain = await analyzeImage(await sprite(), target({ width: 64, height: 64 }));
+      expect(plain.spriteSize).toBeUndefined();
+    });
+
+    it('findSpriteSize: null for a photo', async () => {
+      expect(await findSpriteSize(photo)).toBeNull();
+      expect(await findSpriteSize(await sprite())).toEqual({ width: 4, height: 4 });
+    });
+
+    it('leaves the transparent background empty (transparent) in the preview', async () => {
+      const result = await analyzeImage(await sprite(), target({ width: 4, height: 4 }));
+      expect(result.metrics.colorsUsed).toBe(1);
+      const png = Buffer.from(result.preview.dataUrl.split(',')[1], 'base64');
+      const { data, info } = await sharp(png)
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const alpha = (x: number, y: number) => data[(y * info.width + x) * info.channels + 3];
+      expect([alpha(0, 0), alpha(1, 1), alpha(3, 3)]).toEqual([0, 255, 0]);
+    });
   });
 });

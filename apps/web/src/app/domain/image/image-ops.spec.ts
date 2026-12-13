@@ -12,6 +12,7 @@ import {
   editedAspect,
   flip,
   hasEdits,
+  hasTransparency,
   moveBox,
   NO_EDITS,
   rotate,
@@ -230,4 +231,22 @@ it('hasEdits', () => {
   expect(hasEdits({ ...NO_EDITS, adjust: { brightness: 0, contrast: 5, saturation: 0 } })).toBe(
     true,
   );
+});
+
+describe('hasTransparency', () => {
+  const image = (alphas: number[]): RgbaImage => ({
+    width: alphas.length,
+    height: 1,
+    data: new Uint8ClampedArray(alphas.flatMap((a) => [10, 20, 30, a])),
+  });
+
+  it('is true once any pixel is under half opacity', () => {
+    expect(hasTransparency(image([255, 255, 0]))).toBe(true);
+    expect(hasTransparency(image([127]))).toBe(true);
+  });
+
+  it('is false for opaque and mostly opaque images', () => {
+    expect(hasTransparency(image([255, 255]))).toBe(false);
+    expect(hasTransparency(image([128, 200]))).toBe(false);
+  });
 });

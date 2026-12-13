@@ -1,0 +1,157 @@
+<div class="guided">
+  <header class="guided__header">
+    <h1>Turn a photo into a pattern</h1>
+    <button type="button" class="guided__link-button" (click)="showAllOptions.emit()">
+      Show all options
+    </button>
+  </header>
+
+  @switch (phase()) { @case ('converting') {
+  <section class="guided__card guided__working" aria-labelledby="working-title">
+    <h2 id="working-title">Making your pattern…</h2>
+    <p>This takes a few seconds. You'll see your pattern as soon as it's ready.</p>
+    <sc-progress [value]="progress()" label="Making your pattern" />
+  </section>
+  } @case ('failed') {
+  <section class="guided__card" aria-labelledby="failed-title">
+    <h2 id="failed-title">That didn't work</h2>
+    <p role="alert">{{ errorMessage() }}</p>
+    <div class="guided__nav">
+      <button type="button" class="guided__button guided__button--primary" (click)="tryAgain()">
+        Try again
+      </button>
+    </div>
+  </section>
+  } @default {
+  <nav aria-label="Steps">
+    <ol class="guided__steps">
+      @for (n of steps; track n) {
+      <li
+        class="guided__step"
+        [class.guided__step--current]="step() === n"
+        [class.guided__step--done]="step() > n"
+        [attr.aria-current]="step() === n ? 'step' : null"
+      >
+        <span class="guided__step-number" aria-hidden="true">{{ step() > n ? '✓' : n }}</span>
+        <span>
+          <span class="sc-visually-hidden">Step {{ n }}: </span>{{ stepNames[n] }} @if (step() > n)
+          {
+          <span class="sc-visually-hidden"> (done)</span>
+          }
+        </span>
+      </li>
+      }
+    </ol>
+  </nav>
+
+  <section class="guided__card" aria-labelledby="step-title">
+    <p class="guided__step-count">Step {{ step() }} of 3</p>
+    <h2 id="step-title" class="guided__title" tabindex="-1" #stepHeading>
+      {{ stepTitles[step()] }}
+    </h2>
+
+    @switch (step()) { @case (1) { @if (phase() === 'loading') {
+    <p role="status">Opening your photo…</p>
+    } @else { @if (photoUrl(); as url) {
+    <img class="guided__photo" [src]="url" alt="The photo you picked" />
+    }
+    <sc-file-drop
+      hint="A photo from your computer or phone: JPG, PNG or WebP"
+      (filesSelected)="onFilesSelected($event)"
+    />
+    @if (photoError()) {
+    <p class="guided__error" role="alert">{{ photoError() }}</p>
+    }
+    <ul class="guided__tips">
+      <li>Pick a photo where the thing you love fills most of the picture.</li>
+      <li>A plain background works best.</li>
+      <li>Bright, sharp photos make the nicest patterns.</li>
+    </ul>
+    } } @case (2) {
+    <div class="guided__with-photo">
+      @if (photoUrl(); as url) {
+      <img class="guided__photo guided__photo--small" [src]="url" alt="Your photo" />
+      }
+      <fieldset class="guided__choices">
+        <legend class="sc-visually-hidden">Craft</legend>
+        @for (option of crafts; track option.type) {
+        <label class="guided__choice" [class.guided__choice--selected]="craft() === option.type">
+          <input
+            type="radio"
+            name="beginner-craft"
+            [value]="option.type"
+            [checked]="craft() === option.type"
+            (change)="chooseCraft(option.type)"
+          />
+          <span class="guided__choice-text">
+            <strong class="guided__choice-title">{{ option.label }}</strong>
+            <span>{{ option.blurb }}</span>
+            <span class="guided__choice-meta">Up to {{ option.colours }} colours</span>
+          </span>
+        </label>
+        }
+      </fieldset>
+    </div>
+    @if (craft(); as chosen) {
+    <sc-how-to-card [type]="chosen" [headingLevel]="3" />
+    } } @case (3) {
+    <fieldset class="guided__choices guided__choices--sizes">
+      <legend class="sc-visually-hidden">Size</legend>
+      @for (option of sizes(); track option.size) {
+      <label class="guided__choice" [class.guided__choice--selected]="size() === option.size">
+        <input
+          type="radio"
+          name="beginner-size"
+          [value]="option.size"
+          [checked]="size() === option.size"
+          (change)="chooseSize(option.size)"
+        />
+        <span class="guided__choice-text">
+          <strong class="guided__choice-title">{{ sizeLabels[option.size] }}</strong>
+          <span>{{ sizeBlurbs[option.size] }}</span>
+          <span class="guided__choice-meta">
+            <span>About {{ option.cm.width }} × {{ option.cm.height }} cm</span>
+            <span>{{ option.width }} × {{ option.height }} {{ option.unit }}</span>
+            @if (option.boards !== null) {
+            <span>{{ option.boards }} {{ option.boards === 1 ? 'pegboard' : 'pegboards' }}</span>
+            }
+          </span>
+        </span>
+      </label>
+      }
+    </fieldset>
+    <p class="guided__summary">
+      Your {{ craftLabel() }} pattern will use up to
+      <strong>{{ colourCount() }} colours</strong>, and we'll tidy up little specks so it's easier
+      to make.
+    </p>
+    } }
+
+    <div class="guided__nav">
+      @if (step() > 1) {
+      <button type="button" class="guided__button" (click)="back()">Back</button>
+      } @if (step() === 2) {
+      <button
+        type="button"
+        class="guided__button guided__button--primary"
+        [disabled]="!craft()"
+        [attr.aria-describedby]="craft() ? null : 'craft-needed'"
+        (click)="next()"
+      >
+        Next
+      </button>
+      @if (!craft()) {
+      <span id="craft-needed" class="guided__hint">Pick one to carry on.</span>
+      } } @if (step() === 1 && file()) {
+      <button type="button" class="guided__button guided__button--primary" (click)="next()">
+        Next
+      </button>
+      } @if (step() === 3) {
+      <button type="button" class="guided__button guided__button--primary" (click)="makePattern()">
+        Make my pattern
+      </button>
+      }
+    </div>
+  </section>
+  } }
+</div>

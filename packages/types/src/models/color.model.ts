@@ -25,6 +25,12 @@ export interface DmcColor {
   brand?: string;
   /** Bead finish; only bead catalogues set it. */
   finish?: BeadFinish;
+  /**
+   * Present when the colour comes from one of the user's own colour sets;
+   * `brand` is then the set's name and `code` may be empty (codes are
+   * optional in a set).
+   */
+  colorSet?: { id: string; name: string };
 }
 
 /**
@@ -58,8 +64,25 @@ export function isDmcColor(color: DmcColor | CustomColor): color is DmcColor {
   return 'code' in color;
 }
 
-/** "DMC 310 — Black", "Hama H01 — White", or a custom colour's label or hex. */
+/**
+ * "DMC 310 — Black", "Hama H01 — White", "My yarn 12 — Moss" (a colour set
+ * colour; "My yarn — Moss" when it has no code), or a custom colour's label
+ * or hex.
+ */
 export function catalogueLabel(color: DmcColor | CustomColor): string {
   if (!isDmcColor(color)) return color.label ?? color.hex;
-  return `${color.brand ?? 'DMC'} ${color.code} — ${color.name}`;
+  const source = color.brand ?? 'DMC';
+  return color.code ? `${source} ${color.code} — ${color.name}` : `${source} — ${color.name}`;
+}
+
+/** Two catalogue colours are the same colour: same maker (or set) and code. */
+export function sameCatalogueColor(a: DmcColor, b: DmcColor): boolean {
+  if (a.colorSet || b.colorSet) {
+    if (a.colorSet?.id !== b.colorSet?.id) return false;
+    // Codes are optional in a set; without one, a colour is its name and hex.
+    return a.code || b.code
+      ? a.code === b.code
+      : a.name === b.name && a.hex.toUpperCase() === b.hex.toUpperCase();
+  }
+  return a.code === b.code && (a.brand ?? 'DMC') === (b.brand ?? 'DMC');
 }

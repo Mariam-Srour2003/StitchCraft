@@ -1,0 +1,23 @@
+@if (howTo(); as howTo) {
+<section class="sc-how-to" [attr.aria-labelledby]="headingId()">
+  <div
+    class="sc-how-to__heading"
+    role="heading"
+    [attr.aria-level]="headingLevel()"
+    [id]="headingId()"
+  >
+    How to make it: {{ profile().label.toLowerCase() }}
+  </div>
+  <ol class="sc-how-to__steps">
+    @for (step of howTo.steps; track $index) {
+    <li>{{ step }}</li>
+    }
+  </ol>
+  @if (howTo.safety) {
+  <p class="sc-how-to__safety">
+    <span class="sc-how-to__safety-icon" aria-hidden="true">!</span>
+    <span><strong>Safety:</strong> {{ howTo.safety }}</span>
+  </p>
+  }
+</section>
+}

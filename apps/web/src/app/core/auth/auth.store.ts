@@ -1,10 +1,13 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { AuthResponse, LoginDto, RegisterDto, User } from '@stitchcraft/types';
+import { AuthResponse, canModerate, LoginDto, RegisterDto, User } from '@hobbygrid/types';
 
 import { ApiClient } from '@app/core/api/api-client.service';
+import { clearOfflineCopies } from '@app/core/pwa/offline-copies';
 
+import { forgetSessionUser, rememberSessionUser, sessionUser } from './session-user';
 import { TokenStorageService } from './token-storage.service';
 
 /**
@@ -20,6 +23,11 @@ export class AuthStore {
 
   readonly currentUser = this.currentUserSignal.asReadonly();
   readonly isAuthenticated = computed(() => this.currentUserSignal() !== null);
+  /**
+   * Whether to show moderation tools. Only a UI hint: the API checks the
+   * role from the database on every moderation request.
+   */
+  readonly isModerator = computed(() => canModerate(this.currentUserSignal()?.role));
 
   async register(dto: RegisterDto): Promise<void> {
     const response = await firstValueFrom(this.api.post<AuthResponse>('/auth/register', dto));
@@ -36,7 +44,14 @@ export class AuthStore {
     try {
       const user = await firstValueFrom(this.api.get<User>('/users/me'));
       this.currentUserSignal.set(user);
-    } catch {
+      rememberSessionUser(user);
+    } catch (error) {
+      // Offline (status 0): the token may well still be good. Keep it, and
+      // carry on as the user we last saw, so saved patterns open offline.
+      if (error instanceof HttpErrorResponse && error.status === 0) {
+        this.currentUserSignal.set(sessionUser());
+        return;
+      }
       this.logout();
     }
   }
@@ -44,6 +59,8 @@ export class AuthStore {
   logout(): void {
     this.tokenStorage.clear();
     this.currentUserSignal.set(null);
+    forgetSessionUser();
+    void clearOfflineCopies();
   }
 
   private applyAuthResponse(response: AuthResponse): void {
@@ -52,5 +69,6 @@ export class AuthStore {
       refreshToken: response.refreshToken,
     });
     this.currentUserSignal.set(response.user);
+    rememberSessionUser(response.user);
   }
 }

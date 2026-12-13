@@ -43,6 +43,7 @@ services:
       PORT: 3000
       STORAGE_LOCAL_DIR: /workspace/apps/api/storage
       STORAGE_PUBLIC_BASE_URL: http://localhost:3000/api/storage
+      STORAGE_URL_SECRET: dev-storage-url-secret-change-me
       # Uncomment if also running the optional `ai` profile below:
       # AI_SERVICE_URL: http://ai:8000
     ports:
@@ -74,6 +75,9 @@ services:
       # AI second opinion on photos in the converter. Off unless set to 1 -
       # it sends photos to Anthropic. Needs ANTHROPIC_API_KEY in your shell.
       VISION_ADVISOR_ENABLED: ${VISION_ADVISOR_ENABLED:-0}
+      # "Describe a design": the AI draws a pattern from a description. Off
+      # unless set to 1 - it sends descriptions to Anthropic.
+      TEXT_DESIGNER_ENABLED: ${TEXT_DESIGNER_ENABLED:-0}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
 
 volumes:

@@ -1,0 +1,137 @@
+.sals {
+  &__new {
+    font-weight: 600;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--sc-font-size-base) !important;
+  }
+
+  &__meta {
+    margin: 0;
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sc-space-2);
+  }
+
+  &__chip {
+    font: inherit;
+    font-size: var(--sc-font-size-sm);
+    padding: var(--sc-space-1) var(--sc-space-3);
+    border-radius: 999px;
+    border: 1px solid var(--sc-color-border);
+    background: var(--sc-color-surface);
+    color: inherit;
+    cursor: pointer;
+
+    &--active {
+      background: var(--sc-color-primary);
+      border-color: var(--sc-color-primary);
+      color: var(--sc-color-primary-contrast);
+    }
+  }
+
+  &__steps {
+    display: flex;
+    gap: var(--sc-space-3);
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font-size: var(--sc-font-size-sm);
+
+    [aria-current='step'] {
+      font-weight: 700;
+      color: var(--sc-color-primary);
+    }
+  }
+
+  &__choices {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sc-space-2);
+  }
+
+  &__fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sc-space-3);
+
+    legend {
+      font-weight: 600;
+      margin-bottom: var(--sc-space-2);
+    }
+  }
+
+  &__parts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sc-space-3);
+  }
+
+  &__part {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--sc-space-3);
+    align-items: start;
+
+    h3 {
+      margin: 0;
+      font-size: var(--sc-font-size-base);
+    }
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__chart {
+    grid-column: 1 / -1;
+    overflow-x: auto;
+  }
+
+  &__locked {
+    color: var(--sc-color-text-muted);
+  }
+
+  &__error {
+    color: var(--sc-color-danger);
+  }
+
+  &__updates {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sc-space-3);
+
+    p {
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.sals__key {
+  list-style: none;
+  margin: var(--sc-space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-3);
+  font-size: var(--sc-font-size-sm);
+}

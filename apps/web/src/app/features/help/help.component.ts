@@ -27,7 +27,7 @@ export const GLOSSARY: readonly { term: string; definition: string }[] = [
   {
     term: 'Skein',
     definition:
-      'One bundle of floss. StitchCraft estimates how many you need per color from the stitch count and fabric.',
+      'One bundle of floss. Hobbygrid estimates how many you need per color from the stitch count and fabric.',
   },
   { term: 'Full cross stitch', definition: 'One "X" covering one square of the chart.' },
   {
@@ -68,6 +68,21 @@ export const GLOSSARY: readonly { term: string; definition: string }[] = [
     term: 'Paint by number',
     definition:
       'A canvas divided into outlined regions, each numbered with the paint color that fills it.',
+  },
+  {
+    term: 'Plastic canvas',
+    definition:
+      'A stiff plastic mesh stitched with yarn, then cut out along the bars and overcast. 7-count with worsted yarn is the easy start; 14-count takes embroidery floss like Aida, and perforated paper works the same way.',
+  },
+  {
+    term: 'Bead loom',
+    definition:
+      'A frame holding warp threads one more than the beads across. Each row of beads is picked up left to right, pushed up between the warps and locked by passing back through them on top.',
+  },
+  {
+    term: 'Fuse beads',
+    definition:
+      'Small plastic beads (Perler, Hama, Artkal) placed on a pegboard and ironed so they melt together.',
   },
 ];
 

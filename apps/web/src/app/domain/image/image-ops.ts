@@ -4,7 +4,7 @@
  * ImageData), so they're testable without a browser.
  */
 
-import type { RelativeBox } from '@stitchcraft/types';
+import type { RelativeBox } from '@hobbygrid/types';
 
 export interface RgbaImage {
   width: number;
@@ -53,6 +53,16 @@ export function hasEdits(edits: PhotoEdits): boolean {
     contrast !== 0 ||
     saturation !== 0
   );
+}
+
+/**
+ * Whether any pixel is under half opacity - the converter turns those into
+ * empty cells, so such an image must be uploaded in a format that keeps its
+ * transparency.
+ */
+export function hasTransparency(img: RgbaImage): boolean {
+  for (let i = 3; i < img.data.length; i += 4) if (img.data[i] < 128) return true;
+  return false;
 }
 
 export function createImage(width: number, height: number): RgbaImage {

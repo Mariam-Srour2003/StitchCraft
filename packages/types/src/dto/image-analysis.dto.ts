@@ -1,5 +1,5 @@
 import type { DitherMode } from '../models/conversion.model';
-import type { PatternType } from '../models/pattern.model';
+import type { BeadStitch, BoardShape, PatternType, MosaicMaterial } from '../models/pattern.model';
 
 /** How much one finding matters for the finished piece. */
 export type AdviceSeverity = 'good' | 'info' | 'warning' | 'problem';
@@ -73,8 +73,14 @@ export interface ImageAnalysis {
     enhance: boolean;
     cleanup: boolean;
   };
-  /** What the conversion would look like (real thread colours), one pixel per stitch; may be scaled down for big patterns. */
+  /** What the conversion would look like (real thread colours), one pixel per stitch; may be scaled down for big patterns. Empty cells are transparent. */
   preview: { width: number; height: number; dataUrl: string };
+  /**
+   * Pixel art only: when the image is an exact whole-number upscale of a
+   * smaller sprite (every block one colour), the sprite's own size - the
+   * pattern size that gives one cell per sprite pixel.
+   */
+  spriteSize?: { width: number; height: number };
 }
 
 export interface AnalyzeImageParams {
@@ -88,6 +94,26 @@ export interface AnalyzeImageParams {
   dither?: DitherMode;
   /** Fuse beads only: the bead line to match colours against. */
   beadCatalogueId?: string;
+  /** Pixel art: crisp nearest-neighbour resize, no blending, no cleanup. */
+  pixelArt?: boolean;
+  /** Give detected faces more of the colours; absent = the craft's default (see ConversionParams). */
+  subjectWeighting?: boolean;
+  /** Knitting only: stitches and rows per 10 cm (the pattern's grid already accounts for them). */
+  stitchGauge?: number;
+  rowGauge?: number;
+  /** One of the user's own colour sets, matched against instead of DMC or the bead line. */
+  colorSetId?: string;
+  /** Bead weaving only: peyote or brick. */
+  beadStitch?: BeadStitch;
+  /**
+   * Two-level crafts (filet crochet) only: the brightness cut-off, 0-255;
+   * pixels darker than it become filled blocks. Unset means automatic (Otsu).
+   */
+  filetThreshold?: number;
+  /** Fuse beads only: square, hexagon or round pegboard. */
+  boardShape?: BoardShape;
+  /** Mosaics only: what the pieces are; bricks, cubes and sticky notes have fixed colours. */
+  mosaicMaterial?: MosaicMaterial;
 }
 
 /**
@@ -107,4 +133,62 @@ export interface VisionAdvice {
 
 export interface VisionAdviceStatus {
   enabled: boolean;
+}
+
+/** Limits for a design drawn from a description (the AI draws every cell). */
+export const TEXT_DESIGN_LIMITS = {
+  minSide: 8,
+  maxSide: 64,
+  minColors: 2,
+  maxColors: 16,
+  maxDescription: 300,
+} as const;
+
+/** Crafts a description can be drawn for (square cells, one colour each). */
+export const TEXT_DESIGN_CRAFTS = [
+  'cross_stitch',
+  'diamond',
+  'fuse_bead',
+  'color_by_number',
+] as const;
+export type TextDesignCraft = (typeof TEXT_DESIGN_CRAFTS)[number];
+
+export interface TextDesignParams {
+  description: string;
+  targetType: TextDesignCraft;
+  width: number;
+  height: number;
+  colorCount: number;
+}
+
+/** One colour of an AI design, before it is matched to real threads or beads. */
+export interface TextDesignColor {
+  key: string;
+  hex: string;
+  name: string;
+}
+
+/** What the AI service answers: a grid of palette keys, exactly width x height. */
+export interface TextDesignGrid {
+  title: string;
+  palette: TextDesignColor[];
+  rows: string[];
+  width: number;
+  height: number;
+  /** Cells the service had to fill in because the model left them out or got them wrong. */
+  repaired_cells: number;
+}
+
+/**
+ * The design as the converter uses it: a PNG one pixel per cell, fed to the
+ * normal conversion at exactly this size, so colours are matched to real
+ * threads or beads the usual way.
+ */
+export interface TextDesign {
+  title: string;
+  width: number;
+  height: number;
+  colors: TextDesignColor[];
+  /** base64 PNG, width x height pixels. */
+  pngBase64: string;
 }

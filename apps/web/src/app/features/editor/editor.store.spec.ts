@@ -1,8 +1,10 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
-import type { Pattern } from '@stitchcraft/types';
-import { EMPTY_CELL, encodeGrid } from '@stitchcraft/types';
+import { findBeadCatalogue } from '@hobbygrid/color';
+import type { BeadCatalogue, DmcColor, Pattern } from '@hobbygrid/types';
+import { EMPTY_CELL, encodeGrid } from '@hobbygrid/types';
 
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 
@@ -369,6 +371,52 @@ describe('EditorStore', () => {
         [null, 2],
         [1, 1],
       ]);
+    });
+  });
+
+  describe('saving offline', () => {
+    const offline = () => throwError(() => new HttpErrorResponse({ status: 0 }));
+
+    it('keeps stitches marked offline on the device and shows them on reopen', async () => {
+      api.get.mockReturnValue(of(makePattern()));
+      await store.load('pattern-1');
+      store.setSelectedPaletteIndex(0);
+      store.paintCell(0, 0);
+      store.endStroke();
+      store.setStitchMode(true);
+      store.applyTool(0, 0);
+      store.endStroke();
+
+      api.update.mockReturnValueOnce(offline());
+      await store.save();
+      expect(store.dirty()).toBe(false); // nothing to warn about when leaving
+      expect(store.savedOffline()).toBe(true);
+      expect(store.progressSummary().done).toBe(1); // local state kept as-is
+
+      // Reopened offline: the cached copy is older than the save on the device.
+      await store.load('pattern-1');
+      expect(store.grid()[0][0]).toBe(0);
+      expect(store.progress()[0][0]).toBe(1);
+      expect(store.savedOffline()).toBe(true);
+    });
+
+    it('a successful save clears the offline state', async () => {
+      api.get.mockReturnValue(of(makePattern()));
+      await store.load('pattern-1');
+      store.paintCell(0, 0);
+      api.update.mockReturnValueOnce(offline());
+      await store.save();
+      api.update.mockReturnValueOnce(of(makePattern()));
+      await store.save();
+      expect(store.savedOffline()).toBe(false);
+    });
+
+    it('still reports other save errors', async () => {
+      api.get.mockReturnValue(of(makePattern()));
+      await store.load('pattern-1');
+      api.update.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+      await expect(store.save()).rejects.toBeInstanceOf(HttpErrorResponse);
+      expect(store.savedOffline()).toBe(false);
     });
   });
 
@@ -944,6 +992,186 @@ describe('EditorStore', () => {
       );
       expect(store.mergeSmallAreas(2)).toBe(1);
       expect(text()).toEqual(['0000', '0000', '0000']);
+    });
+  });
+
+  describe('switchBeadLine', () => {
+    const line = (id: string): BeadCatalogue => {
+      const found = findBeadCatalogue(id);
+      if (!found) throw new Error(`${id} missing`);
+      return found;
+    };
+    const perler = (code: string): DmcColor => {
+      const found = line('perler').colors.find((c) => c.code === code);
+      if (!found) throw new Error(`${code} missing`);
+      return found;
+    };
+
+    beforeEach(async () => {
+      api.get.mockReturnValueOnce(
+        of(
+          makePattern({
+            type: 'fuse_bead',
+            width: 4,
+            height: 1,
+            // White, Shamrock and Dark Green: both greens are closest to Hama's Green.
+            palette: [
+              { index: 0, symbol: 'A', color: perler('80-19001') },
+              { index: 1, symbol: 'B', color: perler('80-15199') },
+              { index: 2, symbol: 'C', color: perler('80-19010') },
+            ],
+            grid: encodeGrid([[0, 1, 2, null]]),
+            meta: { createdFrom: 'blank', beadCatalogueId: 'perler', boardPegs: 29 },
+          }),
+        ),
+      );
+      await store.load('pattern-1');
+    });
+
+    it('swaps each colour for the nearest bead, merging colours that meet, as one undo step', () => {
+      store.setSelectedPaletteIndex(2);
+      expect(store.switchBeadLine(line('hama-midi'))).toBe(true);
+
+      expect(store.meta().beadCatalogueId).toBe('hama-midi');
+      expect(store.palette().map((e) => [e.index, e.symbol, (e.color as DmcColor).code])).toEqual([
+        [0, 'A', 'H01'],
+        [1, 'B', 'H10'],
+      ]);
+      expect(Array.from(store.grid()[0])).toEqual([0, 1, 1, E]);
+      expect(store.selectedPaletteIndex()).toBe(1);
+      expect(store.dirty()).toBe(true);
+
+      store.undo();
+      expect(store.meta().beadCatalogueId).toBe('perler');
+      expect(store.palette().map((e) => (e.color as DmcColor).code)).toEqual([
+        '80-19001',
+        '80-15199',
+        '80-19010',
+      ]);
+      expect(Array.from(store.grid()[0])).toEqual([0, 1, 2, E]);
+
+      store.redo();
+      expect(store.meta().beadCatalogueId).toBe('hama-midi');
+      expect(store.palette()).toHaveLength(2);
+    });
+
+    it('saves the new bead line', async () => {
+      store.switchBeadLine(line('artkal-s'));
+      api.update.mockReturnValueOnce(of(makePattern()));
+      await store.save();
+      const [, dto] = api.update.mock.calls[0];
+      expect(dto.meta.beadCatalogueId).toBe('artkal-s');
+      expect(dto.palette.every((e: { color: DmcColor }) => e.color.brand === 'Artkal')).toBe(true);
+    });
+
+    it('does nothing when the pattern already uses that line', () => {
+      expect(store.switchBeadLine(line('perler'))).toBe(false);
+      expect(store.canUndo()).toBe(false);
+    });
+
+    it('does nothing for patterns that are not fuse beads', async () => {
+      api.get.mockReturnValueOnce(of(makePattern()));
+      await store.load('pattern-1');
+      expect(store.switchBeadLine(line('hama-midi'))).toBe(false);
+      expect(store.canUndo()).toBe(false);
+    });
+  });
+  describe('hexagon pegboard (5 pegs across)', () => {
+    // Pegs: row 0 x1-3, rows 1 and 3 x0-3 (shifted half a peg right), row 2 x0-4.
+    const text = () =>
+      store.grid().map((row) => [...row].map((v) => (v === E ? '.' : String(v))).join(''));
+
+    beforeEach(async () => {
+      api.get.mockReturnValueOnce(
+        of(
+          makePattern({
+            type: 'fuse_bead',
+            width: 5,
+            height: 5,
+            // the stored grid has a bead off the board at (0, 0): it is dropped on load
+            grid: encodeGrid([
+              [0, null, null, null, null],
+              [null, null, null, null, null],
+              [null, null, null, null, null],
+              [null, null, null, null, null],
+              [null, null, null, null, null],
+            ]),
+            meta: { createdFrom: 'blank', boardShape: 'hexagon', boardPegs: 5 },
+          }),
+        ),
+      );
+      await store.load('pattern-1');
+      store.setSelectedPaletteIndex(1);
+    });
+
+    it('drops beads stored off the board and counts real pegs only', () => {
+      expect(store.lattice().outline).toBe('hexagon');
+      expect(text()[0]).toBe('.....');
+      expect(store.legendRows()[0].count).toBe(0);
+    });
+
+    it('never paints where there is no peg', () => {
+      store.setTool('paint');
+      store.paintCell(0, 0);
+      store.paintCell(4, 1);
+      store.endStroke();
+      expect(text()).toEqual(['.....', '.....', '.....', '.....', '.....']);
+      expect(store.canUndo()).toBe(false);
+      store.paintCell(1, 0);
+      expect(text()[0]).toBe('.1...');
+    });
+
+    it('fills every peg of the board and nothing off it', () => {
+      store.setTool('fill');
+      store.applyTool(2, 2);
+      expect(text()).toEqual(['.111.', '1111.', '11111', '1111.', '.111.']);
+      expect(store.legendRows()[1].count).toBe(19);
+    });
+
+    it('fills across the stagger: pegs that touch diagonally are one area', () => {
+      // (1,1) sits half a peg right, so it touches (2,2) below it - not
+      // edge-adjacent on a square grid, but neighbours on the pegboard.
+      store.setTool('paint');
+      store.paintCell(1, 1);
+      store.paintCell(2, 2);
+      store.endStroke();
+      store.setSelectedPaletteIndex(0);
+      store.setTool('fill');
+      store.applyTool(1, 1);
+      expect(text()[1]).toBe('.0...');
+      expect(text()[2]).toBe('..0..');
+    });
+
+    it('mirrors a peg onto its mirror peg across the staggered rows', () => {
+      store.setSymmetry('vertical');
+      store.setTool('paint');
+      store.paintCell(0, 1);
+      store.endStroke();
+      // row 1 is shifted: peg 0 mirrors to peg 3 (x=4 has no peg)
+      expect(text()[1]).toBe('1..1.');
+    });
+
+    it('flips the whole board peg for peg', () => {
+      store.setTool('paint');
+      store.paintCell(0, 1);
+      store.paintCell(1, 0);
+      store.endStroke();
+      store.flipHorizontal();
+      expect(text()[0]).toBe('...1.');
+      expect(text()[1]).toBe('...1.');
+    });
+
+    it('cleans up lone beads with the 6 pegs around them', () => {
+      // a single 1 among 0s, recoloured from its 6 neighbouring pegs
+      store.setSelectedPaletteIndex(0);
+      store.setTool('fill');
+      store.applyTool(2, 2);
+      store.setSelectedPaletteIndex(1);
+      store.setTool('paint');
+      store.paintCell(3, 1);
+      store.endStroke();
+      expect(store.removeStrayStitches()).toBe(1);
+      expect(text()[1]).toBe('0000.');
     });
   });
 });
