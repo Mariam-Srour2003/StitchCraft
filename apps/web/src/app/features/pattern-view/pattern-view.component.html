@@ -41,6 +41,9 @@
             [queryParams]="{ mode: 'stitch' }"
             >Stitch</a
           >
+          <a class="view__link-button" [routerLink]="['/patterns', p.id, 'follow']"
+            >Follow row by row</a
+          >
           <sc-button variant="secondary" [disabled]="busy()" (pressed)="duplicate()"
             >Duplicate</sc-button
           >

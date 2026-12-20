@@ -118,6 +118,13 @@ export const routes: Routes = [
       import('@app/features/converter/converter-page').then((m) => m.ConverterPage),
   },
   {
+    path: 'patterns/:id/follow',
+    title: 'Follow row by row · Hobbygrid',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('@app/features/follow/follow.component').then((m) => m.FollowComponent),
+  },
+  {
     path: 'patterns/:id',
     title: 'Pattern · Hobbygrid',
     canActivate: [authGuard],
