@@ -17,6 +17,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BoardPagesQueryDto } from './dto/board-pages-query.dto';
 import { CreateExportDto } from './dto/create-export.dto';
 import { ExportService } from './export.service';
+import { HEAVY_RATE_LIMIT, RateLimit } from '../../common/rate-limit/route-rate-limit';
 
 @Controller('exports')
 @UseGuards(JwtAuthGuard)
@@ -24,6 +25,7 @@ export class ExportController {
   constructor(private readonly exportService: ExportService) {}
 
   @Post(':patternId')
+  @RateLimit(HEAVY_RATE_LIMIT)
   create(
     @CurrentUser() user: RequestUser,
     @Param('patternId') patternId: string,

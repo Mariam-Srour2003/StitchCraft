@@ -233,6 +233,15 @@ response that needs one. Set `STORAGE_URL_SECRET` to a long random value
 instance. `STORAGE_URL_TTL_SECONDS` sets how long a link lasts (default 900,
 15 minutes).
 
+Every API route is rate limited per IP address, in memory on each API
+instance: 300 requests a minute by default, 10 a minute for login and
+sign-up, 30 a minute for photo conversions, AI advice and exports, and 120 a
+minute for the converter's photo check. Going over answers 429 with
+`Retry-After`. Behind a reverse proxy, set `TRUST_PROXY` (for example `1`) so
+limits apply to the real client rather than the proxy. Every response also
+carries security headers (`nosniff`, no framing, `no-referrer`, a deny-all
+CSP on JSON, HSTS over HTTPS).
+
 Deleting a pattern deletes its exports (`exports/<patternId>/`) and the photo
 it was converted from (`uploads/<userId>/...`), unless another pattern - e.g.
 a duplicate - or a running conversion still uses that photo; deleting a

@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { securityHeaders, trustProxySetting } from './common/security/security-headers';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -14,6 +15,13 @@ async function bootstrap() {
   // plus its progress grid - is about 4 MB, so 8 MB leaves headroom while
   // still bounding request size.
   app.useBodyParser('json', { limit: '8mb' });
+
+  // Behind a reverse proxy, TRUST_PROXY lets request.ip be the client's
+  // address, which the rate limits key on.
+  const trustProxy = trustProxySetting(process.env.TRUST_PROXY);
+  if (trustProxy !== null) app.set('trust proxy', trustProxy);
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
 
   app.setGlobalPrefix('api');
   app.enableCors({ origin: process.env.WEB_ORIGIN ?? 'http://localhost:4200', credentials: true });
