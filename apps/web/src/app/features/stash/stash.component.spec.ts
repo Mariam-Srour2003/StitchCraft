@@ -8,6 +8,9 @@ import { AuthStore } from '@app/core/auth/auth.store';
 import { PalettesApiService } from '@app/data-access/palettes-api.service';
 
 import { StashComponent } from './stash.component';
+import { FakeStashApi } from '@app/data-access/stash-api.fake';
+import { StashApiService } from '@app/data-access/stash-api.service';
+import { StashStore } from '@app/data-access/stash.store';
 
 describe('StashComponent', () => {
   const setup = async () => {
@@ -20,6 +23,7 @@ describe('StashComponent', () => {
           provide: AuthStore,
           useValue: { currentUser: signal({ id: 'u1' }), isAuthenticated: signal(true) },
         },
+        { provide: StashApiService, useValue: new FakeStashApi() },
         { provide: PalettesApiService, useValue: { searchDmc: jest.fn() } },
       ],
     }).compileComponents();
@@ -52,5 +56,48 @@ describe('StashComponent', () => {
     fixture.componentInstance.addThread(findDmcByCode('321')!);
     fixture.componentInstance['filter'].set('red');
     expect(fixture.componentInstance['visible']().map((i) => i.color.code)).toEqual(['321']);
+  });
+
+  it('lists other materials by kind, editable and removable (#62)', async () => {
+    const fixture = await setup();
+    const store = TestBed.inject(StashStore);
+    store.addEntries([
+      {
+        kind: 'bead',
+        key: 'Hama Midi H18',
+        label: 'Hama Midi H18 Black',
+        hex: '#000000',
+        quantity: 2,
+      },
+      {
+        kind: 'tile',
+        key: '3.9 mm rhinestone R05',
+        label: '3.9 mm Red',
+        hex: '#B3122A',
+        quantity: 1,
+        unit: 'gross',
+      },
+    ]);
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Fuse beads');
+    expect(text).toContain('Hama Midi H18 Black');
+    expect(text).toContain('packs');
+    expect(text).toContain('Mosaic pieces');
+    expect(text).toContain('gross');
+
+    const input: HTMLInputElement = fixture.nativeElement.querySelector(
+      'input[aria-label="How many: Hama Midi H18 Black"]',
+    );
+    input.value = '5';
+    input.dispatchEvent(new Event('change'));
+    expect(store.owned('bead', 'Hama Midi H18')).toBe(5);
+
+    (
+      fixture.nativeElement.querySelector(
+        'button[aria-label="Remove Hama Midi H18 Black"]',
+      ) as HTMLButtonElement
+    ).click();
+    expect(store.owned('bead', 'Hama Midi H18')).toBe(0);
   });
 });

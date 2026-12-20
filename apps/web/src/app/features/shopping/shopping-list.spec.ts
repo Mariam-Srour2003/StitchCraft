@@ -7,6 +7,7 @@ import {
   coveredByStash,
   orderListText,
   shoppingListText,
+  stashEntryForLine,
 } from './shopping-list';
 
 const black = findDmcByCode('310')!;
@@ -42,7 +43,7 @@ function pattern(
 }
 
 describe('buildShoppingList', () => {
-  it('keeps a colour-set colour apart from the DMC thread with the same code, and off the stash', () => {
+  it('keeps a colour-set colour apart from the DMC thread with the same code in the stash', () => {
     const own = {
       ...black,
       brand: 'Shelf yarn',
@@ -50,9 +51,10 @@ describe('buildShoppingList', () => {
     };
     const p = pattern('A', 'cross_stitch', [0, 3]);
     p.palette = [...p.palette, { index: 3, symbol: 'D', color: own }];
-    const list = buildShoppingList([p], () => 9);
+    const list = buildShoppingList([p], (key) => (key === '310' ? 9 : 0));
     const keys = list.threads.map((l) => l.key);
     expect(keys).toEqual(expect.arrayContaining(['310', 'set:set-1 310']));
+    expect(list.threads.find((l) => l.key === '310')?.owned).toBe(9);
     expect(list.threads.find((l) => l.key === 'set:set-1 310')?.owned).toBe(0);
   });
 
@@ -83,9 +85,12 @@ describe('buildShoppingList', () => {
   it('puts diamond patterns under drills (bags) and paint-by-number under paints', () => {
     const list = buildShoppingList(
       [pattern('D', 'diamond', new Array(300).fill(1)), pattern('P', 'color_by_number', [0])],
-      () => 99,
+      (_key, kind) => (kind === 'drill' ? 1 : 99),
     );
-    expect(list.drills[0]).toMatchObject({ key: '321', count: 300, needed: 2, owned: 0, toBuy: 2 });
+    // Owned drills are kept apart from owned floss of the same code (#62).
+    expect(list.drills[0]).toMatchObject({ key: '321', count: 300, needed: 2, owned: 1, toBuy: 1 });
+    expect(list.drills[0].stashKind).toBe('drill');
+    expect(list.paints[0]).toMatchObject({ owned: 0, stashKind: null });
     expect(list.paints[0]).toMatchObject({ key: '310', needed: 0 });
     expect(list.threads).toEqual([]);
   });
@@ -139,12 +144,14 @@ describe('buildShoppingList', () => {
       meta: { createdFrom: 'blank', meshCount },
     });
     // 169 on 13-mesh = 1 sq in -> 1.65 yd; 100 on 10-mesh = 1 sq in -> 1.65 yd; 3.3 -> 4
-    const list = buildShoppingList([canvas('a', 169, 13), canvas('b', 100, 10)], () => 5);
+    const list = buildShoppingList([canvas('a', 169, 13), canvas('b', 100, 10)], (_k, kind) =>
+      kind === 'canvas-yarn' ? 1 : 5,
+    );
     expect(list.threads).toEqual([]);
-    expect(list.canvasYarn.map((l) => [l.key, l.count, l.needed, l.owned])).toEqual([
-      ['310', 269, 4, 0],
+    expect(list.canvasYarn.map((l) => [l.key, l.count, l.needed, l.owned, l.toBuy])).toEqual([
+      ['310', 269, 4, 1, 3],
     ]);
-    expect(shoppingListText(list)).toContain('DMC 310 Black × 4 yd');
+    expect(shoppingListText(list)).toContain('DMC 310 Black × 3 yd'); // 4 needed, 1 owned
   });
 
   it('lists latch-hook yarn in packs of 320 with 5% spare, apart from floss', () => {
@@ -193,7 +200,7 @@ describe('buildShoppingList', () => {
     });
     const list = buildShoppingList(
       [tiles('a', 100, 20), tiles('b', 104), tiles('c', 10, 10)],
-      () => 99,
+      () => 0,
     );
     expect(list.threads).toEqual([]);
     expect(list.tiles.map((l) => [l.key, l.count, l.needed, l.toBuy, l.sizeLabel])).toEqual([
@@ -314,5 +321,42 @@ describe('orderListText', () => {
     expect(orderListText(list, { includeCovered: true })).toBe(
       'DMC 310 Black, 2 skeins\nDMC 321 Red, 1 skein\n',
     );
+  });
+
+  it('subtracts owned quilt fabric to the eighth of a yard (#62)', () => {
+    const quilt: Pattern = {
+      ...pattern('Q', 'pixel_quilt', Array(46).fill(0)),
+      meta: { createdFrom: 'blank', quiltSquareIn: 2 },
+    };
+    const list = buildShoppingList([quilt], (_key, kind) => (kind === 'fabric' ? 0.125 : 0));
+    expect(list.fabric[0]).toMatchObject({ needed: 0.25, owned: 0.125, toBuy: 0.125 });
+  });
+});
+
+describe('stashEntryForLine', () => {
+  it('keeps floss by DMC code, beads by line and code, and nothing for yarn', () => {
+    const hama = findBeadCatalogue('hama-midi')!;
+    const white = hama.colors.find((c) => c.code === 'H01')!;
+    const beadPattern: Pattern = {
+      ...pattern('B', 'fuse_bead', [0]),
+      palette: [{ index: 0, symbol: 'A', color: white }],
+      meta: { createdFrom: 'blank', beadCatalogueId: 'hama-midi' },
+    };
+    const list = buildShoppingList(
+      [pattern('A', 'cross_stitch', [0]), beadPattern, pattern('K', 'knit_colorwork', [0])],
+      () => 0,
+    );
+    expect(stashEntryForLine(list.threads[0], 2)).toMatchObject({
+      kind: 'thread',
+      key: '310',
+      label: '310 Black',
+      quantity: 2,
+    });
+    expect(stashEntryForLine(list.beads[0], 1)).toMatchObject({
+      kind: 'bead',
+      key: list.beads[0].key,
+      label: `${list.beads[0].key} ${white.name}`,
+    });
+    expect(stashEntryForLine(list.yarns[0], 1)).toBeNull();
   });
 });

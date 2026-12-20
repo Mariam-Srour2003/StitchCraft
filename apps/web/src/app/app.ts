@@ -17,7 +17,7 @@ export const NAV_LINKS: readonly { path: string; label: string }[] = [
   { path: '/gallery', label: 'Gallery' },
   { path: '/challenges', label: 'Challenges' },
   { path: '/sals', label: 'Stitch-alongs' },
-  { path: '/threads', label: 'My threads' },
+  { path: '/threads', label: 'My stash' },
   { path: '/shopping', label: 'Shopping list' },
   { path: '/tools', label: 'Calculators' },
   { path: '/palettes', label: 'DMC colors' },

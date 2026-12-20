@@ -29,3 +29,5 @@ export * from './models/partial-stitch';
 export * from './models/color-set.model';
 export * from './dto/color-set.dto';
 export * from './utils/color-set-text';
+export * from './models/stash.model';
+export * from './dto/stash.dto';

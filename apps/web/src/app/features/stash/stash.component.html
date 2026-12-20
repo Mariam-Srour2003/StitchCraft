@@ -1,17 +1,21 @@
 <div class="sc-page stash">
   <header class="sc-page__header">
     <div>
-      <h1>My threads</h1>
+      <h1>My stash</h1>
       <p class="sc-page__lede">
-        Keep track of the DMC floss you already own. The <a routerLink="/shopping">shopping list</a>
-        subtracts it, so you only buy what you're missing.
+        Keep track of what you already own: floss, beads, drills, yarn, mosaic pieces and fabric.
+        The <a routerLink="/shopping">shopping list</a> subtracts it, so you only buy what you're
+        missing.
       </p>
     </div>
     <div class="sc-actions">
-      <sc-button variant="secondary" [disabled]="stash.items().length === 0" (pressed)="exportCsv()"
+      <sc-button
+        variant="secondary"
+        [disabled]="stash.entries().length === 0"
+        (pressed)="exportCsv()"
         >Export CSV</sc-button
       >
-      <sc-button variant="ghost" [disabled]="stash.items().length === 0" (pressed)="clearAll()"
+      <sc-button variant="ghost" [disabled]="stash.entries().length === 0" (pressed)="clearAll()"
         >Clear all</sc-button
       >
     </div>
@@ -19,7 +23,23 @@
 
   @if (!auth.isAuthenticated()) {
     <p class="sc-muted" role="note">
-      You're not signed in, so this list is saved as a guest list in this browser.
+      You're not signed in, so this list is saved as a guest list in this browser. Sign in and it
+      moves to your account.
+    </p>
+  } @else {
+    <p class="sc-muted" role="status" data-testid="stash-sync">
+      @switch (stash.syncState()) {
+        @case ('loading') {
+          Loading your stash…
+        }
+        @case ('offline') {
+          Couldn't reach your account: changes are kept in this browser and saved when you're back
+          online.
+        }
+        @default {
+          Saved to your account, on every device you sign in on.
+        }
+      }
     </p>
   }
 
@@ -36,6 +56,12 @@
       <span class="sc-stat__value">{{ lowCount() }}</span>
       <span class="sc-stat__label">Running low (under 1)</span>
     </div>
+    @if (otherGroups().length) {
+      <div class="sc-stat">
+        <span class="sc-stat__value">{{ otherCount() }}</span>
+        <span class="sc-stat__label">Other materials</span>
+      </div>
+    }
   </section>
 
   <div class="stash__layout">
@@ -131,4 +157,56 @@
       }
     </section>
   </div>
+
+  @for (group of otherGroups(); track group.kind) {
+    <section class="sc-card stash__other" [attr.aria-labelledby]="'stash-' + group.kind">
+      <h2 [id]="'stash-' + group.kind">{{ group.label }}</h2>
+      <table class="sc-table">
+        <thead>
+          <tr>
+            <th scope="col"><span class="sc-visually-hidden">Color</span></th>
+            <th scope="col">Item</th>
+            <th scope="col" class="sc-num">Have</th>
+            <th scope="col"><span class="sc-visually-hidden">Remove</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (entry of group.entries; track entry.key) {
+            <tr>
+              <td><span class="sc-chip" [style.background]="entry.hex"></span></td>
+              <td>{{ entry.label }}</td>
+              <td class="sc-num">
+                <input
+                  class="stash__qty"
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  [attr.aria-label]="'How many: ' + entry.label"
+                  [value]="entry.quantity"
+                  (change)="setQuantity(entry, $any($event.target).value)"
+                />
+                {{ unitOf(entry) }}
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="stash__remove"
+                  [attr.aria-label]="'Remove ' + entry.label"
+                  (click)="stash.removeEntry(entry.kind, entry.key)"
+                >
+                  ✕
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  } @empty {
+    <p class="sc-muted">
+      Beads, drills, yarn, mosaic pieces and fabric are added from the
+      <a routerLink="/shopping">shopping list</a>: "Add what's left to buy to my stash" once you've
+      bought them.
+    </p>
+  }
 </div>

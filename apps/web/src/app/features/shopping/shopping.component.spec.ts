@@ -12,6 +12,8 @@ import { SettingsStore } from '@app/core/settings/settings.store';
 import { StashStore } from '@app/data-access/stash.store';
 
 import { ShoppingComponent } from './shopping.component';
+import { FakeStashApi } from '@app/data-access/stash-api.fake';
+import { StashApiService } from '@app/data-access/stash-api.service';
 
 function pattern(id: string, row: (number | null)[], done = false): Pattern {
   return {
@@ -61,6 +63,7 @@ describe('ShoppingComponent', () => {
       providers: [
         provideRouter([]),
         { provide: AuthStore, useValue: { currentUser: signal({ id: 'u1' }) } },
+        { provide: StashApiService, useValue: new FakeStashApi() },
         {
           provide: PatternLibraryService,
           useValue: {
@@ -148,6 +151,8 @@ describe('ShoppingComponent', () => {
         'Bead',
         'Beads',
         'Packs of 1,000',
+        'Have',
+        'Buy',
         'Nearest Hama Midi bead',
         'Where to buy',
       ]);

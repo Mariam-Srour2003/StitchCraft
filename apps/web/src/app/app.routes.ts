@@ -71,7 +71,7 @@ export const routes: Routes = [
   },
   {
     path: 'threads',
-    title: 'My threads · Hobbygrid',
+    title: 'My stash · Hobbygrid',
     loadComponent: () =>
       import('@app/features/stash/stash.component').then((m) => m.StashComponent),
   },
