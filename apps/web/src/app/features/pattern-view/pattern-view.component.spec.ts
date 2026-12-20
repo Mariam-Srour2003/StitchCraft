@@ -12,6 +12,7 @@ import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import { GridCanvas } from '@app/shared/canvas/grid-canvas';
 
 import { PatternViewComponent } from './pattern-view.component';
+import { JournalApiService } from '@app/data-access/journal-api.service';
 
 const pattern: Pattern = {
   id: 'p1',
@@ -53,6 +54,10 @@ describe('PatternViewComponent', () => {
       providers: [
         provideRouter([]),
         { provide: PatternsApiService, useValue: api },
+        {
+          provide: JournalApiService,
+          useValue: { list: () => of({ entries: [], totalMinutes: 0 }) },
+        },
         { provide: ColorSetsApiService, useValue: colorSetsApi },
       ],
     }).compileComponents();

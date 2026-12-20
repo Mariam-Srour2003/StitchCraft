@@ -24,6 +24,8 @@ export interface FakeRecords {
     params: Record<string, unknown>;
     resultPatternId: string | null;
   }[];
+  /** Project journal entries; optional so older specs needn't list them. */
+  journalEntries?: { id: string; projectId: string; photoKey: string | null }[];
 }
 
 type Row = Record<string, unknown>;
@@ -90,6 +92,13 @@ export function fakePrisma(records: FakeRecords) {
         records.projects = records.projects.filter((p) => p.id !== id);
         // ON DELETE CASCADE, as in schema.prisma.
         records.patterns = records.patterns.filter((p) => p.projectId !== id);
+        records.journalEntries = (records.journalEntries ?? []).filter((e) => e.projectId !== id);
+      },
+    ),
+    journalEntry: table(
+      () => records.journalEntries ?? [],
+      (id) => {
+        records.journalEntries = (records.journalEntries ?? []).filter((e) => e.id !== id);
       },
     ),
     pattern: table(
@@ -143,6 +152,11 @@ export async function putAll(storage: LocalStorageAdapter, keys: string[]): Prom
 
 /** Every key under the storage root, sorted. */
 export async function allKeys(storage: LocalStorageAdapter): Promise<string[]> {
-  const [exports, uploads] = await Promise.all([storage.list('exports'), storage.list('uploads')]);
-  return [...exports, ...uploads].map((file) => file.key).sort();
+  const folders = await Promise.all(
+    ['exports', 'uploads', 'journal'].map((folder) => storage.list(folder)),
+  );
+  return folders
+    .flat()
+    .map((file) => file.key)
+    .sort();
 }

@@ -136,6 +136,8 @@ describe('ProjectsService', () => {
         photoA,
         photoB,
         projectPhoto,
+        'journal/proj-1/entry-1.jpg',
+        'journal/proj-2/entry-2.jpg',
       ]);
       jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     });
@@ -145,13 +147,17 @@ describe('ProjectsService', () => {
       await cleanup();
     });
 
-    it("deletes the project's rows, then every pattern's files and the project photo", async () => {
+    it("deletes the project's rows, then every pattern's files, the project photo and its journal photos", async () => {
       await projects.remove('user-1', 'proj-1');
 
       expect(records.projects.map((p) => p.id)).toEqual(['proj-2']);
       expect(records.patterns.map((p) => p.id)).toEqual(['pat-3']);
       // photoB is kept: pat-3 in another project was made from it.
-      expect(await allKeys(storage)).toEqual(['exports/pat-3/chart.pdf', photoB]);
+      expect(await allKeys(storage)).toEqual([
+        'exports/pat-3/chart.pdf',
+        'journal/proj-2/entry-2.jpg',
+        photoB,
+      ]);
     });
 
     it('still succeeds when storage fails, leaving the files as orphans', async () => {
@@ -161,13 +167,13 @@ describe('ProjectsService', () => {
       await expect(projects.remove('user-1', 'proj-1')).resolves.toBeUndefined();
 
       expect(records.projects.map((p) => p.id)).toEqual(['proj-2']);
-      expect(await allKeys(storage)).toHaveLength(6);
+      expect(await allKeys(storage)).toHaveLength(8);
     });
 
     it('leaves every file alone when the rows cannot be deleted', async () => {
       db.project.delete.mockRejectedValueOnce(new Error('db down'));
       await expect(projects.remove('user-1', 'proj-1')).rejects.toThrow('db down');
-      expect(await allKeys(storage)).toHaveLength(6);
+      expect(await allKeys(storage)).toHaveLength(8);
     });
   });
 

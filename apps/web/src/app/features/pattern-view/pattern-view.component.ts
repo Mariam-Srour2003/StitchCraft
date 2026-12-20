@@ -74,6 +74,7 @@ import {
 import { SizeReadout } from '@app/shared/ui/size-readout/size-readout';
 import { Slider } from '@app/shared/ui/slider/slider';
 import { WordChart } from '@app/shared/ui/word-chart/word-chart';
+import { ProjectJournalComponent } from '@app/shared/project-journal/project-journal.component';
 
 const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
   { value: 'symbol', label: 'Chart' },
@@ -121,6 +122,7 @@ const GROUT_OPTIONS: SegmentedToggleOption<GroutColor>[] = [
     WordChart,
     ShareDialogComponent,
     TitleCasePipe,
+    ProjectJournalComponent,
   ],
   templateUrl: './pattern-view.component.html',
   styleUrl: './pattern-view.component.scss',

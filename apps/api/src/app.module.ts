@@ -11,6 +11,7 @@ import { ColorSetsModule } from './modules/color-sets/color-sets.module';
 import { CommunityModule } from './modules/community/community.module';
 import { ConversionModule } from './modules/conversion/conversion.module';
 import { ExportModule } from './modules/export/export.module';
+import { JournalModule } from './modules/journal/journal.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
 import { PalettesModule } from './modules/palettes/palettes.module';
 import { PatternsModule } from './modules/patterns/patterns.module';
@@ -54,6 +55,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ChallengesModule,
     StitchAlongsModule,
     StashModule,
+    JournalModule,
   ],
   // Every route gets a per-IP rate limit; @RateLimit tightens it where needed.
   providers: [{ provide: APP_GUARD, useClass: RouteRateLimitGuard }],

@@ -27,6 +27,7 @@ describe('cleanOrphanedFiles', () => {
     'exports/live/materials.csv',
     'uploads/user-1/in-use.jpg', // pattern "live" was made from it
     'uploads/user-1/converting.jpg', // its conversion is still running
+    'journal/proj-1/entry-1.jpg', // a journal entry shows it
   ];
   const orphans = [
     'exports/deleted/chart.pdf', // pattern deleted before this change
@@ -34,6 +35,7 @@ describe('cleanOrphanedFiles', () => {
     'exports/live/chart-v0.pdf', // not a file an export writes any more
     'uploads/user-1/finished.jpg', // its pattern is gone
     'uploads/user-1/no-record.jpg', // no job at all (e.g. a crash mid-upload)
+    'journal/proj-1/entry-gone.jpg', // its journal entry was deleted
   ];
 
   beforeEach(async () => {
@@ -41,6 +43,9 @@ describe('cleanOrphanedFiles', () => {
     records = {
       projects: [{ id: 'proj-1', userId: 'user-1', sourceImageRef: null }],
       patterns: [{ id: 'live', projectId: 'proj-1', meta: { sourceConversionJobId: 'job-1' } }],
+      journalEntries: [
+        { id: 'entry-1', projectId: 'proj-1', photoKey: 'journal/proj-1/entry-1.jpg' },
+      ],
       conversionJobs: [
         job('job-1', 'completed', 'uploads/user-1/in-use.jpg', 'live'),
         job('job-2', 'processing', 'uploads/user-1/converting.jpg', null),
