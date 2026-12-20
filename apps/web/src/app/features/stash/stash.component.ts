@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import type { DmcColor } from '@hobbygrid/types';
+import type { DmcColor, StashEntry, StashKind } from '@hobbygrid/types';
+import { STASH_KIND_LABELS, STASH_KIND_UNITS, STASH_KIND_VALUES } from '@hobbygrid/types';
 
 import { AuthStore } from '@app/core/auth/auth.store';
 import { downloadText } from '@app/core/browser/download';
@@ -43,6 +44,30 @@ export class StashComponent {
     () => this.stash.items().filter((i) => i.skeins < 1).length,
   );
 
+  /** Everything that isn't floss, by kind (#62). */
+  protected readonly otherGroups = computed(() =>
+    STASH_KIND_VALUES.filter((kind) => kind !== 'thread')
+      .map((kind: StashKind) => ({
+        kind,
+        label: STASH_KIND_LABELS[kind],
+        entries: this.stash.entries().filter((e) => e.kind === kind),
+      }))
+      .filter((group) => group.entries.length > 0),
+  );
+  protected readonly otherCount = computed(() =>
+    this.otherGroups().reduce((sum, group) => sum + group.entries.length, 0),
+  );
+
+  protected setQuantity(entry: StashEntry, value: string | number): void {
+    this.stash.setEntry({ ...entry, quantity: Number(value) });
+  }
+
+  protected unitOf(entry: StashEntry): string {
+    const [one, many] = STASH_KIND_UNITS[entry.kind];
+    if (entry.unit) return entry.unit;
+    return entry.quantity === 1 ? one : many;
+  }
+
   addThread(color: DmcColor): void {
     this.stash.add(color.code, 1);
   }
@@ -57,10 +82,10 @@ export class StashComponent {
   }
 
   exportCsv(): void {
-    downloadText('my-threads.csv', this.stash.toCsv());
+    downloadText('my-stash.csv', this.stash.toCsv());
   }
 
   clearAll(): void {
-    if (this.confirmer.confirm('Remove every thread from your stash?')) this.stash.clear();
+    if (this.confirmer.confirm('Remove everything from your stash?')) this.stash.clear();
   }
 }

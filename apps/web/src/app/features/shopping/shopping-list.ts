@@ -28,7 +28,7 @@ import {
   tilesPerSheet,
   tilesWithSpare,
 } from '@hobbygrid/color';
-import type { BeadCatalogue, DmcColor, Pattern } from '@hobbygrid/types';
+import type { BeadCatalogue, DmcColor, Pattern, StashEntry, StashKind } from '@hobbygrid/types';
 import { backstitchLengthByIndex, isDmcColor, partialThreadByIndex } from '@hobbygrid/types';
 
 import { beadCatalogueFor, usesBeads } from '@app/domain/pattern/pattern-rules';
@@ -60,6 +60,11 @@ export interface ShoppingLine {
   neededUnit?: [string, string];
   owned: number;
   toBuy: number;
+  /**
+   * Where this line is kept in the stash (#62): null for yarn and paint,
+   * which the list gives no quantity for.
+   */
+  stashKind: StashKind | null;
   /** Which selected patterns use it. */
   patterns: string[];
   /** Fuse beads: the bead line (BeadCatalogue id) the bead comes from; null otherwise. */
@@ -153,11 +158,14 @@ function shopItemFor(
  * up once, so two patterns that each need half a skein of black need one
  * skein, not two.
  *
- * The stash only tracks floss, so drills, beads and paints aren't subtracted.
+ * What's owned is looked up by the line's key and stash kind (#62), so
+ * floss, drills, beads, seed beads, needlepoint and rug yarn, mosaic pieces
+ * and quilt fabric are all subtracted. Yarn and paint have no quantity, so
+ * nothing is subtracted for them.
  */
 export function buildShoppingList(
   patterns: readonly Pattern[],
-  owned: (code: string) => number,
+  owned: (key: string, kind: StashKind) => number,
   options: { strands?: number; defaultFabricCount?: number } = {},
 ): ShoppingList {
   const groups = {
@@ -292,12 +300,26 @@ export function buildShoppingList(
     if (kind === 'fabric') return cuttingText(quiltCutting(acc.count, acc.size));
     return undefined;
   };
+  /** The stash kind each list keeps; yarn and paint have no quantity to own. */
+  const STASH_KIND_BY_LINE: Record<Kind, StashKind | null> = {
+    thread: 'thread',
+    drill: 'drill',
+    bead: 'bead',
+    'seed-bead': 'seed-bead',
+    paint: null,
+    yarn: null,
+    'canvas-yarn': 'canvas-yarn',
+    'rug-yarn': 'rug-yarn',
+    tile: 'tile',
+    fabric: 'fabric',
+  };
   const toLines = (map: Map<string, Accumulator>, kind: Kind) =>
     [...map.entries()]
       .map(([key, acc]) => {
         const needed = neededFor(kind, acc);
         const detail = detailFor(kind, acc);
-        const have = kind === 'thread' && acc.dmc && !acc.dmc.colorSet ? owned(acc.dmc.code) : 0;
+        const stashKind = STASH_KIND_BY_LINE[kind];
+        const have = stashKind && needed > 0 ? owned(key, stashKind) : 0;
         return {
           key,
           dmc: acc.dmc,
@@ -309,7 +331,12 @@ export function buildShoppingList(
             .sort((a, b) => b.count - a.count),
           needed,
           owned: have,
-          toBuy: kind === 'fabric' ? needed : Math.max(0, Math.ceil(needed - have)),
+          // Fabric is bought by the eighth of a yard.
+          toBuy:
+            kind === 'fabric'
+              ? Math.max(0, Math.ceil((needed - have) * 8 - 1e-9) / 8)
+              : Math.max(0, Math.ceil(needed - have - 1e-9)),
+          stashKind,
           patterns: [...acc.patterns],
           beadCatalogueId: acc.beadCatalogueId,
           ...(detail ? { detail } : {}),
@@ -338,7 +365,7 @@ export function buildShoppingList(
   };
 }
 
-/** Plain-text list for pasting into notes or a message to a shop. */
+/** Plain-text list of what's left to buy (#62: after the stash), for notes or a shop. */
 export function shoppingListText(list: ShoppingList): string {
   const lines: string[] = [];
   const buy = list.threads.filter((l) => l.toBuy > 0);
@@ -346,52 +373,59 @@ export function shoppingListText(list: ShoppingList): string {
     lines.push('Floss to buy:');
     for (const l of buy) lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label} × ${l.toBuy}`);
   }
-  if (list.drills.length) {
+  const drillsToBuy = list.drills.filter((l) => l.toBuy > 0);
+  if (drillsToBuy.length) {
     lines.push('Drills (bags of 200):');
-    for (const l of list.drills)
-      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label} × ${l.needed}`);
+    for (const l of drillsToBuy)
+      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label} × ${l.toBuy}`);
   }
-  if (list.beads.length) {
+  const beadsToBuy = list.beads.filter((l) => l.toBuy > 0);
+  if (beadsToBuy.length) {
     lines.push('Fuse beads (packs of 1,000):');
-    for (const l of list.beads) lines.push(`- ${l.key} ${l.label} × ${l.needed}`);
+    for (const l of beadsToBuy) lines.push(`- ${l.key} ${l.label} × ${l.toBuy}`);
   }
   if (list.yarns.length) {
     lines.push('Yarn colours (DMC as a colour reference, choose any yarn):');
     for (const l of list.yarns)
       lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label}, ${amountsText(l)}`);
   }
-  if (list.canvasYarn.length) {
+  const canvasYarnToBuy = list.canvasYarn.filter((l) => l.toBuy > 0);
+  if (canvasYarnToBuy.length) {
     lines.push('Needlepoint yarn (yards, closest stranded-cotton reference):');
-    for (const l of list.canvasYarn)
-      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label} × ${l.needed} yd`);
+    for (const l of canvasYarnToBuy)
+      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label} × ${l.toBuy} yd`);
   }
-  if (list.rugYarn.length) {
+  const rugYarnToBuy = list.rugYarn.filter((l) => l.toBuy > 0);
+  if (rugYarnToBuy.length) {
     lines.push(
       `Latch-hook yarn (packs of ${LATCH_HOOK_PIECES_PER_PACK}, closest stranded-cotton reference):`,
     );
-    for (const l of list.rugYarn)
-      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label} × ${l.needed}`);
+    for (const l of rugYarnToBuy)
+      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label} × ${l.toBuy}`);
   }
-  if (list.seedBeads.length) {
+  const seedBeadsToBuy = list.seedBeads.filter((l) => l.toBuy > 0);
+  if (seedBeadsToBuy.length) {
     lines.push('Seed beads, closest colours (grams, 5% spare included):');
-    for (const l of list.seedBeads)
-      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label}: ${l.count} beads, ${l.needed} g`);
+    for (const l of seedBeadsToBuy)
+      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label}: ${l.count} beads, ${l.toBuy} g`);
   }
 
-  if (list.tiles.length) {
+  const tilesToBuy = list.tiles.filter((l) => l.toBuy > 0);
+  if (tilesToBuy.length) {
     lines.push('Mosaic pieces (spare included where the material needs it):');
-    for (const l of list.tiles) {
+    for (const l of tilesToBuy) {
       const [one, many] = l.neededUnit ?? ['sheet', 'sheets'];
       lines.push(
-        `- ${l.sizeLabel} ${colourCode(l)} ${l.label} × ${l.needed} ${l.needed === 1 ? one : many}`,
+        `- ${l.sizeLabel} ${colourCode(l)} ${l.label} × ${l.toBuy} ${l.toBuy === 1 ? one : many}`,
       );
     }
   }
-  if (list.fabric.length) {
+  const fabricToBuy = list.fabric.filter((l) => l.toBuy > 0);
+  if (fabricToBuy.length) {
     lines.push('Quilt fabric (DMC colours as a reference):');
-    for (const l of list.fabric)
+    for (const l of fabricToBuy)
       lines.push(
-        `- ${colourCode(l)} ${l.label}, ${l.sizeLabel} squares: ${formatYards(l.needed)} - ${l.detail}`,
+        `- ${colourCode(l)} ${l.label}, ${l.sizeLabel} squares: ${formatYards(l.toBuy)} - ${l.detail}`,
       );
   }
   return lines.length ? lines.join('\n') + '\n' : 'Nothing to buy.\n';
@@ -492,4 +526,31 @@ function mosaicBuyUnit(acc: Accumulator): [string, string] {
   if (material.buy.unit === 'pad') return ['pad', 'pads'];
   if (material.buy.unit === 'pack') return ['gross', 'gross'];
   return [material.piece.one, material.piece.many];
+}
+
+/**
+ * The stash entry a shopping line is kept as (#62), with this quantity in
+ * the line's buy unit; null for yarn and paint, which have no quantity.
+ */
+export function stashEntryForLine(line: ShoppingLine, quantity: number): StashEntry | null {
+  if (!line.stashKind) return null;
+  const code = line.dmc?.code ?? '';
+  // Threads and drills are keyed by DMC code; beads, tiles and fabric by line and size.
+  const label =
+    line.key === code
+      ? `${code} ${line.label}`
+      : line.key.endsWith(code) && code
+        ? `${line.key} ${line.label}`
+        : line.label;
+  return {
+    kind: line.stashKind,
+    key: line.key,
+    label: [line.sizeLabel && !label.includes(line.sizeLabel) ? line.sizeLabel : '', label]
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, 120),
+    hex: line.hex.toUpperCase(),
+    quantity,
+    unit: line.neededUnit ? line.neededUnit[1] : null,
+  };
 }

@@ -39,6 +39,7 @@ model User {
   authoredChallenges Challenge[]    @relation("ChallengeCreator")
   hostedSals        StitchAlong[]
   salParticipations SalParticipant[]
+  stashEntries      StashEntry[]
 
   @@map("users")
 }
@@ -463,4 +464,25 @@ model ConversionJob {
 
   @@index([userId])
   @@map("conversion_jobs")
+}
+
+/// What a user already owns, for every craft (#62): one row per shopping-list
+/// item, quantity in the unit that item is bought in.
+model StashEntry {
+  id        String   @id @default(uuid())
+  userId    String
+  /// StashKind (see @hobbygrid/types): thread, drill, bead, ...
+  kind      String
+  /// The shopping-list key: DMC code, bead line and code, mosaic material and size.
+  key       String
+  label     String
+  hex       String
+  quantity  Float
+  unit      String?
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, key])
+  @@map("stash_entries")
 }

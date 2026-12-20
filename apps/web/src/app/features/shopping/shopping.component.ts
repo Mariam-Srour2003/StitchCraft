@@ -37,6 +37,7 @@ import {
   buildShoppingList,
   colourCode,
   coveredByStash,
+  stashEntryForLine,
   orderListText,
   ShoppingLine,
   shoppingListText,
@@ -90,7 +91,7 @@ export class ShoppingComponent {
       this.patterns()
         .filter((p) => this.selected().has(p.pattern.id))
         .map((p) => p.pattern),
-      (code) => this.stash.quantity(code),
+      (key, kind) => this.stash.owned(kind, key),
       { strands: this.settings.strands(), defaultFabricCount: this.settings.fabricCount() },
     ),
   );
@@ -226,12 +227,42 @@ export class ShoppingComponent {
 
   /** Closes the loop: what you just bought goes into your stash. */
   moveBoughtToStash(): void {
-    for (const line of this.list().threads) {
-      if (this.bought().has(line.key) && line.dmc && line.toBuy > 0) {
-        this.stash.add(line.dmc.code, line.toBuy);
-      }
-    }
+    this.stash.addEntries(
+      this.list()
+        .threads.filter((line) => this.bought().has(line.key) && line.toBuy > 0)
+        .flatMap((line) => {
+          const entry = stashEntryForLine(line, line.toBuy);
+          return entry ? [entry] : [];
+        }),
+    );
     this.bought.set(new Set());
+  }
+
+  /** "I bought it all": everything still to buy in a section goes into the stash (#62). */
+  addSectionToStash(lines: readonly ShoppingLine[]): void {
+    this.stash.addEntries(
+      lines.flatMap((line) => {
+        const entry = line.toBuy > 0 ? stashEntryForLine(line, line.toBuy) : null;
+        return entry ? [entry] : [];
+      }),
+    );
+  }
+
+  /** What's owned, in the line's own unit: "2", "1 ⅛ yd", "–" when none. */
+  protected ownedText(line: ShoppingLine): string {
+    if (line.owned <= 0) return '–';
+    return line.stashKind === 'fabric' ? formatYards(line.owned) : String(line.owned);
+  }
+
+  /** What's left to buy, in the line's own unit. */
+  protected buyText(line: ShoppingLine): string {
+    if (line.stashKind === 'fabric') return line.toBuy > 0 ? formatYards(line.toBuy) : '0';
+    const unit = line.neededUnit
+      ? line.toBuy === 1
+        ? line.neededUnit[0]
+        : line.neededUnit[1]
+      : '';
+    return unit ? `${line.toBuy} ${unit}` : String(line.toBuy);
   }
 
   async copy(): Promise<void> {

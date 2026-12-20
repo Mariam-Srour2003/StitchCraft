@@ -4,7 +4,7 @@
       <h1>Shopping list</h1>
       <p class="sc-page__lede">
         Everything the selected patterns need, minus the threads in
-        <a routerLink="/threads">My threads</a>.
+        <a routerLink="/threads">My stash</a>.
       </p>
     </div>
     <div class="sc-actions sc-no-print">
@@ -195,7 +195,7 @@
                     </td>
                     <td class="sc-num">{{ line.count }}</td>
                     <td class="sc-num">{{ line.needed }}</td>
-                    <td class="sc-num">{{ line.dmc ? line.owned : '–' }}</td>
+                    <td class="sc-num">{{ line.owned }}</td>
                     <td class="sc-num">
                       <strong>{{ line.toBuy }}</strong>
                     </td>
@@ -209,7 +209,7 @@
             @if (bought().size > 0) {
               <div class="sc-actions sc-no-print">
                 <sc-button (pressed)="moveBoughtToStash()"
-                  >Add bought threads to My threads</sc-button
+                  >Add bought threads to my stash</sc-button
                 >
               </div>
             }
@@ -225,6 +225,8 @@
                   <th scope="col">Drill</th>
                   <th scope="col" class="sc-num">Drills</th>
                   <th scope="col" class="sc-num">Bags of 200</th>
+                  <th scope="col" class="sc-num">Have</th>
+                  <th scope="col" class="sc-num">Buy</th>
                   <th scope="col" class="sc-no-print">
                     <span class="sc-visually-hidden">Where to buy</span>
                   </th>
@@ -241,6 +243,10 @@
                     <td class="sc-num">
                       <strong>{{ line.needed }}</strong>
                     </td>
+                    <td class="sc-num">{{ ownedText(line) }}</td>
+                    <td class="sc-num" [class.shopping__covered]="covered(line)">
+                      <strong>{{ buyText(line) }}</strong>
+                    </td>
                     <td class="sc-no-print">
                       <ng-container *ngTemplateOutlet="buyMenu; context: { $implicit: line }" />
                     </td>
@@ -248,6 +254,11 @@
                 }
               </tbody>
             </table>
+            <div class="sc-actions sc-no-print">
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().drills)"
+                >Add what's left to buy to my stash</sc-button
+              >
+            </div>
           </section>
         }
 
@@ -264,6 +275,8 @@
                   <th scope="col">Closest colour</th>
                   <th scope="col" class="sc-num">Beads</th>
                   <th scope="col" class="sc-num">Grams</th>
+                  <th scope="col" class="sc-num">Have</th>
+                  <th scope="col" class="sc-num">Buy</th>
                 </tr>
               </thead>
               <tbody>
@@ -277,10 +290,19 @@
                     <td class="sc-num">
                       <strong>{{ line.needed }}</strong>
                     </td>
+                    <td class="sc-num">{{ ownedText(line) }}</td>
+                    <td class="sc-num" [class.shopping__covered]="covered(line)">
+                      <strong>{{ buyText(line) }}</strong>
+                    </td>
                   </tr>
                 }
               </tbody>
             </table>
+            <div class="sc-actions sc-no-print">
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().seedBeads)"
+                >Add what's left to buy to my stash</sc-button
+              >
+            </div>
           </section>
         }
 
@@ -309,6 +331,8 @@
                   <th scope="col">Bead</th>
                   <th scope="col" class="sc-num">Beads</th>
                   <th scope="col" class="sc-num">Packs of 1,000</th>
+                  <th scope="col" class="sc-num">Have</th>
+                  <th scope="col" class="sc-num">Buy</th>
                   @if (substituteLine(); as target) {
                     <th scope="col">Nearest {{ target.line }} bead</th>
                   }
@@ -327,6 +351,10 @@
                     <td class="sc-num">{{ line.count }}</td>
                     <td class="sc-num">
                       <strong>{{ line.needed }}</strong>
+                    </td>
+                    <td class="sc-num">{{ ownedText(line) }}</td>
+                    <td class="sc-num" [class.shopping__covered]="covered(line)">
+                      <strong>{{ buyText(line) }}</strong>
                     </td>
                     @if (substituteLine(); as target) {
                       <td class="shopping__substitute">
@@ -363,6 +391,11 @@
                 }
               </tbody>
             </table>
+            <div class="sc-actions sc-no-print">
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().beads)"
+                >Add what's left to buy to my stash</sc-button
+              >
+            </div>
             <p class="sc-muted">
               Includes 5% spare. Pack sizes vary by brand; the bead counts are exact.
             </p>
@@ -412,6 +445,8 @@
                   <th scope="col">Colour</th>
                   <th scope="col" class="sc-num">Stitches</th>
                   <th scope="col" class="sc-num">Yards</th>
+                  <th scope="col" class="sc-num">Have</th>
+                  <th scope="col" class="sc-num">Buy</th>
                 </tr>
               </thead>
               <tbody>
@@ -425,10 +460,19 @@
                     <td class="sc-num">
                       <strong>{{ line.needed }}</strong>
                     </td>
+                    <td class="sc-num">{{ ownedText(line) }}</td>
+                    <td class="sc-num" [class.shopping__covered]="covered(line)">
+                      <strong>{{ buyText(line) }}</strong>
+                    </td>
                   </tr>
                 }
               </tbody>
             </table>
+            <div class="sc-actions sc-no-print">
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().canvasYarn)"
+                >Add what's left to buy to my stash</sc-button
+              >
+            </div>
             <p class="sc-muted">
               About 1.5 yards per square inch of tent stitch, plus 10% spare. Colours are the
               closest stranded-cotton reference; match your wool to them by eye.
@@ -445,6 +489,8 @@
                   <th scope="col">Colour</th>
                   <th scope="col" class="sc-num">Knots</th>
                   <th scope="col" class="sc-num">Packs of {{ rugPackSize }}</th>
+                  <th scope="col" class="sc-num">Have</th>
+                  <th scope="col" class="sc-num">Buy</th>
                 </tr>
               </thead>
               <tbody>
@@ -458,10 +504,19 @@
                     <td class="sc-num">
                       <strong>{{ line.needed }}</strong>
                     </td>
+                    <td class="sc-num">{{ ownedText(line) }}</td>
+                    <td class="sc-num" [class.shopping__covered]="covered(line)">
+                      <strong>{{ buyText(line) }}</strong>
+                    </td>
                   </tr>
                 }
               </tbody>
             </table>
+            <div class="sc-actions sc-no-print">
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().rugYarn)"
+                >Add what's left to buy to my stash</sc-button
+              >
+            </div>
             <p class="sc-muted">
               One pre-cut piece per knot, plus 5% spare. Pack sizes vary by brand; the knot counts
               are exact. Colours are the closest stranded-cotton reference.
@@ -478,7 +533,9 @@
                   <th scope="col">Colour</th>
                   <th scope="col">Size and material</th>
                   <th scope="col" class="sc-num">Pieces</th>
-                  <th scope="col" class="sc-num">To buy</th>
+                  <th scope="col" class="sc-num">Need</th>
+                  <th scope="col" class="sc-num">Have</th>
+                  <th scope="col" class="sc-num">Buy</th>
                 </tr>
               </thead>
               <tbody>
@@ -495,10 +552,19 @@
                       <strong>{{ line.needed }}</strong>
                       {{ line.needed === 1 ? line.neededUnit?.[0] : line.neededUnit?.[1] }}
                     </td>
+                    <td class="sc-num">{{ ownedText(line) }}</td>
+                    <td class="sc-num" [class.shopping__covered]="covered(line)">
+                      <strong>{{ buyText(line) }}</strong>
+                    </td>
                   </tr>
                 }
               </tbody>
             </table>
+            <div class="sc-actions sc-no-print">
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().tiles)"
+                >Add what's left to buy to my stash</sc-button
+              >
+            </div>
             <p class="sc-muted">
               Tiles include 10% spare for cuts and breakage, in ~30 cm sheets, and their colours are
               DMC shades used as a reference: pick tiles to match by eye, or convert with your own
@@ -518,6 +584,8 @@
                   <th scope="col">Square</th>
                   <th scope="col" class="sc-num">Squares</th>
                   <th scope="col" class="sc-num">Fabric</th>
+                  <th scope="col" class="sc-num">Have</th>
+                  <th scope="col" class="sc-num">Buy</th>
                 </tr>
               </thead>
               <tbody>
@@ -533,10 +601,19 @@
                     <td class="sc-num">
                       <strong>{{ formatYards(line.needed) }}</strong>
                     </td>
+                    <td class="sc-num">{{ ownedText(line) }}</td>
+                    <td class="sc-num" [class.shopping__covered]="covered(line)">
+                      <strong>{{ buyText(line) }}</strong>
+                    </td>
                   </tr>
                 }
               </tbody>
             </table>
+            <div class="sc-actions sc-no-print">
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().fabric)"
+                >Add what's left to buy to my stash</sc-button
+              >
+            </div>
             <p class="sc-muted">
               Strips cut across a 42" usable width of fabric (WOF), squares with ¼" seam allowance,
               rounded up to ⅛ yard. Colours are DMC thread colours used as a reference: match
