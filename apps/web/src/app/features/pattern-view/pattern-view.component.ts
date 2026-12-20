@@ -55,6 +55,7 @@ import {
   patternLattice,
   patternStitch,
   physicalUnit,
+  offersFusedView,
   renderModesFor,
   stitchOptions,
   tileStyleFor,
@@ -80,6 +81,7 @@ const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
   { value: 'block', label: 'Block' },
   { value: 'diamond', label: 'Diamond' },
   { value: 'bead', label: 'Bead' },
+  { value: 'fused', label: 'Fused' },
   { value: 'pile', label: 'Pile' },
   { value: 'seed-bead', label: 'Beads' },
   { value: 'number', label: 'Numbers' },
@@ -140,9 +142,12 @@ export class PatternViewComponent {
   protected readonly viewModes = computed(() => {
     const p = this.pattern();
     const allowed = p ? renderModesFor(p.type, p.meta) : null;
+    const fused = p ? offersFusedView(p.type, p.meta) : false;
     return allowed
       ? VIEW_MODES.filter((o) => allowed.includes(o.value))
-      : VIEW_MODES.filter((o) => o.value !== 'seed-bead' && o.value !== 'number');
+      : VIEW_MODES.filter(
+          (o) => o.value !== 'seed-bead' && o.value !== 'number' && (o.value !== 'fused' || fused),
+        );
   });
   protected readonly groutOptions = GROUT_OPTIONS;
   protected readonly groutHex = GROUT_COLOR_HEX;

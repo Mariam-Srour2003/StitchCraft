@@ -27,6 +27,7 @@ import {
   patternStitch,
   physicalUnit,
   printsBoardPages,
+  offersFusedView,
   renderModesFor,
   rowsForWidth,
   sizingMeta,
@@ -387,5 +388,14 @@ describe('printsBoardPages', () => {
         boardPegs: 29,
       });
     });
+  });
+});
+
+describe('offersFusedView', () => {
+  it('offers the ironed view for fuse beads on a square pegboard only', () => {
+    expect(offersFusedView('fuse_bead')).toBe(true);
+    expect(offersFusedView('fuse_bead', { boardShape: 'hexagon' })).toBe(false);
+    expect(offersFusedView('cross_stitch')).toBe(false);
+    expect(offersFusedView('bead_weaving')).toBe(false);
   });
 });

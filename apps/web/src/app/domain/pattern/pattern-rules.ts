@@ -51,6 +51,11 @@ export type RenderMode =
   | 'diamond'
   /** A round fuse bead with its centre hole, as placed on a pegboard. */
   | 'bead'
+  /**
+   * Fuse beads after ironing (half-fused): each bead a rounded square merged
+   * with its neighbours, small gaps where four meet, the hole nearly closed.
+   */
+  | 'fused'
   /** A soft, rounded tuft: a preview of a latch-hook rug's pile. */
   | 'pile'
   /** A seed bead seen from the side: a rounded rectangle, on its staggered lattice. */
@@ -343,6 +348,17 @@ export function shapedBoardSize(
  */
 export function paletteNote(type: PatternType): string | null {
   return craftProfile(type).paletteNote ?? null;
+}
+
+/**
+ * The fused (ironed) view is offered for fuse beads on a square pegboard
+ * only: shaped boards and every other craft have nothing to melt.
+ */
+export function offersFusedView(
+  type: PatternType,
+  meta: Pick<PatternMeta, 'beadStitch' | 'boardShape'> = {},
+): boolean {
+  return craftProfile(type).view.edit === 'bead' && !hasLatticeOutline(patternLattice(type, meta));
 }
 
 /**

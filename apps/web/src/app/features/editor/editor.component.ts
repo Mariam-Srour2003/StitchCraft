@@ -76,6 +76,7 @@ import {
   patternLattice,
   physicalUnit,
   printsBoardPages,
+  offersFusedView,
   renderModesFor,
   tileStyleFor,
   usesBeads,
@@ -148,6 +149,7 @@ const MODE_OPTIONS: SegmentedToggleOption<RenderMode>[] = [
   { value: 'block', label: 'Block' },
   { value: 'diamond', label: 'Diamond' },
   { value: 'bead', label: 'Bead' },
+  { value: 'fused', label: 'Fused' },
   { value: 'pile', label: 'Pile' },
   { value: 'seed-bead', label: 'Seed bead' },
   { value: 'tile', label: 'Tile' },
@@ -260,9 +262,10 @@ export class EditorComponent {
   /** View modes that make sense for this pattern (beads on a staggered lattice get fewer). */
   protected readonly modeOptions = computed(() => {
     const allowed = renderModesFor(this.store.type(), this.store.meta());
+    const fused = offersFusedView(this.store.type(), this.store.meta());
     return allowed
       ? MODE_OPTIONS.filter((o) => allowed.includes(o.value))
-      : MODE_OPTIONS.filter((o) => o.value !== 'seed-bead');
+      : MODE_OPTIONS.filter((o) => o.value !== 'seed-bead' && (o.value !== 'fused' || fused));
   });
   protected readonly symmetryOptions = SYMMETRY_OPTIONS;
   protected readonly workModeOptions = WORK_MODE_OPTIONS;
