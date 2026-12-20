@@ -1,0 +1,106 @@
+<section class="sc-card journal" aria-labelledby="journal-heading">
+  <div class="journal__head">
+    <h2 id="journal-heading">Project journal</h2>
+    <span class="sc-muted" data-testid="journal-total"
+      >{{ formatMinutes(totalMinutes()) }} logged</span
+    >
+  </div>
+
+  <form class="journal__form" (ngSubmit)="save()">
+    <label class="sc-field">
+      What did you do?
+      <textarea
+        rows="2"
+        name="note"
+        [attr.maxlength]="limits.noteLength"
+        placeholder="Finished the sky, started the border…"
+        [ngModel]="note()"
+        (ngModelChange)="note.set($event)"
+      ></textarea>
+    </label>
+    <div class="journal__row">
+      <label class="sc-field">
+        Minutes
+        <input
+          type="number"
+          name="minutes"
+          min="0"
+          [attr.max]="limits.maxMinutes"
+          [value]="minutes() ?? ''"
+          (input)="setMinutes($any($event.target).value)"
+        />
+      </label>
+      <sc-button variant="secondary" (pressed)="toggleTimer()" data-testid="journal-timer">
+        @if (timerStart() === null) {
+          Start timer
+        } @else {
+          Stop timer ({{ elapsed() }} min)
+        }
+      </sc-button>
+      <label class="sc-field">
+        Day
+        <input
+          type="date"
+          name="workedOn"
+          [ngModel]="workedOn()"
+          (ngModelChange)="workedOn.set($event)"
+        />
+      </label>
+      @for (k of [photoInputKey()]; track k) {
+        <label class="sc-field">
+          Progress photo
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            (change)="pickPhoto($any($event.target))"
+          />
+        </label>
+      }
+    </div>
+    <sc-button type="submit" [disabled]="!canSave() || saving()">
+      {{ saving() ? 'Saving…' : 'Add to journal' }}
+    </sc-button>
+    @if (error(); as message) {
+      <p class="journal__error" role="alert">{{ message }}</p>
+    }
+  </form>
+
+  @if (loading()) {
+    <p class="sc-muted">Loading…</p>
+  } @else if (entries().length === 0) {
+    <p class="sc-muted">No entries yet. Log a session above to see your progress over time.</p>
+  } @else {
+    <ol class="journal__list">
+      @for (entry of entries(); track entry.id) {
+        <li class="journal__entry">
+          @if (entry.photoUrl) {
+            <a [href]="entry.photoUrl" target="_blank" rel="noopener">
+              <img [src]="entry.photoUrl" alt="Progress photo" loading="lazy" />
+            </a>
+          }
+          <div>
+            <p class="journal__meta">
+              <strong>{{ entry.workedOn | date: 'mediumDate' : 'UTC' }}</strong>
+              @if (entry.minutes !== null) {
+                · {{ formatMinutes(entry.minutes) }}
+              }
+            </p>
+            @if (entry.note) {
+              <p class="journal__note">{{ entry.note }}</p>
+            }
+          </div>
+          <button
+            type="button"
+            class="journal__remove"
+            [attr.aria-label]="
+              'Delete the entry of ' + (entry.workedOn | date: 'mediumDate' : 'UTC')
+            "
+            (click)="remove(entry)"
+          >
+            ✕
+          </button>
+        </li>
+      }
+    </ol>
+  }
+</section>

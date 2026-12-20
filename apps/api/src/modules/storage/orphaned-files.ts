@@ -1,6 +1,12 @@
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { StorageAdapter } from './storage-adapter';
-import { EXPORTS_FOLDER, exportKeys, patternIdOfExportKey, UPLOADS_FOLDER } from './storage-keys';
+import {
+  EXPORTS_FOLDER,
+  exportKeys,
+  JOURNAL_FOLDER,
+  patternIdOfExportKey,
+  UPLOADS_FOLDER,
+} from './storage-keys';
 import { isPhotoInUse } from './stored-files';
 
 /** Files younger than this are skipped: an upload or export may still be writing its row. */
@@ -17,7 +23,7 @@ export interface OrphanCleanupOptions {
 
 export interface OrphanCleanupResult {
   dryRun: boolean;
-  /** Files looked at (in `exports/` and `uploads/`). */
+  /** Files looked at (in `exports/`, `uploads/` and `journal/`). */
   scanned: number;
   /** Files no record needs (deleted unless dry run). */
   orphans: string[];
@@ -36,6 +42,7 @@ export interface OrphanCleanupResult {
  *   the file is not one an export currently writes.
  * - `uploads/...`: an orphan unless `isPhotoInUse` (the same rule pattern and
  *   project deletes apply).
+ * - `journal/<projectId>/...`: an orphan unless a journal entry names it.
  *
  * Other top-level folders are not touched. Run it with
  * `pnpm nx run api:clean-orphaned-files` (dry run) or
@@ -51,9 +58,10 @@ export async function cleanOrphanedFiles(
   const cutoff = (options.now ?? new Date()).getTime() - minAgeMs;
   const logger = options.logger;
 
-  const [exportFiles, uploadFiles] = await Promise.all([
+  const [exportFiles, uploadFiles, journalFiles] = await Promise.all([
     storage.list(EXPORTS_FOLDER),
     storage.list(UPLOADS_FOLDER),
+    storage.list(JOURNAL_FOLDER),
   ]);
   const settled = (file: { lastModified: Date }) => file.lastModified.getTime() <= cutoff;
 
@@ -79,6 +87,18 @@ export async function cleanOrphanedFiles(
     if (!(await isPhotoInUse(prisma, file.key))) orphans.push(file.key);
   }
 
+  const oldJournal = journalFiles.filter(settled);
+  if (oldJournal.length > 0) {
+    const named: { photoKey: string | null }[] = await prisma.journalEntry.findMany({
+      where: { photoKey: { in: oldJournal.map((file) => file.key) } },
+      select: { photoKey: true },
+    });
+    const inUse = new Set(named.map((row) => row.photoKey));
+    for (const file of oldJournal) if (!inUse.has(file.key)) orphans.push(file.key);
+  }
+
+  // Reported in key order, whichever folder each came from.
+  orphans.sort();
   const deleted: string[] = [];
   const failed: string[] = [];
   for (const key of orphans) {
@@ -98,7 +118,7 @@ export async function cleanOrphanedFiles(
 
   return {
     dryRun,
-    scanned: exportFiles.length + uploadFiles.length,
+    scanned: exportFiles.length + uploadFiles.length + journalFiles.length,
     orphans,
     deleted,
     failed,

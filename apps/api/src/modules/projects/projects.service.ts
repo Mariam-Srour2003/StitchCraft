@@ -19,6 +19,7 @@ import {
 import { Bead3dPieceMeta, PatternMeta, Project } from '@hobbygrid/types';
 
 import { PrismaService } from '../../prisma/prisma.service';
+import { journalFolder } from '../storage/storage-keys';
 import { StoredFilesService } from '../storage/stored-files.service';
 import { CreateBead3dProjectDto } from './dto/create-bead-3d-project.dto';
 import { CreateProjectDto } from './dto/create-project.dto';
@@ -145,7 +146,8 @@ export class ProjectsService {
     await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.project.delete({ where: { id } });
     });
-    await this.storedFiles.remove(files);
+    // Journal entries go with the project (cascade); their photos with this folder.
+    await this.storedFiles.remove({ ...files, folders: [...files.folders, journalFolder(id)] });
   }
 
   /** Loads a project and throws unless it belongs to `userId`, so ownership checks can't be forgotten. */

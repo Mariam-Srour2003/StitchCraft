@@ -8,9 +8,22 @@
  * - `uploads/<userId>/<uuid>-<name>`: a photo uploaded for conversion,
  *   referenced by `ConversionJob.params.sourceImageRef` (and possibly
  *   `Project.sourceImageRef`).
+ * - `journal/<projectId>/<entryId>.jpg`: a project journal's progress photo,
+ *   referenced by `JournalEntry.photoKey`.
  */
 export const EXPORTS_FOLDER = 'exports';
 export const UPLOADS_FOLDER = 'uploads';
+export const JOURNAL_FOLDER = 'journal';
+
+/** The folder holding every journal photo of one project. */
+export function journalFolder(projectId: string): string {
+  return `${JOURNAL_FOLDER}/${projectId}`;
+}
+
+/** Where one journal entry's photo is kept. */
+export function journalPhotoKey(projectId: string, entryId: string): string {
+  return `${journalFolder(projectId)}/${entryId}.jpg`;
+}
 
 /** The folder holding every export file of one pattern. */
 export function exportFolder(patternId: string): string {

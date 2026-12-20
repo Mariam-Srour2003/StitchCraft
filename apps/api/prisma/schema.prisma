@@ -52,8 +52,9 @@ model Project {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   patterns Pattern[]
+  journal  JournalEntry[]
 
   @@index([userId])
   @@map("projects")
@@ -486,3 +487,21 @@ model StashEntry {
   @@unique([userId, kind, key])
   @@map("stash_entries")
 }
+
+/// A project journal entry: a note, time spent and an optional progress photo.
+model JournalEntry {
+  id        String   @id @default(uuid())
+  projectId String
+  workedOn  DateTime @default(now())
+  note      String
+  minutes   Int?
+  /// Storage key of the photo: journal/<projectId>/<id>.jpg
+  photoKey  String?
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, workedOn])
+  @@map("journal_entries")
+}
+
