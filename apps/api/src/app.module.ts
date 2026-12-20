@@ -1,8 +1,10 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import IORedis from 'ioredis';
 
+import { RouteRateLimitGuard } from './common/rate-limit/route-rate-limit';
 import { AuthModule } from './modules/auth/auth.module';
 import { ChallengesModule } from './modules/challenges/challenges.module';
 import { ColorSetsModule } from './modules/color-sets/color-sets.module';
@@ -51,5 +53,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ChallengesModule,
     StitchAlongsModule,
   ],
+  // Every route gets a per-IP rate limit; @RateLimit tightens it where needed.
+  providers: [{ provide: APP_GUARD, useClass: RouteRateLimitGuard }],
 })
 export class AppModule {}

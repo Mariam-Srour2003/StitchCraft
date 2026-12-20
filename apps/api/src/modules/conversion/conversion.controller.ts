@@ -32,6 +32,7 @@ import { AnalyzeImageDto } from './dto/analyze-image.dto';
 import { CreateConversionDto } from './dto/create-conversion.dto';
 import { TextDesignDto } from './dto/text-design.dto';
 import { TextDesignLimiter } from './text-design-limiter';
+import { HEAVY_RATE_LIMIT, RateLimit } from '../../common/rate-limit/route-rate-limit';
 
 const ACCEPTED_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
@@ -51,6 +52,8 @@ export class ConversionController {
    * Declared before `:id` so "analyze" is never taken for a job id.
    */
   @Post('analyze')
+  // Runs as people move the converter's sliders, debounced: looser than other heavy routes.
+  @RateLimit(120)
   @UseInterceptors(
     FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES } }),
   )
@@ -82,6 +85,7 @@ export class ConversionController {
    * is sent to an outside model - and only if the AI service has it enabled.
    */
   @Post('vision-advice')
+  @RateLimit(HEAVY_RATE_LIMIT)
   @UseInterceptors(
     FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES } }),
   )
@@ -110,6 +114,7 @@ export class ConversionController {
    * the AI service has it enabled. Nothing is stored.
    */
   @Post('text-design')
+  @RateLimit(HEAVY_RATE_LIMIT)
   async textDesign(
     @CurrentUser() user: RequestUser,
     @Body() dto: TextDesignDto,
@@ -132,6 +137,7 @@ export class ConversionController {
   }
 
   @Post()
+  @RateLimit(HEAVY_RATE_LIMIT)
   @UseInterceptors(
     FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES } }),
   )
