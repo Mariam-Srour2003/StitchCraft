@@ -226,6 +226,38 @@ describe('GridRenderingService', () => {
     expect(thinStrokes.length).toBeGreaterThan(0);
   });
 
+  describe('fused mode (ironed fuse beads)', () => {
+    it('draws each bead as a rounded square filling its cell, with a small hole', () => {
+      const { ctx, fillPathCalls } = createMockCtx();
+      service.renderAll(
+        ctx,
+        baseParams({ mode: 'fused', grid: [Int16Array.from([0])], width: 1, cellSize: 20 }),
+      );
+      expect(ctx.roundRect).toHaveBeenCalledWith(0, 0, 20, 20, expect.closeTo(5.6, 5));
+      expect(ctx.arc).toHaveBeenCalledWith(10, 10, expect.closeTo(1.4, 5), 0, Math.PI * 2);
+      expect(fillPathCalls.map((c) => c.fillStyle)).toEqual(['#FF0000', theme.paintedCellFill]);
+    });
+
+    it('draws no grid lines over the melted piece', () => {
+      const { ctx, strokeCalls } = createMockCtx();
+      service.renderAll(
+        ctx,
+        baseParams({
+          mode: 'fused',
+          width: 12,
+          height: 1,
+          grid: [new Int16Array(12).fill(0)],
+          boldEvery: 10,
+        }),
+      );
+      expect(
+        strokeCalls.filter(
+          (c) => c.strokeStyle === theme.gridLine || c.strokeStyle === theme.gridLineBold,
+        ),
+      ).toHaveLength(0);
+    });
+  });
+
   describe('tile mode (mosaics)', () => {
     it('fills the cell with grout, then the tile inset by half the gap each side', () => {
       const { ctx, fillRectCalls } = createMockCtx();

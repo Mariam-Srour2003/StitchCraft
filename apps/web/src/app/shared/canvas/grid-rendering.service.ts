@@ -526,6 +526,23 @@ export class GridRenderingService {
       return;
     }
 
+    if (mode === 'fused') {
+      // Half-fused beads from above: each melts into a rounded square that
+      // meets its neighbours, leaving a small pinched gap where four beads
+      // meet and a nearly closed hole showing the board.
+      ctx.fillStyle = theme.paintedCellFill;
+      ctx.fillRect(left, top, cw, ch);
+      ctx.fillStyle = hex;
+      ctx.beginPath();
+      ctx.roundRect(left, top, cw, ch, cellSize * 0.28);
+      ctx.fill();
+      ctx.fillStyle = theme.paintedCellFill;
+      ctx.beginPath();
+      ctx.arc(left + cw / 2, top + ch / 2, cellSize * 0.07, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+
     if (mode === 'pile') {
       // Latch-hook pile from above: each knot a soft rounded tuft that
       // nearly touches its neighbours, over the pale rug canvas.
@@ -705,6 +722,8 @@ export class GridRenderingService {
   ): void {
     // Tiles show their own grout lines; only the sheet edges are drawn over them.
     if (!bold && params.mode === 'tile') return;
+    // A fused piece is one melted sheet: no grid over it.
+    if (params.mode === 'fused') return;
     ctx.strokeStyle = bold ? params.theme.gridLineBold : params.theme.gridLine;
     ctx.lineWidth = bold ? 1.5 : 0.5;
     ctx.beginPath();
