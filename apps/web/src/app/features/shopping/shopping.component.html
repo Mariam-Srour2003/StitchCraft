@@ -143,6 +143,68 @@
           }
         </ng-template>
 
+        @if (cost().rows.length > 0) {
+          <section class="sc-card shopping__cost" aria-labelledby="cost-heading">
+            <div class="shopping__section-head">
+              <h2 id="cost-heading">Cost estimate</h2>
+              <label class="shopping__toggle sc-no-print">
+                Currency
+                <input
+                  class="shopping__currency"
+                  maxlength="3"
+                  [value]="prices.currency()"
+                  (change)="setCurrency($any($event.target))"
+                  aria-label="Currency code, like USD or EUR"
+                />
+              </label>
+            </div>
+            <p class="sc-muted">
+              Enter what one unit costs where you shop; the estimate covers what's left to buy after
+              your stash.
+            </p>
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Material</th>
+                  <th scope="col" class="sc-num">To buy</th>
+                  <th scope="col" class="sc-num">Price each</th>
+                  <th scope="col" class="sc-num">Cost</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of cost().rows; track row.key) {
+                  <tr>
+                    <td>{{ row.label }}</td>
+                    <td class="sc-num">{{ row.units }} × {{ row.unit }}</td>
+                    <td class="sc-num">
+                      <input
+                        class="shopping__price"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        [attr.aria-label]="'Price of one ' + row.unit + ' of ' + row.label"
+                        [value]="priceOf(row.key)"
+                        (change)="setPrice(row.key, $any($event.target).value)"
+                      />
+                    </td>
+                    <td class="sc-num">{{ row.cost === null ? '–' : money(row.cost) }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" colspan="3">
+                    {{ cost().complete ? 'Total' : 'Total so far (add the missing prices)' }}
+                  </th>
+                  <td class="sc-num" data-testid="cost-total">
+                    <strong>{{ money(cost().total) }}</strong>
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </section>
+        }
+
         <section class="sc-card">
           <div class="shopping__section-head">
             <h2>Floss</h2>

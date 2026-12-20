@@ -21,6 +21,9 @@ import { downloadText } from '@app/core/browser/download';
 import { SettingsStore } from '@app/core/settings/settings.store';
 import { LibraryPattern, PatternLibraryService } from '@app/data-access/pattern-library.service';
 import { StashStore } from '@app/data-access/stash.store';
+
+import { PricesStore } from './prices.store';
+import { formatMoney, shoppingCost } from './shopping-cost';
 import {
   beadName,
   DELTA_E_HINT,
@@ -63,6 +66,27 @@ export class ShoppingComponent {
   private readonly library = inject(PatternLibraryService);
   protected readonly settings = inject(SettingsStore);
   protected readonly stash = inject(StashStore);
+  protected readonly prices = inject(PricesStore);
+
+  /** What's left to buy, priced with the user's own unit prices. */
+  protected readonly cost = computed(() => shoppingCost(this.list(), this.prices.prices()));
+
+  protected money(amount: number): string {
+    return formatMoney(amount, this.prices.currency());
+  }
+
+  /** The entered price, or empty for the input when there is none yet. */
+  protected priceOf(key: string): number | '' {
+    return key in this.prices.prices() ? this.prices.prices()[key] : '';
+  }
+
+  protected setPrice(key: string, value: string): void {
+    this.prices.setPrice(key, value === '' ? null : Number(value));
+  }
+
+  protected setCurrency(input: HTMLInputElement): void {
+    if (!this.prices.setCurrency(input.value)) input.value = this.prices.currency();
+  }
 
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
   protected readonly rugPackSize = LATCH_HOOK_PIECES_PER_PACK;

@@ -86,6 +86,33 @@ describe('ShoppingComponent', () => {
     return fixture;
   };
 
+  it('estimates the cost from the unit prices entered, in the chosen currency', async () => {
+    const fixture = await setup();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.textContent).toContain('Cost estimate');
+    const total = () => el.querySelector('[data-testid="cost-total"]')?.textContent?.trim();
+    expect(el.textContent).toContain('add the missing prices');
+
+    const input: HTMLInputElement = el.querySelector(
+      'input[aria-label="Price of one skein of Embroidery floss"]',
+    )!;
+    input.value = '1.25';
+    input.dispatchEvent(new Event('change'));
+    const currency: HTMLInputElement = el.querySelector('.shopping__currency')!;
+    currency.value = 'eur';
+    currency.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const skeins = fixture.componentInstance['cost']().rows.find((r) => r.key === 'thread')!.units;
+    expect(fixture.componentInstance['cost']().rows[0].cost).toBe(skeins * 1.25);
+    expect(total()).toContain('€');
+    // Kept for next time.
+    expect(JSON.parse(localStorage.getItem('hobbygrid.prices.v1')!)).toEqual({
+      prices: { thread: 1.25 },
+      currency: 'EUR',
+    });
+  });
+
   it('preselects unfinished patterns and lists what to buy', async () => {
     const fixture = await setup();
     const selected = fixture.componentInstance['selected']();
