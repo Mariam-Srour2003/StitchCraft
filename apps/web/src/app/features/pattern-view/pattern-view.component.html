@@ -94,10 +94,10 @@
           [options]="viewModes()"
           [value]="mode()"
           (valueChange)="mode.set($event)"
-          ariaLabel="Chart view"
+          [ariaLabel]="'Chart view' | t"
         />
         <sc-slider
-          label="Zoom"
+          [label]="'Zoom' | t"
           [min]="25"
           [max]="300"
           [step]="25"
@@ -142,7 +142,7 @@
               [options]="groutOptions"
               [value]="groutColor()"
               (valueChange)="groutColor.set($event)"
-              ariaLabel="Grout colour"
+              [ariaLabel]="'Grout colour' | t"
             />
           </div>
         }
@@ -234,7 +234,7 @@
                 [options]="knitMethodOptions"
                 [value]="knitMethod()"
                 (valueChange)="knitMethod.set($event)"
-                ariaLabel="Worked"
+                [ariaLabel]="'Worked' | t"
               />
             }
             @if (hasDiagonals()) {

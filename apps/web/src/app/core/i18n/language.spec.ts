@@ -5,6 +5,7 @@ import {
   switchLanguage,
   translate,
   translateOptions,
+  loadLanguage,
   useLanguageForTesting,
 } from './language';
 
@@ -73,5 +74,17 @@ describe('language', () => {
     expect(
       translate('Pick a photo where the thing you love fills most of the\n      picture.'),
     ).toBe('اختر صورة يملأ فيها ما تحبّه معظم الإطار.');
+  });
+
+  it('fetches nothing for English or for a dictionary already loaded', async () => {
+    const load = jest.fn().mockRejectedValue(new Error('offline'));
+    useLanguageForTesting('en');
+    await loadLanguage(load);
+    expect(load).not.toHaveBeenCalled();
+    // Arabic is already registered by the test setup: nothing to fetch.
+    useLanguageForTesting('ar');
+    await loadLanguage(load);
+    expect(load).not.toHaveBeenCalled();
+    expect(translate('Free')).toBe('حرّ');
   });
 });

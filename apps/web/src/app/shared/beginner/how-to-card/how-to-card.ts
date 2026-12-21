@@ -2,9 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { craftProfile } from '@hobbygrid/color';
 import type { PatternType } from '@hobbygrid/types';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /** Beginner mode's "How to make it" card: three or four plain steps for one craft. */
 @Component({
+  imports: [TranslatePipe],
   selector: 'sc-how-to-card',
   standalone: true,
   templateUrl: './how-to-card.html',

@@ -7,8 +7,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 @Component({
+  imports: [TranslatePipe],
   selector: 'sc-file-drop',
   standalone: true,
   templateUrl: './file-drop.html',

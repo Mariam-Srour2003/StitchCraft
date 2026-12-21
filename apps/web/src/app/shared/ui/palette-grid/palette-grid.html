@@ -1,4 +1,4 @@
-<div class="sc-palette-grid" role="listbox" aria-label="Pattern palette">
+<div class="sc-palette-grid" role="listbox" [attr.aria-label]="'Pattern palette' | t">
   @for (entry of entries(); track entry.index) {
   <sc-palette-swatch
     role="option"
@@ -7,6 +7,6 @@
     (pressed)="selectIndex.emit(entry.index)"
   />
   } @empty {
-  <p class="sc-palette-grid__empty">No colors yet — add one below.</p>
+  <p class="sc-palette-grid__empty">{{ 'No colors yet — add one below.' | t }}</p>
   }
 </div>

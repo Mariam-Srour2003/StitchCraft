@@ -117,6 +117,8 @@ import { WordChart } from '@app/shared/ui/word-chart/word-chart';
 
 import { BEGINNER_TOOLS, BeginnerEditor } from './beginner-editor.component';
 import { EditorStore } from './editor.store';
+import { translate, translateOptions } from '@app/core/i18n/language';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 const DRAW_TOOLS: SegmentedToggleOption<EditorTool>[] = [
   { value: 'paint', label: 'Paint' },
@@ -187,21 +189,33 @@ const EXPORT_LINK_MIN_REFRESH_MS = 5_000;
 /** Stay well inside setTimeout's 32-bit limit for very long configured lifetimes. */
 const EXPORT_LINK_MAX_REFRESH_MS = 24 * 60 * 60_000;
 
-/** "Rows count from the bottom, as knitted / crocheted." */
-const PAST_PARTICIPLE: Record<CraftProfile['verb'], string> = {
-  stitch: 'stitched',
-  paint: 'painted',
-  place: 'placed',
-  knit: 'knitted',
-  crochet: 'crocheted',
-  knot: 'knotted',
-  punch: 'punched',
+/** The colourwork check's heading, per verb: "Will it knit?" */
+const CHECK_TITLE: Record<CraftProfile['verb'], string> = {
+  stitch: 'Will it stitch?',
+  paint: 'Will it paint?',
+  place: 'Will it place?',
+  knit: 'Will it knit?',
+  crochet: 'Will it crochet?',
+  knot: 'Will it knot?',
+  punch: 'Will it punch?',
+};
+
+/** "Rows count from the bottom, as knitted." */
+const ROWS_NOTE: Record<CraftProfile['verb'], string> = {
+  stitch: 'Rows count from the bottom, as stitched.',
+  paint: 'Rows count from the bottom, as painted.',
+  place: 'Rows count from the bottom, as placed.',
+  knit: 'Rows count from the bottom, as knitted.',
+  crochet: 'Rows count from the bottom, as crocheted.',
+  knot: 'Rows count from the bottom, as knotted.',
+  punch: 'Rows count from the bottom, as punched.',
 };
 
 @Component({
   selector: 'sc-editor',
   standalone: true,
   imports: [
+    TranslatePipe,
     Badge,
     BeadColorSearchComponent,
     BeginnerEditor,
@@ -255,26 +269,28 @@ export class EditorComponent {
         : null;
   });
 
-  protected readonly drawTools = DRAW_TOOLS;
-  protected readonly shapeTools = SHAPE_TOOLS;
-  protected readonly lineTools = LINE_TOOLS;
-  protected readonly partialTools = PARTIAL_TOOLS;
+  protected readonly drawTools = translateOptions(DRAW_TOOLS);
+  protected readonly shapeTools = translateOptions(SHAPE_TOOLS);
+  protected readonly lineTools = translateOptions(LINE_TOOLS);
+  protected readonly partialTools = translateOptions(PARTIAL_TOOLS);
   /** View modes that make sense for this pattern (beads on a staggered lattice get fewer). */
   protected readonly modeOptions = computed(() => {
     const allowed = renderModesFor(this.store.type(), this.store.meta());
     const fused = offersFusedView(this.store.type(), this.store.meta());
-    return allowed
-      ? MODE_OPTIONS.filter((o) => allowed.includes(o.value))
-      : MODE_OPTIONS.filter((o) => o.value !== 'seed-bead' && (o.value !== 'fused' || fused));
+    return translateOptions(
+      allowed
+        ? MODE_OPTIONS.filter((o) => allowed.includes(o.value))
+        : MODE_OPTIONS.filter((o) => o.value !== 'seed-bead' && (o.value !== 'fused' || fused)),
+    );
   });
-  protected readonly symmetryOptions = SYMMETRY_OPTIONS;
-  protected readonly workModeOptions = WORK_MODE_OPTIONS;
-  protected readonly paperOptions = PRINT_PAPER_OPTIONS;
+  protected readonly symmetryOptions = translateOptions(SYMMETRY_OPTIONS);
+  protected readonly workModeOptions = translateOptions(WORK_MODE_OPTIONS);
+  protected readonly paperOptions = translateOptions(PRINT_PAPER_OPTIONS);
   /** Pixel art PNG (#59): 1, 4 or 8 image pixels per square. */
   protected readonly pixelArtScales = PIXEL_ART_SCALES;
   protected readonly pixelArtScale = signal<PixelArtScale>('1');
   protected readonly downloadingPixels = signal(false);
-  protected readonly knitMethodOptions = KNIT_METHOD_OPTIONS;
+  protected readonly knitMethodOptions = translateOptions(KNIT_METHOD_OPTIONS);
   protected readonly shortcuts = SHORTCUTS;
   /** The font's non-alphanumeric characters, listed as a hint under the lettering box. */
   protected readonly cellNoun = cellNoun;
@@ -342,13 +358,28 @@ export class EditorComponent {
     const map = this.confetti();
     if (!map) return null;
     const percent = (map.share * 100).toFixed(1);
-    return `Confetti: ${map.count} ${map.count === 1 ? 'stitch' : 'stitches'}, ${percent}%`;
+    return translate(
+      map.count === 1 ? 'Confetti: {n} stitch, {percent}%' : 'Confetti: {n} stitches, {percent}%',
+      {
+        n: map.count,
+        percent,
+      },
+    );
   });
   /** The worst areas, in words, for the list under the toggle. */
   protected readonly confettiAreas = computed(() =>
     (this.confetti()?.worst ?? []).map((block) => ({
       block,
-      label: `${span('Columns', 'Column', block.x, block.width)}, ${span('rows', 'row', block.y, block.height)}: ${block.count} lone ${block.count === 1 ? 'stitch' : 'stitches'}`,
+      label: translate(
+        block.count === 1
+          ? '{columns}, {rows}: {n} lone stitch'
+          : '{columns}, {rows}: {n} lone stitches',
+        {
+          columns: span('Columns {from}–{to}', 'Column {from}', block.x, block.width),
+          rows: span('rows {from}–{to}', 'row {from}', block.y, block.height),
+          n: block.count,
+        },
+      ),
     })),
   );
 
@@ -372,7 +403,9 @@ export class EditorComponent {
       this.store.width(),
       this.store.height(),
     );
-    const shown = loose.slice(0, 6).map((c) => `column ${c.x + 1}, row ${c.y + 1}`);
+    const shown = loose
+      .slice(0, 6)
+      .map((c) => translate('column {x}, row {y}', { x: c.x + 1, y: c.y + 1 }));
     return {
       loose: loose.length,
       pieces,
@@ -406,10 +439,9 @@ export class EditorComponent {
     const used = new Set<number>();
     for (const row of this.store.grid()) for (const v of row) if (v >= 0) used.add(v);
     if (used.size <= limit) return null;
-    return (
-      `This chart uses ${used.size} colours, but ${craftProfile(this.store.type()).label} is ` +
-      `worked in ${limit}: every coloured square is a filled block and every empty square ` +
-      'open mesh.'
+    return translate(
+      'This chart uses {n} colours, but {craft} is worked in {limit}: every coloured square is a filled block and every empty square open mesh.',
+      { n: used.size, craft: translate(craftProfile(this.store.type()).label), limit },
     );
   });
 
@@ -430,20 +462,26 @@ export class EditorComponent {
     const floats = maxFloat === null ? [] : floatCheck(rows, maxFloat);
     const busy = colorsPerRow(rows, checks.maxColorsPerRow);
     const symbol = (i: number) => palette[i]?.symbol ?? String(i + 1);
-    const floatsShown = floats
-      .slice(0, 6)
-      .map(
-        (f) =>
-          `row ${f.row}: ${symbol(f.color)} over ${f.length} stitches from column ${f.startX + 1}`,
-      );
-    const busyShown = busy
-      .slice(0, 6)
-      .map((r) => `row ${r.row} (${r.colors.length} colours: ${r.colors.map(symbol).join(', ')})`);
+    const floatsShown = floats.slice(0, 6).map((f) =>
+      translate('row {row}: {symbol} over {n} stitches from column {x}', {
+        row: f.row,
+        symbol: symbol(f.color),
+        n: f.length,
+        x: f.startX + 1,
+      }),
+    );
+    const busyShown = busy.slice(0, 6).map((r) =>
+      translate('row {row} ({n} colours: {list})', {
+        row: r.row,
+        n: r.colors.length,
+        list: r.colors.map(symbol).join(', '),
+      }),
+    );
     const verb = craftProfile(type).verb;
     return {
-      verb,
-      worked: PAST_PARTICIPLE[verb],
-      advice: craftProfile(type).tooManyColorsAdvice ?? 'carry fewer colours there',
+      title: translate(CHECK_TITLE[verb]),
+      rowsNote: translate(ROWS_NOTE[verb]),
+      advice: translate(craftProfile(type).tooManyColorsAdvice ?? 'carry fewer colours there'),
       maxFloat,
       maxColors: checks.maxColorsPerRow,
       floats: floats.length,
@@ -535,7 +573,10 @@ export class EditorComponent {
     if (!target || !from) return;
     if (this.store.switchBeadLine(target)) {
       this.switchMessage.set(
-        `Switched to ${target.line} beads. Undo brings back the ${from.line} colours.`,
+        translate('Switched to {to} beads. Undo brings back the {from} colours.', {
+          to: target.line,
+          from: from.line,
+        }),
       );
     }
     this.switchOpen.set(false);
@@ -588,16 +629,16 @@ export class EditorComponent {
   protected readonly conversionCleanupText = computed(() => {
     const report = this.store.meta().conversionCleanup;
     if (!report) return null;
+    const n = (count: number, one: string, many: string) =>
+      translate(count === 1 ? one : many, { n: count });
     const parts = [
-      `${report.strayStitchesRemoved} stray ${report.strayStitchesRemoved === 1 ? 'stitch' : 'stitches'} recolored`,
-      `${report.colorsMerged} rarely used ${report.colorsMerged === 1 ? 'color' : 'colors'} merged`,
+      n(report.strayStitchesRemoved, '{n} stray stitch recolored', '{n} stray stitches recolored'),
+      n(report.colorsMerged, '{n} rarely used color merged', '{n} rarely used colors merged'),
     ];
     if (report.regionsMerged !== undefined) {
-      parts.push(
-        `${report.regionsMerged} tiny ${report.regionsMerged === 1 ? 'area' : 'areas'} merged`,
-      );
+      parts.push(n(report.regionsMerged, '{n} tiny area merged', '{n} tiny areas merged'));
     }
-    return `Clean up: ${parts.join(', ')}.`;
+    return translate('Clean up: {parts}.', { parts: parts.join(translate(', ')) });
   });
 
   /** Result of the last Tidy action, shown under its buttons. */
@@ -616,10 +657,10 @@ export class EditorComponent {
   );
   protected readonly boardPagesOpen = signal(false);
   protected readonly boardPaper = signal<BoardPaper>('a4');
-  protected readonly boardPaperOptions: SegmentedToggleOption<BoardPaper>[] = [
+  protected readonly boardPaperOptions: SegmentedToggleOption<BoardPaper>[] = translateOptions([
     { value: 'a4', label: 'A4' },
     { value: 'letter', label: 'US Letter' },
-  ];
+  ]);
   protected readonly downloadingBoards = signal(false);
   protected readonly boardPagesError = signal<string | null>(null);
   /** Page size for the printable chart PDF; starts from the browser's locale. */
@@ -689,8 +730,13 @@ export class EditorComponent {
     const changed = this.store.removeStrayStitches();
     this.tidyMessage.set(
       changed === 0
-        ? 'No stray stitches found.'
-        : `Recolored ${changed} stray ${changed === 1 ? 'stitch' : 'stitches'} to match their neighbours.`,
+        ? translate('No stray stitches found.')
+        : translate(
+            changed === 1
+              ? 'Recolored {n} stray stitch to match its neighbours.'
+              : 'Recolored {n} stray stitches to match their neighbours.',
+            { n: changed },
+          ),
     );
   }
 
@@ -700,8 +746,13 @@ export class EditorComponent {
     const merged = this.store.mergeRareColors(min);
     this.tidyMessage.set(
       merged === 0
-        ? `Every color is used for at least ${min} stitches.`
-        : `Merged ${merged} rarely used ${merged === 1 ? 'color' : 'colors'} into the closest ones.`,
+        ? translate('Every color is used for at least {n} stitches.', { n: min })
+        : translate(
+            merged === 1
+              ? 'Merged {n} rarely used color into the closest one.'
+              : 'Merged {n} rarely used colors into the closest ones.',
+            { n: merged },
+          ),
     );
   }
 
@@ -711,8 +762,13 @@ export class EditorComponent {
     const merged = this.store.mergeSmallAreas(min);
     this.tidyMessage.set(
       merged === 0
-        ? `No areas smaller than ${min} cells.`
-        : `Merged ${merged} small ${merged === 1 ? 'area' : 'areas'} into their neighbours.`,
+        ? translate('No areas smaller than {n} cells.', { n: min })
+        : translate(
+            merged === 1
+              ? 'Merged {n} small area into its neighbours.'
+              : 'Merged {n} small areas into their neighbours.',
+            { n: merged },
+          ),
     );
   }
 
@@ -745,13 +801,18 @@ export class EditorComponent {
     const index = this.store.selectedPaletteIndex();
     if (index === null) return;
     const count = this.store.legendRows()[index]?.count ?? 0;
-    if (count > 0 && !this.confirmer.confirm(`Delete this color and erase its ${count} stitches?`))
+    if (
+      count > 0 &&
+      !this.confirmer.confirm(
+        translate('Delete this color and erase its {n} stitches?', { n: count }),
+      )
+    )
       return;
     this.store.deleteColor(index);
   }
 
   resetProgress(): void {
-    if (this.confirmer.confirm('Clear all stitching progress for this pattern?'))
+    if (this.confirmer.confirm(translate('Clear all stitching progress for this pattern?')))
       this.store.resetProgress();
   }
 
@@ -802,7 +863,7 @@ export class EditorComponent {
       );
       this.showExport(patternId, result);
     } catch {
-      this.exportError.set('Could not generate the export. Please try again.');
+      this.exportError.set(translate('Could not generate the export. Please try again.'));
     } finally {
       this.exporting.set(false);
     }
@@ -830,7 +891,7 @@ export class EditorComponent {
       downloadBlob(`${this.store.name() || 'pattern'} - boards (${paper}).pdf`, pdf);
       this.boardPagesOpen.set(false);
     } catch {
-      this.boardPagesError.set('Could not generate the board pages. Please try again.');
+      this.boardPagesError.set(translate('Could not generate the board pages. Please try again.'));
     } finally {
       this.downloadingBoards.set(false);
     }
@@ -873,7 +934,7 @@ export class EditorComponent {
     } catch {
       if (!this.exportResult()) return;
       this.exportResult.set(null);
-      this.exportError.set('The download links have expired. Please export again.');
+      this.exportError.set(translate('The download links have expired. Please export again.'));
     }
   }
 
@@ -886,7 +947,7 @@ export class EditorComponent {
   canLeave(): boolean {
     return (
       !this.store.dirty() ||
-      this.confirmer.confirm('You have unsaved changes. Leave without saving?')
+      this.confirmer.confirm(translate('You have unsaved changes. Leave without saving?'))
     );
   }
 
@@ -936,9 +997,11 @@ export class EditorComponent {
   }
 }
 
-/** "Columns 41–50" (1-based, inclusive), or "Column 50" for a one-cell-wide edge block. */
+/** "Columns 41–50" (1-based, inclusive), or "Column 50" for a one-cell-wide edge block; templates take {from} and {to}. */
 function span(plural: string, singular: string, start: number, length: number): string {
-  return length === 1 ? `${singular} ${start + 1}` : `${plural} ${start + 1}–${start + length}`;
+  return length === 1
+    ? translate(singular, { from: start + 1 })
+    : translate(plural, { from: start + 1, to: start + length });
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {

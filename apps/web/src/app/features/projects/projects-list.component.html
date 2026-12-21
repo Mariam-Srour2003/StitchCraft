@@ -79,7 +79,7 @@
   }
 
   @if (newPatternProjectId()) {
-    <sc-modal heading="New pattern" (closed)="closeNewPattern()">
+    <sc-modal [heading]="'New pattern' | t" (closed)="closeNewPattern()">
       <form
         class="projects-page__new-pattern"
         [formGroup]="newPatternForm"

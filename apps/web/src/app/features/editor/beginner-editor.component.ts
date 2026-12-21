@@ -26,6 +26,8 @@ import type { GridTheme } from '@app/shared/canvas/grid-render-math';
 import { Progress } from '@app/shared/ui/progress/progress';
 
 import { EditorStore } from './editor.store';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 /** The only drawing tools beginner mode shows. */
 export const BEGINNER_TOOLS: readonly { tool: EditorTool; label: string; icon: string }[] = [
@@ -52,7 +54,7 @@ interface CursorBox {
 @Component({
   selector: 'sc-beginner-editor',
   standalone: true,
-  imports: [GridCanvas, HowToCard, Progress],
+  imports: [TranslatePipe, GridCanvas, HowToCard, Progress],
   templateUrl: './beginner-editor.component.html',
   styleUrls: ['./beginner-editor.component.scss', './beginner-editor-colours.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -197,7 +199,13 @@ export class BeginnerEditor {
       index === undefined || index === null || index < 0
         ? null
         : this.store.palette().find((e) => e.index === index);
-    this.announcement.set(`Row ${y + 1}, column ${x + 1}: ${entry ? colourName(entry) : 'empty'}`);
+    this.announcement.set(
+      translate('Row {row}, column {column}: {colour}', {
+        row: y + 1,
+        column: x + 1,
+        colour: entry ? colourName(entry) : translate('empty'),
+      }),
+    );
   }
 
   /** Places the cursor box over its cell; optionally scrolls the cell into view. */

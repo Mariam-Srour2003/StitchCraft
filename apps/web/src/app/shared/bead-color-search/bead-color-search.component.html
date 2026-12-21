@@ -9,9 +9,14 @@
   />
 
   @if (results().length === 0) {
-    <p class="dmc-search__status">No {{ catalogue().line }} colours match "{{ term().trim() }}".</p>
+    <p class="dmc-search__status">
+      {{ 'No {line} colours match "{term}".' | t: { line: catalogue().line, term: term().trim() } }}
+    </p>
   } @else {
-    <ul class="dmc-search__results" [attr.aria-label]="catalogue().line + ' bead colours'">
+    <ul
+      class="dmc-search__results"
+      [attr.aria-label]="'{line} bead colours' | t: { line: catalogue().line }"
+    >
       @for (color of results(); track color.code) {
         <li>
           <button
@@ -32,7 +37,7 @@
             <span class="dmc-search__code">{{ color.code }}</span>
             <span class="dmc-search__name">{{ color.name }}</span>
             @if (paletteCodeSet().has(color.code)) {
-              <span class="dmc-search__badge">In palette</span>
+              <span class="dmc-search__badge">{{ 'In palette' | t }}</span>
             } @else if (finishNote(color)) {
               <span class="dmc-search__badge">{{ finishNote(color) }}</span>
             }
@@ -42,7 +47,10 @@
     </ul>
     @if (matches().length > results().length) {
       <p class="dmc-search__status">
-        Showing {{ results().length }} of {{ matches().length }}. Type to narrow it down.
+        {{
+          'Showing {n} of {total}. Type to narrow it down.'
+            | t: { n: results().length, total: matches().length }
+        }}
       </p>
     }
   }

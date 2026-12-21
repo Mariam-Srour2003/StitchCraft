@@ -1,4 +1,4 @@
-<sc-modal heading="Share pattern" (closed)="closed.emit()">
+<sc-modal [heading]="'Share pattern' | t" (closed)="closed.emit()">
   @if (error(); as message) {
     <p class="share__error" role="alert">{{ message }}</p>
   }

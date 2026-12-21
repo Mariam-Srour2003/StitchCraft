@@ -1006,7 +1006,7 @@ describe('EditorComponent', () => {
     canvas.triggerEventHandler('lineDraw', { from: { x: 0, y: 0 }, to: { x: 4, y: 0 } });
     expect(store.backstitches()).toHaveLength(1);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Backstitch: 1 line(s)');
+    expect(fixture.nativeElement.textContent).toContain('Backstitch: 1 line,');
 
     canvas.triggerEventHandler('lineErase', { x: 2, y: 0.1 });
     expect(store.backstitches()).toHaveLength(0);

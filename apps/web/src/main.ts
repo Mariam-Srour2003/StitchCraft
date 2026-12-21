@@ -2,7 +2,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 
 import { App } from './app/app';
 import { appConfig } from './app/app.config';
-import { applyLanguageToDocument } from './app/core/i18n/language';
+import { applyLanguageToDocument, loadLanguage } from './app/core/i18n/language';
 import { captureInstallPrompt } from './app/core/pwa/install-prompt';
 import { migrateLegacyStorage } from './app/core/storage/migrate-legacy-storage';
 
@@ -13,4 +13,7 @@ captureInstallPrompt();
 // <html lang> and <html dir>: Arabic reads right to left.
 applyLanguageToDocument();
 
-bootstrapApplication(App, appConfig).catch((err) => console.error(err));
+// Arabic text is a separate download, fetched before the first screen draws.
+void loadLanguage().then(() =>
+  bootstrapApplication(App, appConfig).catch((err) => console.error(err)),
+);

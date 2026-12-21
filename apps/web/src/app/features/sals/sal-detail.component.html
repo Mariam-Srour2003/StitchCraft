@@ -43,7 +43,7 @@
           <sc-countdown
             [target]="next"
             [offsetMs]="offsetMs()"
-            label="Next part unlocks in"
+            [label]="'Next part unlocks in' | t"
             (reached)="load()"
           />
         </p>

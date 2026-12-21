@@ -1,16 +1,16 @@
 <table class="sc-legend">
   <caption class="sc-legend__caption">
-    {{ title() }}
+    {{ title() | t }}
   </caption>
   <thead>
     <tr>
-      <th scope="col">Symbol</th>
-      <th scope="col">Color</th>
-      <th scope="col">{{ countLabel() }}</th>
+      <th scope="col">{{ 'Symbol' | t }}</th>
+      <th scope="col">{{ 'Color' | t }}</th>
+      <th scope="col">{{ countLabel() | t }}</th>
       @if (buyLabel()) {
       <th scope="col">{{ buyLabel() }}</th>
       } @if (showProgress()) {
-      <th scope="col">Done</th>
+      <th scope="col">{{ 'Done' | t }}</th>
       }
     </tr>
   </thead>
@@ -38,7 +38,7 @@
     } @empty {
     <tr>
       <td [attr.colspan]="columnCount()" class="sc-legend__empty">
-        No {{ countLabel().toLowerCase() }} placed yet.
+        {{ 'No {things} placed yet.' | t: { things: (countLabel() | t).toLowerCase() } }}
       </td>
     </tr>
     }

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { BeadCatalogue, DmcColor } from '@hobbygrid/types';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 const RESULT_LIMIT = 24;
 
@@ -13,6 +14,7 @@ const RESULT_LIMIT = 24;
  * someone browsing can just pick.
  */
 @Component({
+  imports: [TranslatePipe],
   selector: 'sc-bead-color-search',
   standalone: true,
   templateUrl: './bead-color-search.component.html',

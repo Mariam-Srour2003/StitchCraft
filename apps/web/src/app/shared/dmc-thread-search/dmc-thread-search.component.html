@@ -2,20 +2,22 @@
   <input
     class="dmc-search__input"
     type="search"
-    placeholder="Add DMC thread: code or name…"
-    aria-label="Search DMC threads to add to the palette"
+    [attr.placeholder]="'Add DMC thread: code or name…' | t"
+    [attr.aria-label]="'Search DMC threads to add to the palette' | t"
     [value]="term()"
     (input)="onTermInput($any($event.target).value)"
   />
 
   @if (searching()) {
-    <p class="dmc-search__status">Searching…</p>
+    <p class="dmc-search__status">{{ 'Searching…' | t }}</p>
   } @else if (failed()) {
-    <p class="dmc-search__status" role="alert">Couldn't search threads. Try again.</p>
+    <p class="dmc-search__status" role="alert">{{ "Couldn't search threads. Try again." | t }}</p>
   } @else if (term().trim() && results().length === 0) {
-    <p class="dmc-search__status">No DMC threads match "{{ term().trim() }}".</p>
+    <p class="dmc-search__status">
+      {{ 'No DMC threads match "{term}".' | t: { term: term().trim() } }}
+    </p>
   } @else if (results().length > 0) {
-    <ul class="dmc-search__results" aria-label="DMC thread results">
+    <ul class="dmc-search__results" [attr.aria-label]="'DMC thread results' | t">
       @for (color of results(); track color.code) {
         <li>
           <button
@@ -35,7 +37,7 @@
             <span class="dmc-search__code">{{ color.code }}</span>
             <span class="dmc-search__name">{{ color.name }}</span>
             @if (paletteCodeSet().has(color.code)) {
-              <span class="dmc-search__badge">In palette</span>
+              <span class="dmc-search__badge">{{ 'In palette' | t }}</span>
             }
           </button>
         </li>
@@ -43,7 +45,10 @@
     </ul>
     @if (total() > results().length) {
       <p class="dmc-search__status">
-        Showing {{ results().length }} of {{ total() }}. Keep typing to narrow it down.
+        {{
+          'Showing {n} of {total}. Keep typing to narrow it down.'
+            | t: { n: results().length, total: total() }
+        }}
       </p>
     }
   }

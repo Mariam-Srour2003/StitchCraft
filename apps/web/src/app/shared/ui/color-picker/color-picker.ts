@@ -5,11 +5,12 @@ import { hexToRgb } from '@hobbygrid/color';
 import { CustomColor } from '@hobbygrid/types';
 
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 @Component({
   selector: 'sc-color-picker',
   standalone: true,
-  imports: [FormsModule, Button],
+  imports: [TranslatePipe, FormsModule, Button],
   templateUrl: './color-picker.html',
   styleUrl: './color-picker.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
