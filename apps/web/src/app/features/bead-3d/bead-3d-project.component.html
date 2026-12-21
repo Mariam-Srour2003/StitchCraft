@@ -85,7 +85,7 @@
           @for (line of materials().lines; track line.key) {
             <tr>
               <td>
-                <span class="b3d-swatch" [style.background]="line.hex"></span>{{ line.label }}
+                <span class="b3d-swatch" [style.background]="line.hex"></span>{{ line.label | t }}
               </td>
               <td>{{ line.count }}</td>
               <td>{{ line.packs }}</td>

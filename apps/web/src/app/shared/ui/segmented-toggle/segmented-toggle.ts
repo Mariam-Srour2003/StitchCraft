@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 export interface SegmentedToggleOption<T extends string = string> {
   value: T;
@@ -6,6 +7,7 @@ export interface SegmentedToggleOption<T extends string = string> {
 }
 
 @Component({
+  imports: [TranslatePipe],
   selector: 'sc-segmented-toggle',
   standalone: true,
   templateUrl: './segmented-toggle.html',

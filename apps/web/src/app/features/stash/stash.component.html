@@ -176,7 +176,7 @@
 
   @for (group of otherGroups(); track group.kind) {
     <section class="sc-card stash__other" [attr.aria-labelledby]="'stash-' + group.kind">
-      <h2 [id]="'stash-' + group.kind">{{ group.label }}</h2>
+      <h2 [id]="'stash-' + group.kind">{{ group.label | t }}</h2>
       <table class="sc-table">
         <thead>
           <tr>
@@ -194,7 +194,7 @@
           @for (entry of group.entries; track entry.key) {
             <tr>
               <td><span class="sc-chip" [style.background]="entry.hex"></span></td>
-              <td>{{ entry.label }}</td>
+              <td>{{ entry.label | t }}</td>
               <td class="sc-num">
                 <input
                   class="stash__qty"

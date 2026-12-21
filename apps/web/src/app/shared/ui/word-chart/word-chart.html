@@ -19,7 +19,7 @@
     @for (item of key(); track item.letter) {
     <li>
       <span class="sc-word-chart__chip" [style.background]="item.hex"></span>
-      <strong>{{ item.letter }}</strong> {{ item.label }}
+      <strong>{{ item.letter }}</strong> {{ item.label | t }}
     </li>
     }
   </ul>

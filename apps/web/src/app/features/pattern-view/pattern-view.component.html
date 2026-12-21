@@ -255,7 +255,7 @@
             @for (k of written.key; track k.letter) {
               <li>
                 <span class="sc-chip" [style.background]="k.hex"></span>
-                <strong>{{ k.letter }}</strong> {{ k.label }}
+                <strong>{{ k.letter }}</strong> {{ k.label | t }}
               </li>
             }
           </ul>
@@ -290,7 +290,7 @@
           >
             @for (section of sheets.sections; track section.label) {
               <div class="view__sheet">
-                <strong>{{ section.label }}</strong>
+                <strong>{{ section.label | t }}</strong>
                 <span class="sc-muted">{{
                   'columns {c1}–{c2}, rows {r1}–{r2}'
                     | t

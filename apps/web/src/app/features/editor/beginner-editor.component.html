@@ -10,7 +10,7 @@
           (click)="selectTool(t.tool)"
         >
           <span class="simple-editor__icon" aria-hidden="true">{{ t.icon }}</span>
-          {{ t.label }}
+          {{ t.label | t }}
         </button>
       }
     </div>

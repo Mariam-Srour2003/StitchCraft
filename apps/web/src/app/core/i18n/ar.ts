@@ -1935,4 +1935,17 @@ export const AR: Readonly<Record<string, string>> = {
   'The chart has no size and no stitches.': 'المخطط بلا حجم وبلا غرز.',
   'The chart is {w} × {h}; the largest Hobbygrid opens is {max} × {max}.':
     'المخطط {w} × {h}؛ وأكبر ما يفتحه Hobbygrid هو {max} × {max}.',
+  Eraser: 'الممحاة',
+  '29 × 29 (large, 5 mm)': '29 × 29 (كبيرة، 5 مم)',
+  '14 × 14 (small, 5 mm)': '14 × 14 (صغيرة، 5 مم)',
+  '57 × 57 (large, mini beads)': '57 × 57 (كبيرة، خرز صغير)',
+  '28 × 28 (small, mini beads)': '28 × 28 (صغيرة، خرز صغير)',
+  English: 'English',
+  '1 x 1 plates': 'صفائح 1 x 1',
+  'Gross (144)': 'قُرصة (144)',
+  Normal: 'عادية',
+  'Deuteranopia (green-blind)': 'عمى الأخضر (Deuteranopia)',
+  'Protanopia (red-blind)': 'عمى الأحمر (Protanopia)',
+  'Tritanopia (blue-blind)': 'عمى الأزرق (Tritanopia)',
+  'DMC diamond drill': 'حبيبات ألماس DMC',
 };
