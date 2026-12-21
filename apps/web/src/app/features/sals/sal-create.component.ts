@@ -30,6 +30,8 @@ import {
 } from '@app/domain/community/local-time';
 import { PATTERN_TYPE_LABELS } from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 export type SalWizardStep = 'pattern' | 'schedule' | 'details';
 
@@ -42,7 +44,7 @@ export type SalWizardStep = 'pattern' | 'schedule' | 'details';
 @Component({
   selector: 'sc-sal-create',
   standalone: true,
-  imports: [Button, DatePipe, RouterLink],
+  imports: [TranslatePipe, Button, DatePipe, RouterLink],
   templateUrl: './sal-create.component.html',
   styleUrl: './sals.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -91,8 +93,8 @@ export class SalCreateComponent implements OnInit {
   protected readonly isoDates = computed(() => this.dates().map((d) => fromLocalInputValue(d)));
   protected readonly scheduleProblem = computed(() => {
     const iso = this.isoDates();
-    if (iso.some((d) => d === null)) return 'Every part needs an unlock date and time.';
-    if (this.bands().length !== iso.length) return 'Choose how many parts first.';
+    if (iso.some((d) => d === null)) return translate('Every part needs an unlock date and time.');
+    if (this.bands().length !== iso.length) return translate('Choose how many parts first.');
     return findScheduleProblem(iso as string[], iso.length);
   });
 
@@ -105,7 +107,7 @@ export class SalCreateComponent implements OnInit {
       this.patterns.set(await firstValueFrom(this.api.hostPatterns()));
     } catch (error) {
       this.patterns.set([]);
-      this.error.set(apiErrorMessage(error, 'Could not load your patterns.'));
+      this.error.set(apiErrorMessage(error, translate('Could not load your patterns.')));
     }
   }
 
@@ -140,7 +142,7 @@ export class SalCreateComponent implements OnInit {
     this.error.set(null);
     if (this.step() === 'pattern') {
       if (!this.pattern()) {
-        this.error.set('Choose a pattern first.');
+        this.error.set(translate('Choose a pattern first.'));
         return;
       }
       if (this.dates().length !== this.partCount()) this.spreadDates();
@@ -163,7 +165,9 @@ export class SalCreateComponent implements OnInit {
   async create(): Promise<void> {
     const pattern = this.pattern();
     if (!pattern || this.scheduleProblem() || !this.title().trim()) {
-      this.error.set(this.title().trim() ? 'Check the schedule.' : 'Give it a title.');
+      this.error.set(
+        this.title().trim() ? translate('Check the schedule.') : translate('Give it a title.'),
+      );
       return;
     }
     this.busy.set(true);
@@ -180,7 +184,7 @@ export class SalCreateComponent implements OnInit {
       );
       await this.router.navigate(['/sals', sal.id]);
     } catch (error) {
-      this.error.set(apiErrorMessage(error, 'Could not create the stitch-along.'));
+      this.error.set(apiErrorMessage(error, translate('Could not create the stitch-along.')));
     } finally {
       this.busy.set(false);
     }

@@ -15,6 +15,7 @@ import type { LikeState } from '@hobbygrid/types';
 
 import { AuthStore } from '@app/core/auth/auth.store';
 import { CommunityApiService } from '@app/data-access/community-api.service';
+import { translate } from '@app/core/i18n/language';
 
 /**
  * Like / unlike for a gallery pattern, with its count. Guests see the count
@@ -100,12 +101,12 @@ export class LikeButtonComponent {
   protected readonly error = signal<string | null>(null);
 
   protected readonly label = computed(() => {
-    if (!this.auth.isAuthenticated()) return 'Like';
-    return this.liked() ? 'Liked' : 'Like';
+    if (!this.auth.isAuthenticated()) return translate('Like');
+    return this.liked() ? translate('Liked') : translate('Like');
   });
   protected readonly hint = computed(() => {
-    if (!this.auth.isAuthenticated()) return 'Sign in to like this pattern';
-    return this.canLike() ? null : 'Likes on your own pattern';
+    if (!this.auth.isAuthenticated()) return translate('Sign in to like this pattern');
+    return this.canLike() ? null : translate('Likes on your own pattern');
   });
 
   constructor() {
@@ -154,7 +155,9 @@ export class LikeButtonComponent {
     } catch (error) {
       this.state.set(before);
       const status = (error as { status?: number } | null)?.status;
-      this.error.set(status === 429 ? 'Slow down a little' : 'Could not save your like');
+      this.error.set(
+        status === 429 ? translate('Slow down a little') : translate('Could not save your like'),
+      );
     } finally {
       this.busy.set(false);
     }

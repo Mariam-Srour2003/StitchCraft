@@ -1,12 +1,14 @@
 <div class="sc-page sc-page--narrow sals">
   <header>
-    <p class="sc-muted"><a routerLink="/sals">Stitch-alongs</a></p>
-    <h1>Host a stitch-along</h1>
+    <p class="sc-muted">
+      <a routerLink="/sals">{{ 'Stitch-alongs' | t }}</a>
+    </p>
+    <h1>{{ 'Host a stitch-along' | t }}</h1>
   </header>
 
-  <ol class="sals__steps" aria-label="Steps">
+  <ol class="sals__steps" [attr.aria-label]="'Steps' | t">
     @for (s of steps; track s.id) {
-      <li [attr.aria-current]="step() === s.id ? 'step' : null">{{ s.label }}</li>
+      <li [attr.aria-current]="step() === s.id ? 'step' : null">{{ s.label | t }}</li>
     }
   </ol>
 
@@ -14,18 +16,21 @@
     @switch (step()) {
       @case ('pattern') {
         <fieldset class="sals__fieldset">
-          <legend>Which of your patterns?</legend>
+          <legend>{{ 'Which of your patterns?' | t }}</legend>
           @if (patterns() === null) {
-            <p class="sc-muted">Loading your patterns…</p>
+            <p class="sc-muted">{{ 'Loading your patterns…' | t }}</p>
           } @else if (patterns()!.length === 0) {
             <p>
-              You have no patterns yet. <a routerLink="/projects">Create one in a project</a>, then
-              come back.
+              {{ 'You have no patterns yet.' | t }}
+              <a routerLink="/projects">{{ 'Create one in a project' | t }}</a
+              >{{ ', then come back.' | t }}
             </p>
           } @else {
             <p class="sc-muted">
-              Participants see the chart one part at a time; nobody else sees it. Only full stitches
-              are shared, not backstitches.
+              {{
+                'Participants see the chart one part at a time; nobody else sees it. Only full stitches are shared, not backstitches.'
+                  | t
+              }}
             </p>
             <ul class="sals__choices">
               @for (p of patterns(); track p.patternId) {
@@ -40,7 +45,7 @@
                     />
                     {{ p.name }}
                     <span class="sc-muted"
-                      >· {{ typeLabels[p.type] }} · {{ p.width }}×{{ p.height }}</span
+                      >· {{ typeLabels[p.type] | t }} · {{ p.width }}×{{ p.height }}</span
                     >
                   </label>
                 </li>
@@ -51,14 +56,16 @@
       }
       @case ('schedule') {
         <fieldset class="sals__fieldset">
-          <legend>Parts and unlock dates</legend>
+          <legend>{{ 'Parts and unlock dates' | t }}</legend>
           <p class="sc-muted">
-            The chart is cut into bands of rows of equal height, top to bottom, so each part is a
-            piece of fabric you can finish before the next one.
+            {{
+              'The chart is cut into bands of rows of equal height, top to bottom, so each part is a piece of fabric you can finish before the next one.'
+                | t
+            }}
           </p>
           <div class="sc-form-grid">
             <label class="sc-field">
-              <span>Parts</span>
+              <span>{{ 'Parts' | t }}</span>
               <input
                 type="number"
                 name="parts"
@@ -69,7 +76,7 @@
               />
             </label>
             <label class="sc-field">
-              <span>First part unlocks</span>
+              <span>{{ 'First part unlocks' | t }}</span>
               <input
                 type="datetime-local"
                 name="first"
@@ -79,7 +86,7 @@
               />
             </label>
             <label class="sc-field">
-              <span>Days between parts</span>
+              <span>{{ 'Days between parts' | t }}</span>
               <input
                 type="number"
                 name="interval"
@@ -91,17 +98,22 @@
             </label>
           </div>
           <p id="sal-tz" class="sc-muted">
-            Times are in your time zone ({{ timeZone }}); participants see them in theirs.
+            {{
+              'Times are in your time zone ({zone}); participants see them in theirs.'
+                | t: { zone: timeZone }
+            }}
           </p>
           <ol class="sals__parts" data-testid="schedule">
             @for (band of bands(); track $index; let i = $index) {
               <li class="sals__part">
                 <div>
-                  <h3>Part {{ i + 1 }}</h3>
-                  <p class="sc-muted">Rows {{ band.rowStart + 1 }}–{{ band.rowEnd }}</p>
+                  <h3>{{ 'Part {n}' | t: { n: i + 1 } }}</h3>
+                  <p class="sc-muted">
+                    {{ 'Rows {from}–{to}' | t: { from: band.rowStart + 1, to: band.rowEnd } }}
+                  </p>
                 </div>
                 <label class="sc-field">
-                  <span>Unlocks</span>
+                  <span>{{ 'Unlocks' | t }}</span>
                   <input
                     type="datetime-local"
                     [attr.aria-label]="'Part ' + (i + 1) + ' unlocks'"
@@ -116,9 +128,9 @@
       }
       @case ('details') {
         <fieldset class="sals__fieldset">
-          <legend>Details</legend>
+          <legend>{{ 'Details' | t }}</legend>
           <label class="sc-field">
-            <span>Title</span>
+            <span>{{ 'Title' | t }}</span>
             <input
               type="text"
               name="title"
@@ -129,7 +141,7 @@
             />
           </label>
           <label class="sc-field">
-            <span>Description (optional)</span>
+            <span>{{ 'Description (optional)' | t }}</span>
             <textarea
               name="description"
               rows="3"
@@ -139,7 +151,7 @@
             ></textarea>
           </label>
           <label class="sc-field">
-            <span>Show me as (optional; otherwise “Host”)</span>
+            <span>{{ 'Show me as (optional; otherwise “Host”)' | t }}</span>
             <input
               type="text"
               name="credit"
@@ -149,9 +161,19 @@
             />
           </label>
           <p class="sc-muted">
-            {{ pattern()?.name }} in {{ partCount() }} {{ partCount() === 1 ? 'part' : 'parts' }},
-            from {{ isoDates()[0] | date: 'medium' }} to
-            {{ isoDates()[isoDates().length - 1] | date: 'medium' }}.
+            {{
+              (partCount() === 1
+                ? '{name} in {n} part, from {start} to {end}.'
+                : '{name} in {n} parts, from {start} to {end}.'
+              )
+                | t
+                  : {
+                      name: pattern()?.name ?? '',
+                      n: partCount(),
+                      start: (isoDates()[0] | date: 'medium') ?? '',
+                      end: (isoDates()[isoDates().length - 1] | date: 'medium') ?? '',
+                    }
+            }}
           </p>
         </fieldset>
       }
@@ -162,14 +184,16 @@
     }
     <div class="sc-actions">
       @if (step() !== 'pattern') {
-        <sc-button variant="secondary" (pressed)="back()">Back</sc-button>
+        <sc-button variant="secondary" (pressed)="back()">{{ 'Back' | t }}</sc-button>
       }
       @if (step() !== 'details') {
-        <sc-button [disabled]="step() === 'pattern' && !pattern()" (pressed)="next()"
-          >Next</sc-button
-        >
+        <sc-button [disabled]="step() === 'pattern' && !pattern()" (pressed)="next()">{{
+          'Next' | t
+        }}</sc-button>
       } @else {
-        <sc-button [disabled]="busy()" (pressed)="create()">Start stitch-along</sc-button>
+        <sc-button [disabled]="busy()" (pressed)="create()">{{
+          'Start stitch-along' | t
+        }}</sc-button>
       }
     </div>
   </form>

@@ -25,6 +25,8 @@ import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
 
 import { ChallengeSubmitDialogComponent } from './challenge-submit-dialog.component';
 import { CHALLENGE_STATUS_LABELS } from './challenges-list.component';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 export const CHALLENGE_ENTRIES_PAGE_SIZE = 24;
 
@@ -37,6 +39,7 @@ export const CHALLENGE_ENTRIES_PAGE_SIZE = 24;
   selector: 'sc-challenge-detail',
   standalone: true,
   imports: [
+    TranslatePipe,
     DatePipe,
     RouterLink,
     Button,
@@ -62,7 +65,7 @@ export class ChallengeDetailComponent implements OnInit {
   protected readonly previewPalette = previewPalette;
   protected readonly sorts: { value: ChallengeEntrySort; label: string }[] = [
     { value: 'newest', label: 'Newest' },
-    { value: 'most_liked', label: 'Most liked' },
+    { value: 'most_liked', label: translate('Most liked') },
   ];
 
   protected readonly challenge = signal<ChallengeDetail | null>(null);
@@ -120,7 +123,7 @@ export class ChallengeDetailComponent implements OnInit {
 
   async onSubmitted(): Promise<void> {
     this.submitting.set(false);
-    this.notice.set('Your pattern is entered. Good luck!');
+    this.notice.set(translate('Your pattern is entered. Good luck!'));
     await this.load();
   }
 
@@ -128,16 +131,16 @@ export class ChallengeDetailComponent implements OnInit {
     if (!this.confirmer.confirm(`Withdraw “${entry.title}” from this challenge?`)) return;
     try {
       await firstValueFrom(this.api.withdraw(this.id(), entry.id));
-      this.notice.set('Entry withdrawn.');
+      this.notice.set(translate('Entry withdrawn.'));
       await this.load();
     } catch (error) {
-      this.notice.set(apiErrorMessage(error, 'Could not withdraw the entry.'));
+      this.notice.set(apiErrorMessage(error, translate('Could not withdraw the entry.')));
     }
   }
 
   protected crafts(c: ChallengeDetail): string {
     return c.allowedCrafts.length === 0
-      ? 'Any craft'
+      ? translate('Any craft')
       : c.allowedCrafts.map((t) => this.typeLabels[t]).join(', ');
   }
 

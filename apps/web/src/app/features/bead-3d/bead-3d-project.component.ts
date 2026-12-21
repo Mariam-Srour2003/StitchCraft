@@ -28,6 +28,7 @@ import { beadCatalogueFor } from '@app/domain/pattern/pattern-rules';
 import { Bead3dPreview } from '@app/shared/bead-3d/bead-3d-preview';
 import { PatternThumbnail } from '@app/shared/pattern/pattern-thumbnail';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /** Longest side a face photo is decoded at: plenty for a 100-bead piece. */
 const PHOTO_MAX_SIDE = 800;
@@ -41,7 +42,7 @@ const PHOTO_MAX_SIDE = 800;
 @Component({
   selector: 'sc-bead-3d-project',
   standalone: true,
-  imports: [RouterLink, Bead3dPreview, PatternThumbnail, EmptyState],
+  imports: [TranslatePipe, RouterLink, Bead3dPreview, PatternThumbnail, EmptyState],
   templateUrl: './bead-3d-project.component.html',
   styleUrl: './bead-3d.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

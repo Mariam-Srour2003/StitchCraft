@@ -9,12 +9,13 @@ import { AuthStore } from '@app/core/auth/auth.store';
 import { SalsApiService } from '@app/data-access/sals-api.service';
 import { PATTERN_TYPE_LABELS } from '@app/domain/pattern/pattern-rules';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /** Stitch-alongs: everyone's, or the ones the viewer hosts or joined. */
 @Component({
   selector: 'sc-sals-list',
   standalone: true,
-  imports: [DatePipe, RouterLink, EmptyState],
+  imports: [TranslatePipe, DatePipe, RouterLink, EmptyState],
   templateUrl: './sals-list.component.html',
   styleUrl: './sals.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

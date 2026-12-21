@@ -18,6 +18,7 @@ import { apiErrorMessage } from '@app/domain/community/api-error';
 import { PATTERN_TYPE_LABELS } from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
 import { Modal } from '@app/shared/ui/modal/modal';
+import { translate } from '@app/core/i18n/language';
 
 /** Picks one of the viewer's gallery patterns and enters it in a challenge. */
 @Component({
@@ -92,7 +93,7 @@ export class ChallengeSubmitDialogComponent implements OnInit {
       this.patterns.set(list);
       this.selected.set(list.find((p) => p.reason === null)?.patternId ?? null);
     } catch (error) {
-      this.error.set(apiErrorMessage(error, 'Could not load your patterns.'));
+      this.error.set(apiErrorMessage(error, translate('Could not load your patterns.')));
     } finally {
       this.loading.set(false);
     }
@@ -107,7 +108,9 @@ export class ChallengeSubmitDialogComponent implements OnInit {
       const entry = await firstValueFrom(this.api.submit(this.challengeId(), patternId));
       this.submitted.emit(entry);
     } catch (error) {
-      this.error.set(apiErrorMessage(error, 'Could not enter the pattern. Please try again.'));
+      this.error.set(
+        apiErrorMessage(error, translate('Could not enter the pattern. Please try again.')),
+      );
     } finally {
       this.busy.set(false);
     }

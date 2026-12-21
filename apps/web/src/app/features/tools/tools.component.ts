@@ -11,6 +11,7 @@ import {
   threadEstimate,
   timeEstimate,
 } from './calculators';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /** Number inputs bound with ngModel can hand back null/strings while typing. */
 const num = (value: unknown, fallback = 0) => {
@@ -21,7 +22,7 @@ const num = (value: unknown, fallback = 0) => {
 @Component({
   selector: 'sc-tools',
   standalone: true,
-  imports: [FormsModule],
+  imports: [TranslatePipe, FormsModule],
   templateUrl: './tools.component.html',
   styleUrl: './tools.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -19,6 +19,7 @@ import { piecePatternsOf, projectMaterials } from '@app/domain/bead-3d/bead-3d-p
 import { AssemblyDiagramComponent } from '@app/shared/bead-3d/assembly-diagram';
 import { PatternThumbnail } from '@app/shared/pattern/pattern-thumbnail';
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /**
  * Printable assembly guide for a 3D build: what to make (each piece with its
@@ -28,7 +29,7 @@ import { Button } from '@app/shared/ui/button/button';
 @Component({
   selector: 'sc-assembly-guide',
   standalone: true,
-  imports: [RouterLink, AssemblyDiagramComponent, PatternThumbnail, Button],
+  imports: [TranslatePipe, RouterLink, AssemblyDiagramComponent, PatternThumbnail, Button],
   templateUrl: './assembly-guide.component.html',
   styleUrl: './bead-3d.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

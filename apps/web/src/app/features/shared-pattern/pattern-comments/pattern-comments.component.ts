@@ -26,6 +26,8 @@ import { AuthStore } from '@app/core/auth/auth.store';
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { CommunityApiService } from '@app/data-access/community-api.service';
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 export const COMMENTS_PAGE_SIZE = 20;
 
@@ -36,7 +38,7 @@ export const COMMENTS_PAGE_SIZE = 20;
 @Component({
   selector: 'sc-pattern-comments',
   standalone: true,
-  imports: [DatePipe, RouterLink, Button],
+  imports: [TranslatePipe, DatePipe, RouterLink, Button],
   templateUrl: './pattern-comments.component.html',
   styleUrl: './pattern-comments.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -127,7 +129,9 @@ export class PatternCommentsComponent {
       this.items.update((items) => [comment, ...items]);
       this.draft.set('');
     } catch (error) {
-      this.formError.set(this.messageFor(error, 'Could not post your comment. Please try again.'));
+      this.formError.set(
+        this.messageFor(error, translate('Could not post your comment. Please try again.')),
+      );
     } finally {
       this.posting.set(false);
     }
@@ -154,21 +158,21 @@ export class PatternCommentsComponent {
       this.replace(updated);
       this.editingId.set(null);
     } catch (error) {
-      this.editError.set(this.messageFor(error, 'Could not save your changes.'));
+      this.editError.set(this.messageFor(error, translate('Could not save your changes.')));
     }
   }
 
   async remove(comment: PublicComment): Promise<void> {
     const question = comment.mine
-      ? 'Delete your comment?'
+      ? translate('Delete your comment?')
       : `Delete this comment by ${comment.authorName}?`;
     if (!this.confirmer.confirm(question)) return;
     try {
       await firstValueFrom(this.api.deleteComment(comment.id));
       this.items.update((items) => items.filter((c) => c.id !== comment.id));
-      this.notice.set('Comment deleted.');
+      this.notice.set(translate('Comment deleted.'));
     } catch (error) {
-      this.notice.set(this.messageFor(error, 'Could not delete the comment.'));
+      this.notice.set(this.messageFor(error, translate('Could not delete the comment.')));
     }
   }
 
@@ -180,13 +184,13 @@ export class PatternCommentsComponent {
       if (result.hiddenPendingReview) {
         this.items.update((items) => items.filter((c) => c.id !== comment.id));
       }
-      this.notice.set('Thanks — the moderators will take a look.');
+      this.notice.set(translate('Thanks — the moderators will take a look.'));
     } catch (error) {
       const status = (error as { status?: number } | null)?.status;
       this.notice.set(
         status === 409
-          ? 'You have already reported this comment.'
-          : 'Could not send the report. Please try again.',
+          ? translate('You have already reported this comment.')
+          : translate('Could not send the report. Please try again.'),
       );
     } finally {
       this.reportingId.set(null);
@@ -203,7 +207,8 @@ export class PatternCommentsComponent {
 
   private messageFor(error: unknown, fallback: string): string {
     const http = error as { status?: number; error?: { message?: unknown } } | null;
-    if (http?.status === 429) return 'You are commenting too fast. Wait a minute and try again.';
+    if (http?.status === 429)
+      return translate('You are commenting too fast. Wait a minute and try again.');
     const message = http?.error?.message;
     return (http?.status === 400 || http?.status === 403) && typeof message === 'string'
       ? message
