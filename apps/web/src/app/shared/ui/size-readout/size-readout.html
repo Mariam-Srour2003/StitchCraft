@@ -1,32 +1,35 @@
 <div class="sc-size-readout">
-  <span class="sc-size-readout__grid">{{ width() }} × {{ height() }} {{ noun() }}</span>
+  <span class="sc-size-readout__grid">{{ width() }} × {{ height() }} {{ noun() | t }}</span>
   @if (size(); as s) {
   <span class="sc-size-readout__physical">
     {{ s.inches.width | number: '1.1-1' }}" × {{ s.inches.height | number: '1.1-1' }}" ({{
-    s.cm.width | number: '1.1-1' }} × {{ s.cm.height | number: '1.1-1' }} cm) at {{ unitLabel() }}
+    s.cm.width | number: '1.1-1' }} × {{ s.cm.height | number: '1.1-1' }} cm) {{ 'at {gauge}' | t: {
+    gauge: unitLabel() } }}
   </span>
   } @if (canvasSheets(); as cs) {
   <span class="sc-size-readout__canvas" data-testid="canvas-sheets">
-    @if (cs.total === 1) { Fits on one {{ cs.widthIn }}" × {{ cs.heightIn }}" sheet } @else { {{
-    cs.total }} sheets of {{ cs.widthIn }}" × {{ cs.heightIn }}" ({{ cs.across }} × {{ cs.down }}),
-    stitched in pieces and joined }
+    @if (cs.total === 1) { {{ 'Fits on one {w}" × {h}" sheet' | t: { w: cs.widthIn, h: cs.heightIn }
+    }} } @else { {{ '{n} sheets of {w}" × {h}" ({across} × {down}), stitched in pieces and joined' |
+    t: { n: cs.total, w: cs.widthIn, h: cs.heightIn, across: cs.across, down: cs.down } }} }
   </span>
   } @if (canvasFinishing(); as note) {
-  <span class="sc-size-readout__canvas">{{ note }}</span>
+  <span class="sc-size-readout__canvas">{{ note | t }}</span>
   } @if (canvas(); as c) { @if (c.marginInches > 0) {
   <span class="sc-size-readout__canvas">
-    Canvas with {{ c.marginInches }}" margin: {{ c.inches.width | number: '1.1-1' }}" × {{
-    c.inches.height | number: '1.1-1' }}" ({{ c.cm.width | number: '1.1-1' }} × {{ c.cm.height |
-    number: '1.1-1' }} cm)
+    {{ 'Canvas with {margin}" margin: {w}" × {h}" ({wcm} × {hcm} cm)' | t: { margin: c.marginInches,
+    w: (c.inches.width | number: '1.1-1') ?? '', h: (c.inches.height | number: '1.1-1') ?? '', wcm:
+    (c.cm.width | number: '1.1-1') ?? '', hcm: (c.cm.height | number: '1.1-1') ?? '' } }}
   </span>
   } } @if (shapedBoard(); as sb) {
   <span class="sc-size-readout__boards">
-    1 {{ sb.shape }} board, {{ sb.across }} pegs across ({{ sb.pegs }} pegs)
+    {{ '1 {shape} board, {across} pegs across ({pegs} pegs)' | t: { shape: sb.shape | t, across:
+    sb.across, pegs: sb.pegs } }}
   </span>
   } @if (boards(); as b) {
   <span class="sc-size-readout__boards">
-    {{ b.across }} × {{ b.down }} {{ b.total === 1 ? boardWords().one : boardWords().many }} of {{
-    boardPegs() }} × {{ boardPegs() }} {{ boardWords().piece }}
+    {{ '{across} × {down} {boards} of {pegs} × {pegs} {pieces}' | t: { across: b.across, down:
+    b.down, boards: (b.total === 1 ? boardWords().one : boardWords().many) | t, pegs: boardPegs(),
+    pieces: boardWords().piece | t } }}
   </span>
   }
 </div>

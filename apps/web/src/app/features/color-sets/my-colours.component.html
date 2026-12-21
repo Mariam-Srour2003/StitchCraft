@@ -178,7 +178,7 @@
   }
 
   @if (importDraft(); as imp) {
-    <sc-modal heading="Import colours" (closed)="closeImport()">
+    <sc-modal [heading]="'Import colours' | t" (closed)="closeImport()">
       <form
         class="my-colours-page__form"
         (submit)="$event.preventDefault(); runImport()"

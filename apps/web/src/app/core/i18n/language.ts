@@ -1,7 +1,5 @@
 import { readJson, writeJson } from '@app/core/browser/browser-storage';
 
-import { AR } from './ar';
-
 /** The languages Hobbygrid speaks. English text is the key; others translate it. */
 export type Language = 'en' | 'ar';
 
@@ -11,10 +9,19 @@ export const LANGUAGES: readonly { value: Language; label: string; dir: 'ltr' | 
 ];
 
 const STORAGE_KEY = 'hobbygrid.language';
-const DICTIONARIES: Readonly<Record<Language, Readonly<Record<string, string>> | null>> = {
-  en: null,
-  ar: AR,
-};
+type Dictionary = Readonly<Record<string, string>>;
+
+/**
+ * Loaded dictionaries. English needs none; Arabic is fetched by
+ * `loadLanguage()` before the app starts, so people reading English never
+ * download it.
+ */
+const dictionaries: Partial<Record<Language, Dictionary>> = {};
+
+/** Makes a dictionary available (tests register Arabic up front). */
+export function registerDictionary(language: Language, dictionary: Dictionary): void {
+  dictionaries[language] = dictionary;
+}
 
 /** The saved choice, else the browser's first language when we speak it, else English. */
 export function initialLanguage(
@@ -26,6 +33,30 @@ export function initialLanguage(
 }
 
 let current: Language = initialLanguage();
+
+/**
+ * Fetches the current language's dictionary; call before bootstrapping.
+ * If it can't be fetched (offline with an old cache, say), text stays English.
+ */
+export async function loadLanguage(
+  load: (language: Language) => Promise<Dictionary> = loadDictionary,
+): Promise<void> {
+  if (current === 'en' || dictionaries[current]) return;
+  try {
+    dictionaries[current] = await load(current);
+  } catch {
+    // English fallback: every key is its own English text.
+  }
+}
+
+async function loadDictionary(language: Language): Promise<Dictionary> {
+  switch (language) {
+    case 'ar':
+      return (await import('./ar')).AR;
+    default:
+      return {};
+  }
+}
 
 export function currentLanguage(): Language {
   return current;
@@ -63,7 +94,7 @@ export function switchLanguage(
  * filled from `params`.
  */
 export function translate(text: string, params?: Readonly<Record<string, unknown>>): string {
-  const dictionary = DICTIONARIES[current];
+  const dictionary = dictionaries[current];
   // Templates may wrap a long string over lines: line breaks count as one space.
   const key = text.includes('\n') ? text.replace(/\s*\n\s*/g, ' ') : text;
   const translated = dictionary?.[key] ?? key;

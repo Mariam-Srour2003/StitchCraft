@@ -8,7 +8,12 @@
   <div class="sc-modal" role="dialog" aria-modal="true" [attr.aria-labelledby]="'sc-modal-heading'">
     <header class="sc-modal__header">
       <h2 id="sc-modal-heading" class="sc-modal__heading">{{ heading() }}</h2>
-      <button type="button" class="sc-modal__close" aria-label="Close dialog" (click)="close()">
+      <button
+        type="button"
+        class="sc-modal__close"
+        [attr.aria-label]="'Close dialog' | t"
+        (click)="close()"
+      >
         ✕
       </button>
     </header>

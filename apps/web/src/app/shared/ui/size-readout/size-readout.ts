@@ -14,11 +14,12 @@ import { CellLattice, latticeCellCount, PatternType, SQUARE_LATTICE } from '@hob
 import { cellNoun } from '@app/domain/pattern/pattern-rules';
 
 import { computeCanvasSize, computeFinishedSize } from './size-math';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 @Component({
   selector: 'sc-size-readout',
   standalone: true,
-  imports: [DecimalPipe],
+  imports: [TranslatePipe, DecimalPipe],
   templateUrl: './size-readout.html',
   styleUrl: './size-readout.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

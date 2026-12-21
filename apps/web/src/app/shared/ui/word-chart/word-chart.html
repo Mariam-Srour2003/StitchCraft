@@ -1,8 +1,8 @@
-<section class="sc-word-chart" aria-label="Word chart">
+<section class="sc-word-chart" [attr.aria-label]="'Word chart' | t">
   @if (offset() === 'columns') {
   <p class="sc-word-chart__intro">{{ peyoteIntro() }}</p>
   @if (turnNotes().length > 0) {
-  <ul class="sc-word-chart__turns" aria-label="Odd-count turns">
+  <ul class="sc-word-chart__turns" [attr.aria-label]="'Odd-count turns' | t">
     @for (note of turnNotes(); track $index) {
     <li>{{ note }}</li>
     }
@@ -11,8 +11,8 @@
   <p class="sc-word-chart__intro">{{ loomIntro() }}</p>
   } @else {
   <p class="sc-word-chart__intro">
-    Brick stitch, from the top of the chart: row 1 is the ladder row, then work each row back the
-    other way.
+    {{ 'Brick stitch, from the top of the chart: row 1 is the ladder row, then work each row back
+    the other way.' | t }}
   </p>
   }
   <ul class="sc-word-chart__key">

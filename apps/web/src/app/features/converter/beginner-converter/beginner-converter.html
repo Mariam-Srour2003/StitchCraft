@@ -56,7 +56,7 @@
     <img class="guided__photo" [src]="url" [alt]="'The photo you picked' | t" />
     }
     <sc-file-drop
-      hint="A photo from your computer or phone: JPG, PNG or WebP"
+      [hint]="'A photo from your computer or phone: JPG, PNG or WebP' | t"
       (filesSelected)="onFilesSelected($event)"
     />
     @if (photoError()) {

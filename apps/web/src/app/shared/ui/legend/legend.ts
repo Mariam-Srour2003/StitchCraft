@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { catalogueLabel, PaletteEntry } from '@hobbygrid/types';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 export interface LegendRow {
   entry: PaletteEntry;
@@ -17,6 +18,7 @@ export interface LegendRow {
 }
 
 @Component({
+  imports: [TranslatePipe],
   selector: 'sc-legend',
   standalone: true,
   templateUrl: './legend.html',

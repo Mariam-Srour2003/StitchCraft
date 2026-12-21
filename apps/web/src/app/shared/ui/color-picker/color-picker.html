@@ -5,16 +5,16 @@
     [ngModel]="hex()"
     (ngModelChange)="hex.set($event)"
     name="hex"
-    aria-label="Custom color"
+    [attr.aria-label]="'Custom color' | t"
   />
   <input
     type="text"
     class="sc-color-picker__label"
-    placeholder="Label (optional)"
+    [attr.placeholder]="'Label (optional)' | t"
     [ngModel]="label()"
     (ngModelChange)="label.set($event)"
     name="label"
-    aria-label="Color label"
+    [attr.aria-label]="'Color label' | t"
   />
-  <sc-button type="submit">Add to palette</sc-button>
+  <sc-button type="submit">{{ 'Add to palette' | t }}</sc-button>
 </form>

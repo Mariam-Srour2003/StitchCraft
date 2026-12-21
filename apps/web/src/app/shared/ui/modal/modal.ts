@@ -7,8 +7,10 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 @Component({
+  imports: [TranslatePipe],
   selector: 'sc-modal',
   standalone: true,
   templateUrl: './modal.html',

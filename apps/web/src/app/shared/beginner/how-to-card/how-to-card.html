@@ -6,7 +6,7 @@
     [attr.aria-level]="headingLevel()"
     [id]="headingId()"
   >
-    How to make it: {{ profile().label.toLowerCase() }}
+    {{ 'How to make it: {craft}' | t: { craft: (profile().label | t).toLowerCase() } }}
   </div>
   <ol class="sc-how-to__steps">
     @for (step of howTo.steps; track $index) {
@@ -16,7 +16,7 @@
   @if (howTo.safety) {
   <p class="sc-how-to__safety">
     <span class="sc-how-to__safety-icon" aria-hidden="true">!</span>
-    <span><strong>Safety:</strong> {{ howTo.safety }}</span>
+    <span><strong>{{ 'Safety:' | t }}</strong> {{ howTo.safety }}</span>
   </p>
   }
 </section>

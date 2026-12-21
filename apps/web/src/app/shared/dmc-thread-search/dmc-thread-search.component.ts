@@ -22,6 +22,7 @@ import {
 import { DmcColor } from '@hobbygrid/types';
 
 import { PalettesApiService } from '@app/data-access/palettes-api.service';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 export const DMC_SEARCH_DEBOUNCE_MS = 250;
 const RESULT_LIMIT = 24;
@@ -34,6 +35,7 @@ const RESULT_LIMIT = 24;
  * earlier query can never overwrite results for what's typed now.
  */
 @Component({
+  imports: [TranslatePipe],
   selector: 'sc-dmc-thread-search',
   standalone: true,
   templateUrl: './dmc-thread-search.component.html',

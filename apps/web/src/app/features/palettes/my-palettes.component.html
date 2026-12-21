@@ -28,7 +28,7 @@
   }
 
   @if (creating()) {
-    <sc-modal heading="New palette" (closed)="closeCreate()">
+    <sc-modal [heading]="'New palette' | t" (closed)="closeCreate()">
       <div class="my-palettes-page__form">
         <label>
           {{ 'Name' | t }}

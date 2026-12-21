@@ -11,7 +11,7 @@
   (dragover)="onDragOver($event)"
   (dragleave)="onDragLeave()"
 >
-  <p class="sc-file-drop__title">Drop an image here, or click to browse</p>
+  <p class="sc-file-drop__title">{{ 'Drop an image here, or click to browse' | t }}</p>
   <p class="sc-file-drop__hint">{{ hint() }}</p>
   <input
     #fileInput
