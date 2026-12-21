@@ -21,11 +21,15 @@ import {
   mosaicSizeLabel,
   MOSAIC_MATERIALS,
   MOSAIC_TILE_SIZES_MM,
+  OxsError,
+  type OxsChart,
   QUILT_SQUARE_SIZES_IN,
+  readOxs,
 } from '@hobbygrid/color';
 import {
   BeadStitch,
   BoardShape,
+  encodeGrid,
   GroutColor,
   GROUT_COLOR_VALUES,
   KnitMethod,
@@ -35,7 +39,9 @@ import {
   MosaicMaterial,
 } from '@hobbygrid/types';
 
+import { translate, translateLocalized } from '@app/core/i18n/language';
 import { SettingsStore } from '@app/core/settings/settings.store';
+import { paletteFromOxs, skippedCount } from '@app/domain/pattern/oxs-import';
 import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import { ProjectsApiService } from '@app/data-access/projects-api.service';
 import {
@@ -104,6 +110,9 @@ export class ProjectsListComponent {
   protected readonly expandedProjectId = signal<string | null>(null);
   protected readonly patternsByProject = signal<Record<string, Pattern[]>>({});
   protected readonly newPatternProjectId = signal<string | null>(null);
+  protected readonly importing = signal(false);
+  protected readonly importMessage = signal<string | null>(null);
+  protected readonly importedPatternId = signal<string | null>(null);
   protected readonly newPatternForm = new FormGroup({
     name: new FormControl('New pattern', { nonNullable: true, validators: [Validators.required] }),
     type: new FormControl<PatternType>('cross_stitch', { nonNullable: true }),
@@ -317,6 +326,72 @@ export class ProjectsListComponent {
 
   closeNewPattern(): void {
     this.newPatternProjectId.set(null);
+    this.importMessage.set(null);
+    this.importedPatternId.set(null);
+  }
+
+  /**
+   * Opens an Open Cross Stitch file as a new cross-stitch pattern in the
+   * chosen project. Stitches Hobbygrid can't hold yet (part stitches, knots,
+   * beads) are counted and the count is shown before the pattern opens.
+   */
+  async importChart(input: HTMLInputElement): Promise<void> {
+    const projectId = this.newPatternProjectId();
+    const file = input.files?.[0];
+    input.value = '';
+    if (!projectId || !file) return;
+    this.importing.set(true);
+    this.importMessage.set(null);
+    this.importedPatternId.set(null);
+    try {
+      let chart: OxsChart;
+      try {
+        chart = readOxs(await file.text());
+      } catch (error) {
+        this.importMessage.set(
+          error instanceof OxsError
+            ? translateLocalized(error.text)
+            : translate("That file couldn't be read as a chart."),
+        );
+        return;
+      }
+      const name = chart.title || file.name.replace(/\.[^.]+$/, '') || translate('Imported chart');
+      const meta = sizingMeta('cross_stitch', {
+        fabricCount: chart.stitchesPerInch ?? this.settings.fabricCount(),
+        drillSizeMm: this.settings.drillSizeMm(),
+      });
+      const pattern = await firstValueFrom(
+        this.patternsApi.create({
+          projectId,
+          name,
+          type: 'cross_stitch',
+          width: chart.width,
+          height: chart.height,
+          palette: paletteFromOxs(chart),
+          meta: chart.backstitches.length ? { ...meta, backstitches: chart.backstitches } : meta,
+        }),
+      );
+      await firstValueFrom(this.patternsApi.update(pattern.id, { grid: encodeGrid(chart.grid) }));
+      const skipped = skippedCount(chart);
+      if (skipped === 0) {
+        this.closeNewPattern();
+        await this.router.navigate(['/editor', pattern.id]);
+        return;
+      }
+      this.importedPatternId.set(pattern.id);
+      this.importMessage.set(
+        translate(
+          skipped === 1
+            ? 'Imported. {n} item (a part stitch, knot, bead or off-grid backstitch) has no place in a Hobbygrid chart yet and was left out.'
+            : 'Imported. {n} items (part stitches, knots, beads or off-grid backstitches) have no place in a Hobbygrid chart yet and were left out.',
+          { n: skipped },
+        ),
+      );
+    } catch {
+      this.importMessage.set(translate('Could not create the pattern. Please try again.'));
+    } finally {
+      this.importing.set(false);
+    }
   }
 
   async createPattern(): Promise<void> {
