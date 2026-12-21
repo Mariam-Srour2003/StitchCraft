@@ -99,13 +99,24 @@ def prepare_image(data: bytes) -> tuple[str, str]:
     return base64.standard_b64encode(buffer.getvalue()).decode("ascii"), "image/jpeg"
 
 
-def settings_text(target_type: str, width: int, height: int, color_count: int) -> str:
+# Languages the app speaks besides English, as the model should be told to write.
+LANGUAGE_NAMES = {"ar": "Arabic"}
+
+
+def settings_text(
+    target_type: str, width: int, height: int, color_count: int, language: str = "en"
+) -> str:
     craft = CRAFT_NAMES.get(target_type, "a stitch pattern")
     unit = "drills" if target_type == "diamond" else "cells" if target_type == "color_by_number" else "stitches"
-    return (
+    text = (
         f"This photo will become {craft}: {width} {unit} wide by {height} {unit} tall, "
         f"using {color_count} colours. How well will it work, and what would make it better?"
     )
+    name = LANGUAGE_NAMES.get(language)
+    if name:
+        # The reader uses the app in this language; the JSON keys and verdict stay as specified.
+        text += f" Write the subject, summary, keep, lose and tips in {name}."
+    return text
 
 
 def advise(
@@ -115,6 +126,7 @@ def advise(
     width: int,
     height: int,
     color_count: int,
+    language: str = "en",
 ) -> VisionAdvice:
     image_b64, media_type = prepare_image(data)
     response = client.beta.messages.create(
@@ -137,7 +149,7 @@ def advise(
                         "type": "image",
                         "source": {"type": "base64", "media_type": media_type, "data": image_b64},
                     },
-                    {"type": "text", "text": settings_text(target_type, width, height, color_count)},
+                    {"type": "text", "text": settings_text(target_type, width, height, color_count, language)},
                 ],
             }
         ],

@@ -136,6 +136,27 @@ describe('HttpAiProvider', () => {
       expect(form.get('target_type')).toBe('cross_stitch');
       expect(form.get('width')).toBe('60');
       expect(form.get('color_count')).toBe('24');
+      // English is the service's default, so it is not sent.
+      expect(form.get('language')).toBeNull();
+    });
+
+    it("asks for the advice in the reader's language", async () => {
+      const fetchMock = jest.fn().mockResolvedValue(
+        json(200, {
+          subject: 'قطة',
+          verdict: 'good',
+          summary: 's',
+          keep: [],
+          lose: [],
+          tips: [],
+        }),
+      );
+      global.fetch = fetchMock as unknown as typeof fetch;
+      await makeProvider('http://ai:8000').visionAdvice(Buffer.from('img'), {
+        ...params,
+        language: 'ar',
+      });
+      expect((fetchMock.mock.calls[0][1].body as FormData).get('language')).toBe('ar');
     });
 
     it("passes the service's own message and status on, mapping server errors to 502", async () => {

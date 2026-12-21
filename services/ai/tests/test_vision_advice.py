@@ -111,6 +111,20 @@ def test_model_can_be_overridden(api, monkeypatch):
     assert messages.calls[0]["model"] == "claude-sonnet-5-5"
 
 
+def test_asks_for_the_readers_language():
+    english = vision_advice.settings_text("cross_stitch", 60, 45, 24)
+    arabic = vision_advice.settings_text("cross_stitch", 60, 45, 24, "ar")
+    assert "Arabic" not in english
+    assert arabic.startswith(english) and "in Arabic" in arabic
+
+
+def test_language_reaches_the_prompt(api):
+    test_client, messages = api
+    post(test_client, form={**FORM, "language": "ar"})
+    _, text = messages.calls[0]["messages"][0]["content"]
+    assert "in Arabic" in text["text"]
+
+
 def test_names_the_craft_and_unit():
     text = vision_advice.settings_text("diamond", 80, 100, 30)
     assert "diamond painting" in text and "80 drills wide" in text

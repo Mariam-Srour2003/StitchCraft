@@ -105,7 +105,7 @@ import {
 } from '@app/domain/pattern/pattern-rules';
 import { PatternThumbnail } from '@app/shared/pattern/pattern-thumbnail';
 import { Button } from '@app/shared/ui/button/button';
-import { translate, translateOptions } from '@app/core/i18n/language';
+import { currentLanguage, translate, translateOptions } from '@app/core/i18n/language';
 import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 import { FileDrop } from '@app/shared/ui/file-drop/file-drop';
 import { IconButton } from '@app/shared/ui/icon-button/icon-button';
@@ -1064,11 +1064,12 @@ export class ConverterComponent {
       photo = await this.photoForUpload();
     } catch {
       this.visionState.set('error');
-      this.visionError.set('Could not prepare the photo.');
+      this.visionError.set(translate('Could not prepare the photo.'));
       return;
     }
     this.conversionsApi
-      .visionAdvice(photo, params)
+      // The AI writes its second opinion in the reader's language.
+      .visionAdvice(photo, { ...params, language: currentLanguage() })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (advice) => {
@@ -1082,7 +1083,7 @@ export class ConverterComponent {
           const message =
             error instanceof HttpErrorResponse && typeof error.error?.message === 'string'
               ? error.error.message
-              : 'The AI could not look at this photo right now.';
+              : translate('The AI could not look at this photo right now.');
           this.visionError.set(message);
           this.visionState.set('error');
         },

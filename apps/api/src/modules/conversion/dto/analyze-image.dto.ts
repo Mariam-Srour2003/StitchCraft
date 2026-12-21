@@ -21,6 +21,11 @@ export class AnalyzeImageDto {
   @IsIn(PATTERN_TYPE_VALUES)
   targetType!: PatternType;
 
+  /** Language the AI second opinion is written in. */
+  @IsOptional()
+  @IsIn(['en', 'ar'])
+  language?: 'en' | 'ar';
+
   @Type(() => Number)
   @IsInt()
   @Min(1)

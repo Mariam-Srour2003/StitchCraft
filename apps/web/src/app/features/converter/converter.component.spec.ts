@@ -808,6 +808,7 @@ describe('ConverterComponent', () => {
         enhance: false,
         cleanup: true,
         dither: 'none',
+        language: 'en',
       });
       const text = fixture.nativeElement.textContent;
       expect(text).toContain('a woman in a spacesuit');

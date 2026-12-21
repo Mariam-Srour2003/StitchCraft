@@ -101,6 +101,8 @@ export interface ImageAnalysis {
 
 export interface AnalyzeImageParams {
   targetType: PatternType;
+  /** Language for text an AI writes (the second opinion); English when absent. */
+  language?: 'en' | 'ar';
   width: number;
   height: number;
   colorCount: number;

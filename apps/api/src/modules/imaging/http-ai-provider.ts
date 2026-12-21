@@ -112,6 +112,7 @@ export class HttpAiProvider implements AiProvider {
     form.append('width', String(params.width));
     form.append('height', String(params.height));
     form.append('color_count', String(params.colorCount));
+    if (params.language && params.language !== 'en') form.append('language', params.language);
 
     let response: Response;
     try {
