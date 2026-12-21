@@ -1,154 +1,212 @@
 <div class="sc-page sc-page--narrow help">
   <header>
-    <h1>Help &amp; guide</h1>
-    <p class="sc-page__lede">Everything you need to go from an idea to a finished piece.</p>
+    <h1>{{ 'Help & guide' | t }}</h1>
+    <p class="sc-page__lede">
+      {{ 'Everything you need to go from an idea to a finished piece.' | t }}
+    </p>
   </header>
 
-  <nav class="sc-card" aria-label="On this page">
+  <nav class="sc-card" [attr.aria-label]="'On this page' | t">
     <ul class="help__toc">
-      <li><a href="#getting-started">Getting started</a></li>
-      <li><a href="#crafts">Crafts</a></li>
-      <li><a href="#backstitch">Backstitch</a></li>
-      <li><a href="#partial-stitches">Half and quarter stitches</a></li>
-      <li><a href="#photos">Converting photos</a></li>
-      <li><a href="#stitching">Stitching mode</a></li>
-      <li><a href="#glossary">Glossary</a></li>
-      <li><a href="#faq">FAQ</a></li>
-      <li><a href="#shortcuts">Keyboard shortcuts</a></li>
+      <li>
+        <a href="#getting-started">{{ 'Getting started' | t }}</a>
+      </li>
+      <li>
+        <a href="#crafts">{{ 'Crafts' | t }}</a>
+      </li>
+      <li>
+        <a href="#backstitch">{{ 'Backstitch' | t }}</a>
+      </li>
+      <li>
+        <a href="#partial-stitches">{{ 'Half and quarter stitches' | t }}</a>
+      </li>
+      <li>
+        <a href="#photos">{{ 'Converting photos' | t }}</a>
+      </li>
+      <li>
+        <a href="#stitching">{{ 'Stitching mode' | t }}</a>
+      </li>
+      <li>
+        <a href="#glossary">{{ 'Glossary' | t }}</a>
+      </li>
+      <li>
+        <a href="#faq">{{ 'FAQ' | t }}</a>
+      </li>
+      <li>
+        <a href="#shortcuts">{{ 'Keyboard shortcuts' | t }}</a>
+      </li>
     </ul>
   </nav>
 
   <section id="getting-started" class="help__section">
-    <h2>Getting started</h2>
+    <h2>{{ 'Getting started' | t }}</h2>
     <ol class="help__steps">
       <li>
-        <strong>Create a project</strong> on the <a routerLink="/projects">Projects</a> page. A
-        project groups related patterns, like "Christmas gifts".
+        <strong>{{ 'Create a project' | t }}</strong> {{ 'on the' | t }}
+        <a routerLink="/projects">{{ 'Projects' | t }}</a>
+        {{ 'page. A project groups related patterns, like "Christmas gifts".' | t }}
       </li>
       <li>
-        <strong>Start a pattern</strong>: blank, from a <a routerLink="/templates">template</a>, or
-        by converting a photo.
+        <strong>{{ 'Start a pattern' | t }}</strong
+        >{{ ': blank, from a' | t }} <a routerLink="/templates">{{ 'template' | t }}</a
+        >{{ ', or by converting a photo.' | t }}
       </li>
       <li>
-        <strong>Draw</strong> with Paint, Fill, shapes and lettering. Add DMC threads from the
-        palette search.
+        <strong>{{ 'Draw' | t }}</strong>
+        {{ 'with Paint, Fill, shapes and lettering. Add DMC threads from the palette search.' | t }}
       </li>
       <li>
-        <strong>Check materials</strong>: the legend shows stitches and skeins per color. Add what
-        you own to <a routerLink="/threads">My stash</a>, then see what to buy on the
-        <a routerLink="/shopping">Shopping list</a>.
+        <strong>{{ 'Check materials' | t }}</strong
+        >{{ ': the legend shows stitches and skeins per color. Add what you own to' | t }}
+        <a routerLink="/threads">{{ 'My stash' | t }}</a
+        >{{ ', then see what to buy on the' | t }}
+        <a routerLink="/shopping">{{ 'Shopping list' | t }}</a
+        >.
       </li>
-      <li><strong>Export</strong> a printable PDF chart, or open the pattern view and print it.</li>
       <li>
-        <strong>Stitch</strong>: switch the editor to Stitch mode and tick off squares as you go.
+        <strong>{{ 'Export' | t }}</strong>
+        {{ 'a printable PDF chart, or open the pattern view and print it.' | t }}
+      </li>
+      <li>
+        <strong>{{ 'Stitch' | t }}</strong
+        >{{ ': switch the editor to Stitch mode and tick off squares as you go.' | t }}
       </li>
     </ol>
   </section>
 
   <section id="crafts" class="help__section">
-    <h2>Crafts</h2>
+    <h2>{{ 'Crafts' | t }}</h2>
     <div class="sc-card">
-      <h3>Cross-stitch</h3>
+      <h3>{{ 'Cross-stitch' | t }}</h3>
       <p>
-        Each square on the chart is one X on the fabric. Work one color at a time, finishing a row
-        of half stitches before crossing back. Use Highlight in the editor or legend to see where a
-        color goes.
+        {{
+          'Each square on the chart is one X on the fabric. Work one color at a time, finishing a row of half stitches before crossing back. Use Highlight in the editor or legend to see where a color goes.'
+            | t
+        }}
       </p>
     </div>
     <div class="sc-card">
-      <h3>Diamond painting</h3>
+      <h3>{{ 'Diamond painting' | t }}</h3>
       <p>
-        Each square is one drill. Peel back a small part of the film, pour the drills for one color
-        in a tray, and press them onto the matching symbols. Use the Diamond view to preview the
-        look.
+        {{
+          'Each square is one drill. Peel back a small part of the film, pour the drills for one color in a tray, and press them onto the matching symbols. Use the Diamond view to preview the look.'
+            | t
+        }}
       </p>
     </div>
     <div class="sc-card">
-      <h3>Paint by number</h3>
+      <h3>{{ 'Paint by number' | t }}</h3>
       <p>
-        The Paint # view outlines each region and numbers it once. Paint the smallest regions and
-        lightest colors first. Mark regions as painted in Stitch mode to see your progress fill in.
+        {{
+          'The Paint # view outlines each region and numbers it once. Paint the smallest regions and lightest colors first. Mark regions as painted in Stitch mode to see your progress fill in.'
+            | t
+        }}
       </p>
     </div>
   </section>
 
   <section id="backstitch" class="help__section">
-    <h2>Backstitch</h2>
+    <h2>{{ 'Backstitch' | t }}</h2>
     <p>
-      Backstitch lines outline shapes and add fine detail like lettering, whiskers or stems. In the
-      editor pick <em>Backstitch</em> (or press <kbd>J</kbd>), choose a thread color, and drag from
-      one grid corner to another. Lines snap to corners and can run along cell edges or diagonally.
-      Drawing over an existing line in a new color recolors it; <em>Remove line</em> deletes the
-      line you click. Backstitch thread is added to that color's skein count, and lines appear on
-      the printed chart.
+      {{
+        'Backstitch lines outline shapes and add fine detail like lettering, whiskers or stems. In the editor pick'
+          | t
+      }}
+      <em>{{ 'Backstitch' | t }}</em> {{ '(or press' | t }} <kbd>J</kbd
+      >{{
+        '), choose a thread color, and drag from one grid corner to another. Lines snap to corners and can run along cell edges or diagonally. Drawing over an existing line in a new color recolors it;'
+          | t
+      }}
+      <em>{{ 'Remove line' | t }}</em>
+      {{
+        "deletes the line you click. Backstitch thread is added to that color's skein count, and lines appear on the printed chart."
+          | t
+      }}
     </p>
   </section>
 
   <section id="partial-stitches" class="help__section">
-    <h2>Half and quarter stitches</h2>
+    <h2>{{ 'Half and quarter stitches' | t }}</h2>
     <p>
-      Partial stitches smooth curves and add detail smaller than a square (cross-stitch patterns
-      only). Pick <em>Half</em> (<kbd>D</kbd>) and click near a corner of a square: the stitch runs
-      along the diagonal through that corner. Pick <em>Quarter</em> (<kbd>Q</kbd>) and click a
-      quarter of a square: the stitch runs from that corner to the centre. A half plus a quarter on
-      the other diagonal makes a three-quarter stitch, and up to four quarters in different colors
-      can share a square. Clicking the same stitch again removes it; painting or erasing the square
-      replaces them. Their thread is counted in the skeins (a half stitch as half a cross, a quarter
-      as a quarter), and they appear on the printed chart.
+      {{
+        'Partial stitches smooth curves and add detail smaller than a square (cross-stitch patterns only). Pick'
+          | t
+      }}
+      <em>{{ 'Half' | t }}</em> (<kbd>D</kbd
+      >{{
+        ') and click near a corner of a square: the stitch runs along the diagonal through that corner. Pick'
+          | t
+      }}
+      <em>{{ 'Quarter' | t }}</em> (<kbd>Q</kbd
+      >{{
+        ') and click a quarter of a square: the stitch runs from that corner to the centre. A half plus a quarter on the other diagonal makes a three-quarter stitch, and up to four quarters in different colors can share a square. Clicking the same stitch again removes it; painting or erasing the square replaces them. Their thread is counted in the skeins (a half stitch as half a cross, a quarter as a quarter), and they appear on the printed chart.'
+          | t
+      }}
     </p>
   </section>
 
   <section id="photos" class="help__section">
-    <h2>Converting photos</h2>
+    <h2>{{ 'Converting photos' | t }}</h2>
     <p>
-      In a project, choose <em>Convert image</em>. Before converting you can rotate, flip, crop
-      (free or a fixed shape), and adjust brightness, contrast and saturation. The
-      <em>photo check</em> looks at the photo with your settings and tells you how well it will
-      stitch: whether faces will be big enough to recognise (aim for about 30 stitches tall - people
-      far away in a photo turn into a blur), whether the photo is blurry, dark, flat or stretched,
-      and whether busy detail will scatter into single stitches. Each finding has a one-click fix,
-      and <em>Pattern preview</em> shows the result in real thread colors before you convert.
+      {{ 'In a project, choose' | t }} <em>{{ 'Convert image' | t }}</em
+      >{{
+        '. Before converting you can rotate, flip, crop (free or a fixed shape), and adjust brightness, contrast and saturation. The'
+          | t
+      }}
+      <em>{{ 'photo check' | t }}</em>
+      {{
+        'looks at the photo with your settings and tells you how well it will stitch: whether faces will be big enough to recognise (aim for about 30 stitches tall - people far away in a photo turn into a blur), whether the photo is blurry, dark, flat or stretched, and whether busy detail will scatter into single stitches. Each finding has a one-click fix, and'
+          | t
+      }}
+      <em>{{ 'Pattern preview' | t }}</em>
+      {{ 'shows the result in real thread colors before you convert.' | t }}
     </p>
     <p>
-      <em>Auto-enhance</em> stretches the contrast and lifts colors (threads look duller than a
-      screen). <em>Clean up</em> recolors lone stitches to match their neighbours, folds colors used
-      for only a few stitches into the closest one, and for paint by number merges areas too small
-      to paint. The result opens in the editor, where you can paint, erase, fill, add and delete
-      colors, and use <em>Tidy</em> for more clean-up.
+      <em>{{ 'Auto-enhance' | t }}</em>
+      {{ 'stretches the contrast and lifts colors (threads look duller than a screen).' | t }}
+      <em>{{ 'Clean up' | t }}</em>
+      {{
+        'recolors lone stitches to match their neighbours, folds colors used for only a few stitches into the closest one, and for paint by number merges areas too small to paint. The result opens in the editor, where you can paint, erase, fill, add and delete colors, and use'
+          | t
+      }}
+      <em>{{ 'Tidy' | t }}</em> {{ 'for more clean-up.' | t }}
     </p>
   </section>
 
   <section id="stitching" class="help__section">
-    <h2>Stitching mode</h2>
+    <h2>{{ 'Stitching mode' | t }}</h2>
     <p>
-      In the editor, switch from <em>Design</em> to <em>Stitch</em>. Clicking or dragging marks
-      squares done (drag across already-done squares to un-mark them). "Mark done" finishes a whole
-      color at once. Progress is saved with the pattern when you press Save.
+      {{ 'In the editor, switch from' | t }} <em>{{ 'Design' | t }}</em> {{ 'to' | t }}
+      <em>{{ 'Stitch' | t }}</em
+      >{{
+        '. Clicking or dragging marks squares done (drag across already-done squares to un-mark them). "Mark done" finishes a whole color at once. Progress is saved with the pattern when you press Save.'
+          | t
+      }}
     </p>
   </section>
 
   <section id="glossary" class="help__section">
-    <h2>Glossary</h2>
+    <h2>{{ 'Glossary' | t }}</h2>
     <dl class="help__glossary">
       @for (item of glossary; track item.term) {
-        <dt>{{ item.term }}</dt>
-        <dd>{{ item.definition }}</dd>
+        <dt>{{ item.term | t }}</dt>
+        <dd>{{ item.definition | t }}</dd>
       }
     </dl>
   </section>
 
   <section id="faq" class="help__section">
-    <h2>FAQ</h2>
+    <h2>{{ 'FAQ' | t }}</h2>
     @for (item of faq; track item.q) {
       <details class="sc-card help__faq">
-        <summary>{{ item.q }}</summary>
-        <p>{{ item.a }}</p>
+        <summary>{{ item.q | t }}</summary>
+        <p>{{ item.a | t }}</p>
       </details>
     }
   </section>
 
   <section id="shortcuts" class="help__section">
-    <h2>Keyboard shortcuts (editor)</h2>
+    <h2>{{ 'Keyboard shortcuts (editor)' | t }}</h2>
     <table class="sc-table">
       <tbody>
         @for (shortcut of shortcuts; track shortcut.keys) {
@@ -156,7 +214,7 @@
             <th scope="row">
               <kbd>{{ shortcut.keys }}</kbd>
             </th>
-            <td>{{ shortcut.action }}</td>
+            <td>{{ shortcut.action | t }}</td>
           </tr>
         }
       </tbody>

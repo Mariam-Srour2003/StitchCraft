@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+
 import { SHORTCUTS } from '@app/domain/editor/shortcuts';
 
 export const GLOSSARY: readonly { term: string; definition: string }[] = [
@@ -119,15 +121,15 @@ const FAQ: readonly { q: string; a: string }[] = [
     a: 'With the pattern itself, when you press Save in the editor, so it follows you between devices.',
   },
   {
-    q: 'Where are my thread stash and settings saved?',
-    a: 'In this browser. They are not uploaded yet, so they will not appear on another device or in a private window.',
+    q: 'Where are my stash and settings saved?',
+    a: 'When you are signed in, your stash is saved to your account and follows you to other devices; as a guest it stays in this browser and moves to your account when you sign in. Settings, like your fabric count and pace, stay in this browser.',
   },
 ];
 
 @Component({
   selector: 'sc-help',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, TranslatePipe],
   templateUrl: './help.component.html',
   styleUrl: './help.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
