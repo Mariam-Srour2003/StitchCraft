@@ -21,6 +21,8 @@ import { ColorSetsApiService } from '@app/data-access/color-sets-api.service';
 import { Button } from '@app/shared/ui/button/button';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
 import { Modal } from '@app/shared/ui/modal/modal';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 /** A colour as edited in the form: every field a string, code possibly blank. */
 interface DraftColor {
@@ -67,7 +69,7 @@ const draftColor = (color: Partial<ColorSetColor> = {}): DraftColor => ({
 @Component({
   selector: 'sc-my-colours',
   standalone: true,
-  imports: [Button, EmptyState, Modal],
+  imports: [TranslatePipe, Button, EmptyState, Modal],
   templateUrl: './my-colours.component.html',
   styleUrl: './my-colours.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -110,7 +112,7 @@ export class MyColoursComponent {
     try {
       this.sets.set(await firstValueFrom(this.api.list()));
     } catch {
-      this.loadError.set('Your colour sets could not be loaded. Please try again.');
+      this.loadError.set(translate('Your colour sets could not be loaded. Please try again.'));
     } finally {
       this.loading.set(false);
     }
@@ -196,7 +198,9 @@ export class MyColoursComponent {
       this.draft.set(null);
       await this.refresh();
     } catch (error) {
-      this.draftErrors.set([apiMessage(error, 'The set could not be saved. Please try again.')]);
+      this.draftErrors.set([
+        apiMessage(error, translate('The set could not be saved. Please try again.')),
+      ]);
     } finally {
       this.saving.set(false);
     }
@@ -237,12 +241,12 @@ export class MyColoursComponent {
     const draft = this.importDraft();
     if (!draft || this.saving()) return;
     if (!draft.name.trim()) {
-      this.importMessage.set('Give the set a name.');
+      this.importMessage.set(translate('Give the set a name.'));
       return;
     }
     const parsed = this.importParsed();
     if (parsed.colors.length === 0) {
-      this.importMessage.set('No colours were found. Paste one colour per line.');
+      this.importMessage.set(translate('No colours were found. Paste one colour per line.'));
       return;
     }
     this.saving.set(true);
@@ -256,17 +260,23 @@ export class MyColoursComponent {
         }),
       );
       const leftOut = skipped.length
-        ? ` ${skipped.length} line${skipped.length === 1 ? ' was' : 's were'} left out.`
+        ? ' ' +
+          translate(skipped.length === 1 ? '{n} line was left out.' : '{n} lines were left out.', {
+            n: skipped.length,
+          })
         : '';
       this.status.set(
-        `Imported ${colorSet.colors.length} colours into "${colorSet.name}".${leftOut}`,
+        translate('Imported {n} colours into "{name}".', {
+          n: colorSet.colors.length,
+          name: colorSet.name,
+        }) + leftOut,
       );
       this.importDraft.set(null);
       await this.refresh();
     } catch (error) {
       const body = error instanceof HttpErrorResponse ? error.error : null;
       if (Array.isArray(body?.errors)) this.importServerErrors.set(body.errors);
-      this.importMessage.set(apiMessage(error, 'The colours could not be imported.'));
+      this.importMessage.set(apiMessage(error, translate('The colours could not be imported.')));
     } finally {
       this.saving.set(false);
     }
@@ -300,8 +310,8 @@ export class MyColoursComponent {
 /** What stops a draft from being saved, in plain words (empty when it's fine). */
 export function draftProblems(draft: Draft): string[] {
   const problems: string[] = [];
-  if (!draft.name.trim()) problems.push('Give the set a name.');
-  if (draft.colors.length === 0) problems.push('Add at least one colour.');
+  if (!draft.name.trim()) problems.push(translate('Give the set a name.'));
+  if (draft.colors.length === 0) problems.push(translate('Add at least one colour.'));
   if (draft.colors.length > MAX_COLOR_SET_COLORS) {
     problems.push(`A set holds at most ${MAX_COLOR_SET_COLORS} colours.`);
   }

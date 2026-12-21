@@ -1,20 +1,22 @@
 <div class="dmc-browse">
   <header class="dmc-browse__header">
-    <h1>DMC thread reference</h1>
+    <h1>{{ 'DMC thread reference' | t }}</h1>
     <input
       class="dmc-browse__search"
       type="search"
-      placeholder="Search by name or code…"
+      [attr.placeholder]="'Search by name or code…' | t"
       [ngModel]="search()"
       (ngModelChange)="onSearchChange($event)"
-      aria-label="Search DMC colors"
+      [attr.aria-label]="'Search DMC colors' | t"
     />
   </header>
 
   @if (loading()) {
-    <p>Loading…</p>
+    <p>{{ 'Loading…' | t }}</p>
   } @else {
-    <p class="dmc-browse__count">{{ total() }} color(s)</p>
+    <p class="dmc-browse__count">
+      {{ (total() === 1 ? '{n} colour' : '{n} colours') | t: { n: total() } }}
+    </p>
     <ul class="dmc-browse__grid">
       @for (color of colors(); track color.code) {
         <li class="dmc-browse__swatch">

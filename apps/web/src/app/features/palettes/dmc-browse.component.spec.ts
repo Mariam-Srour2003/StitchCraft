@@ -45,7 +45,7 @@ describe('DmcBrowseComponent', () => {
   });
 
   it('shows the total color count', () => {
-    expect(fixture.nativeElement.textContent).toContain('1 color(s)');
+    expect(fixture.nativeElement.textContent).toContain('1 colour');
   });
 
   it('re-queries with the new search term when it changes', async () => {

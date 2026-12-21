@@ -1,13 +1,15 @@
 <div class="sc-page templates">
   <header>
-    <h1>Template library</h1>
+    <h1>{{ 'Template library' | t }}</h1>
     <p class="sc-page__lede">
-      Ready-made designs to stitch as they are or make your own. Every template opens in the full
-      editor, so you can recolor it, change the lettering or resize it.
+      {{
+        'Ready-made designs to stitch as they are or make your own. Every template opens in the full editor, so you can recolor it, change the lettering or resize it.'
+          | t
+      }}
     </p>
   </header>
 
-  <div class="templates__filters" role="group" aria-label="Filter by category">
+  <div class="templates__filters" role="group" [attr.aria-label]="'Filter by category' | t">
     <button
       type="button"
       class="templates__chip"
@@ -15,7 +17,7 @@
       [attr.aria-pressed]="category() === 'All'"
       (click)="category.set('All')"
     >
-      All
+      {{ 'All' | t }}
     </button>
     @for (c of categories; track c) {
       <button
@@ -48,15 +50,15 @@
           <p class="sc-muted templates__desc">{{ card.template.description }}</p>
         </div>
         <ul class="templates__tags">
-          <li>{{ typeLabels[card.template.type] }}</li>
-          <li>{{ card.template.difficulty }}</li>
+          <li>{{ typeLabels[card.template.type] | t }}</li>
+          <li>{{ card.template.difficulty | t }}</li>
           <li>{{ card.design.width }}×{{ card.design.height }}</li>
-          <li>{{ card.design.palette.length }} colors</li>
+          <li>{{ '{n} colours' | t: { n: card.design.palette.length } }}</li>
         </ul>
         @if (auth.isAuthenticated()) {
-          <sc-button (pressed)="choose(card)">Use this template</sc-button>
+          <sc-button (pressed)="choose(card)">{{ 'Use this template' | t }}</sc-button>
         } @else {
-          <a routerLink="/sign-in">Sign in to use this template</a>
+          <a routerLink="/sign-in">{{ 'Sign in to use this template' | t }}</a>
         }
       </li>
     }
@@ -66,7 +68,7 @@
     <sc-modal [heading]="'Use “' + card.template.name + '”'" (closed)="close()">
       <form class="templates__form" (submit)="$event.preventDefault(); create()">
         <label class="sc-field">
-          Pattern name
+          {{ 'Pattern name' | t }}
           <input
             name="patternName"
             [ngModel]="patternName()"
@@ -75,17 +77,17 @@
           />
         </label>
         <label class="sc-field">
-          Add to project
+          {{ 'Add to project' | t }}
           <select name="projectId" [ngModel]="projectId()" (ngModelChange)="projectId.set($event)">
             @for (project of projects(); track project.id) {
               <option [value]="project.id">{{ project.name }}</option>
             }
-            <option [value]="newProject">+ New project…</option>
+            <option [value]="newProject">{{ '+ New project…' | t }}</option>
           </select>
         </label>
         @if (projectId() === newProject) {
           <label class="sc-field">
-            New project name
+            {{ 'New project name' | t }}
             <input
               name="newProjectName"
               [ngModel]="newProjectName()"

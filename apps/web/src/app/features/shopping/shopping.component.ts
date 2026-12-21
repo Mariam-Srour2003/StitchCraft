@@ -45,6 +45,7 @@ import {
   ShoppingLine,
   shoppingListText,
 } from './shopping-list';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /** What the substitutes column shows for one bead. */
 export type SubstituteCell =
@@ -57,7 +58,7 @@ export type SubstituteCell =
 @Component({
   selector: 'sc-shopping',
   standalone: true,
-  imports: [RouterLink, Badge, Button, NgTemplateOutlet],
+  imports: [TranslatePipe, RouterLink, Badge, Button, NgTemplateOutlet],
   templateUrl: './shopping.component.html',
   styleUrl: './shopping.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

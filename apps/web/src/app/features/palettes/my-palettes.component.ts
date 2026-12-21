@@ -10,11 +10,12 @@ import { ColorPicker } from '@app/shared/ui/color-picker/color-picker';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
 import { Modal } from '@app/shared/ui/modal/modal';
 import { PaletteGrid } from '@app/shared/ui/palette-grid/palette-grid';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 @Component({
   selector: 'sc-my-palettes',
   standalone: true,
-  imports: [Button, ColorPicker, EmptyState, Modal, PaletteGrid],
+  imports: [TranslatePipe, Button, ColorPicker, EmptyState, Modal, PaletteGrid],
   templateUrl: './my-palettes.component.html',
   styleUrl: './my-palettes.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

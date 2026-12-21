@@ -22,6 +22,8 @@ import {
   TemplateDesign,
   TEMPLATES,
 } from './template-library';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 interface TemplateCard {
   template: PatternTemplate;
@@ -33,7 +35,7 @@ const NEW_PROJECT = '__new__';
 @Component({
   selector: 'sc-templates',
   standalone: true,
-  imports: [FormsModule, RouterLink, Button, Modal, PatternThumbnail],
+  imports: [TranslatePipe, FormsModule, RouterLink, Button, Modal, PatternThumbnail],
   templateUrl: './templates.component.html',
   styleUrl: './templates.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -127,7 +129,7 @@ export class TemplatesComponent {
       this.chosen.set(null);
       await this.router.navigate(['/editor', pattern.id]);
     } catch {
-      this.error.set('Could not create the pattern. Please try again.');
+      this.error.set(translate('Could not create the pattern. Please try again.'));
     } finally {
       this.creating.set(false);
     }

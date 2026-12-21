@@ -80,6 +80,7 @@ import { Slider } from '@app/shared/ui/slider/slider';
 import { WordChart } from '@app/shared/ui/word-chart/word-chart';
 import { ProjectJournalComponent } from '@app/shared/project-journal/project-journal.component';
 import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translateOptions, translate } from '@app/core/i18n/language';
 
 const VIEW_MODES: SegmentedToggleOption<RenderMode>[] = [
   { value: 'symbol', label: 'Chart' },
@@ -145,19 +146,22 @@ export class PatternViewComponent {
   private readonly router = inject(Router);
   private readonly colorSetsApi = inject(ColorSetsApiService);
 
-  protected readonly knitMethodOptions = KNIT_METHOD_OPTIONS;
+  protected readonly knitMethodOptions = translateOptions(KNIT_METHOD_OPTIONS);
   /** Chart views for this pattern: beads (and their symbols/numbers) on a staggered lattice. */
   protected readonly viewModes = computed(() => {
     const p = this.pattern();
     const allowed = p ? renderModesFor(p.type, p.meta) : null;
     const fused = p ? offersFusedView(p.type, p.meta) : false;
-    return allowed
-      ? VIEW_MODES.filter((o) => allowed.includes(o.value))
-      : VIEW_MODES.filter(
-          (o) => o.value !== 'seed-bead' && o.value !== 'number' && (o.value !== 'fused' || fused),
-        );
+    return translateOptions(
+      allowed
+        ? VIEW_MODES.filter((o) => allowed.includes(o.value))
+        : VIEW_MODES.filter(
+            (o) =>
+              o.value !== 'seed-bead' && o.value !== 'number' && (o.value !== 'fused' || fused),
+          ),
+    );
   });
-  protected readonly groutOptions = GROUT_OPTIONS;
+  protected readonly groutOptions = translateOptions(GROUT_OPTIONS);
   protected readonly groutHex = GROUT_COLOR_HEX;
   protected readonly typeLabels = PATTERN_TYPE_LABELS;
   protected readonly cellNoun = cellNoun;
@@ -464,7 +468,9 @@ export class PatternViewComponent {
         `Saved ${set.colors.length} colours as "${set.name}" in My colours.`,
       );
     } catch {
-      this.colorSetMessage.set('The colours could not be saved as a set. Please try again.');
+      this.colorSetMessage.set(
+        translate('The colours could not be saved as a set. Please try again.'),
+      );
     } finally {
       this.busy.set(false);
     }
