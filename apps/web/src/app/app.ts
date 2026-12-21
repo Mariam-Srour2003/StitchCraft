@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, Injector } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthStore } from '@app/core/auth/auth.store';
@@ -58,6 +58,13 @@ export class App {
     void inject(AppUpdatesService).register();
     // Send pattern saves made offline once the connection is back.
     inject(PatternSyncService).start();
+    // Stitching defaults follow a signed-in user between devices. Loaded
+    // separately: the settings code pulls in colour data the first screen
+    // doesn't need (keeps the initial bundle under budget).
+    const injector = inject(Injector);
+    void import('@app/data-access/settings-sync.service').then(({ SettingsSyncService }) =>
+      injector.get(SettingsSyncService).start(),
+    );
   }
 
   async signOut(): Promise<void> {

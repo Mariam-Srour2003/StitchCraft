@@ -1914,4 +1914,8 @@ export const AR: Readonly<Record<string, string>> = {
   'Opens in': 'يُفتح بعد',
   'Closes in': 'يُغلق بعد',
   'Language / اللغة': 'Language / اللغة',
+  'Defaults for new patterns and estimates. When you are signed in they are saved to your account and follow you to other devices; the canvas theme stays with this browser.':
+    'الإعدادات الافتراضية للنقوش الجديدة والتقديرات. عند تسجيل الدخول تُحفظ في حسابك وتتبعك إلى أجهزتك الأخرى؛ أما سمة اللوحة فتبقى في هذا المتصفح.',
+  'When you are signed in, your stash and settings (fabric count, strands, drill size, pace and shop region) are saved to your account and follow you to other devices. As a guest they stay in this browser and move to your account when you sign in. The canvas theme, language and beginner mode stay with each browser.':
+    'عند تسجيل الدخول يُحفظ مخزونك وإعداداتك (كثافة القماش وعدد الخيوط وحجم الحبيبات والسرعة ومنطقة المتاجر) في حسابك وتتبعك إلى أجهزتك الأخرى. وكزائر تبقى في هذا المتصفح وتنتقل إلى حسابك عند تسجيل الدخول. أما سمة اللوحة واللغة ووضع المبتدئين فتبقى في كل متصفح.',
 };

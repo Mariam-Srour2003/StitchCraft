@@ -22,6 +22,9 @@ model User {
   name             String
   role             UserRole  @default(user)
   refreshTokenHash String?
+  /// Stitching defaults that follow the user between devices (SyncedSettings).
+  settings          Json?
+  settingsUpdatedAt DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
