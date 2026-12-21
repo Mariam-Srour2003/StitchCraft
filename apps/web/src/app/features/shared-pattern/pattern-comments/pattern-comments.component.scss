@@ -50,7 +50,7 @@
   }
 
   &__badge {
-    margin-left: var(--sc-space-1);
+    margin-inline-start: var(--sc-space-1);
     padding: 0 var(--sc-space-1);
     border: 1px solid var(--sc-color-border);
     border-radius: var(--sc-radius-sm, 4px);

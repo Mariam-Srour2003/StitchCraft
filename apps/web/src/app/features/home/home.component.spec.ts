@@ -1,3 +1,4 @@
+import { useLanguageForTesting } from '@app/core/i18n/language';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -59,7 +60,7 @@ describe('HomeComponent', () => {
 
   it('shows the landing page to signed-out visitors without loading data', async () => {
     const { fixture, loadAll } = await setup(false);
-    expect(fixture.nativeElement.textContent).toContain('Design it, chart it, stitch it.');
+    expect(fixture.nativeElement.textContent).toContain('Design it, chart it, make it.');
     expect(loadAll).not.toHaveBeenCalled();
   });
 
@@ -71,5 +72,18 @@ describe('HomeComponent', () => {
     expect(text).toContain('Pattern a');
     expect(text).toContain('Stitches done of 4');
     expect(text).toContain('Recent patterns');
+  });
+
+  it('speaks Arabic when Arabic is chosen', async () => {
+    useLanguageForTesting('ar');
+    try {
+      const { fixture } = await setup(true);
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('أهلًا بعودتك يا Mariam');
+      expect(text).toContain('أحدث النقوش');
+      expect(text).toContain('غرزة منجزة من أصل 4');
+    } finally {
+      useLanguageForTesting('en');
+    }
   });
 });

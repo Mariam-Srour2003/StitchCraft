@@ -1,0 +1,35 @@
+import { expect, test } from '@playwright/test';
+
+import { mockApi, signInDirectly } from './support/mock-api';
+
+/**
+ * Arabic, end to end in a real browser: choosing العربية reloads the app
+ * right to left, the shell speaks Arabic, nothing overflows sideways, and
+ * switching back restores English.
+ */
+test('switches to Arabic, right to left, and back', async ({ page }) => {
+  await mockApi(page);
+  await signInDirectly(page);
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
+
+  await page.getByTestId('language-switch').selectOption('ar');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(page.getByRole('link', { name: 'المشاريع', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /أهلًا بعودتك/ })).toBeVisible();
+
+  // Right to left: the brand sits at the right of the header, and the page doesn't scroll sideways.
+  const brand = await page.getByRole('link', { name: 'Hobbygrid' }).boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(brand!.x).toBeGreaterThan(viewport.width / 2);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+
+  await page.getByTestId('language-switch').selectOption('en');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
+});

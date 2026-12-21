@@ -1,0 +1,56 @@
+import { AR } from './ar';
+import {
+  applyLanguageToDocument,
+  initialLanguage,
+  switchLanguage,
+  translate,
+  useLanguageForTesting,
+} from './language';
+
+describe('language', () => {
+  afterEach(() => {
+    useLanguageForTesting('en');
+    localStorage.clear();
+  });
+
+  it('starts in the saved language, else Arabic for an Arabic browser, else English', () => {
+    expect(initialLanguage('en', ['ar-LB'])).toBe('en');
+    expect(initialLanguage(null, ['ar-LB', 'en'])).toBe('ar');
+    expect(initialLanguage(null, ['fr-FR', 'ar'])).toBe('ar');
+    expect(initialLanguage(null, ['fr-FR'])).toBe('en');
+    expect(initialLanguage('xx' as never, [])).toBe('en');
+  });
+
+  it('translates English text, falls back to it, and fills in places', () => {
+    useLanguageForTesting('ar');
+    expect(translate('Projects')).toBe('المشاريع');
+    expect(translate('Something not translated yet')).toBe('Something not translated yet');
+    expect(translate('Welcome back, {name}', { name: 'Mariam' })).toBe('أهلًا بعودتك يا Mariam');
+    useLanguageForTesting('en');
+    expect(translate('Welcome back, {name}', { name: 'Mariam' })).toBe('Welcome back, Mariam');
+  });
+
+  it('sets the page to right-to-left for Arabic', () => {
+    useLanguageForTesting('ar');
+    applyLanguageToDocument(document);
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(document.documentElement.lang).toBe('ar');
+    useLanguageForTesting('en');
+    applyLanguageToDocument(document);
+    expect(document.documentElement.dir).toBe('ltr');
+  });
+
+  it('saves the choice and reloads', () => {
+    const reload = jest.fn();
+    switchLanguage('ar', reload);
+    expect(localStorage.getItem('hobbygrid.language')).toBe('"ar"');
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it('keeps every {place} of the English text in its Arabic translation', () => {
+    for (const [english, arabic] of Object.entries(AR)) {
+      const places = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+      expect([english, places(arabic)]).toEqual([english, places(english)]);
+    }
+  });
+});

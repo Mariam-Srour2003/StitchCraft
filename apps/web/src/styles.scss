@@ -180,7 +180,7 @@ a {
 
   th,
   td {
-    text-align: left;
+    text-align: start;
     padding: var(--sc-space-2);
     border-bottom: 1px solid var(--sc-color-border);
   }
@@ -191,7 +191,7 @@ a {
   }
 
   .sc-num {
-    text-align: right;
+    text-align: end;
     font-variant-numeric: tabular-nums;
   }
 }
