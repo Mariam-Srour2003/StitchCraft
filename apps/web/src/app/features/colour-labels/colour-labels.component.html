@@ -1,0 +1,45 @@
+<section class="labels">
+  @if (pattern(); as p) {
+    <header class="labels__header">
+      <a [routerLink]="['/patterns', p.id]">← {{ p.name }}</a>
+      <h1>{{ 'Colour labels' | t }}</h1>
+      <p class="sc-muted">
+        {{
+          'One label per colour, with its chart symbol. Cut them out and stick them on drill bags, bead trays, floss bobbins or yarn so what you pick up matches the chart.'
+            | t
+        }}
+      </p>
+      <sc-button (pressed)="print()" data-testid="print-labels">{{ 'Print labels' | t }}</sc-button>
+    </header>
+
+    <ul class="labels__sheet" [attr.aria-label]="'Colour labels' | t">
+      @for (label of labels(); track label.code + label.symbol) {
+        <li class="label">
+          <span class="label__symbol" [style.background]="label.hex" aria-hidden="true">
+            <span>{{ label.symbol }}</span>
+          </span>
+          <span class="label__text">
+            <strong class="label__code">{{ label.code }}</strong>
+            @if (label.name) {
+              <span>{{ label.name }}</span>
+            }
+            <span class="label__count">
+              {{ '{n} {things}' | t: { n: label.count, things: noun() | t } }}
+              @if (label.buyText) {
+                · {{ label.buyText }}
+              }
+            </span>
+          </span>
+        </li>
+      } @empty {
+        <li>{{ 'This pattern has no colors yet.' | t }}</li>
+      }
+    </ul>
+  } @else if (loading()) {
+    <p class="sc-muted">{{ 'Loading pattern…' | t }}</p>
+  } @else if (notFound()) {
+    <sc-empty-state [title]="'Pattern not found' | t">
+      <a routerLink="/projects">{{ 'Back to projects' | t }}</a>
+    </sc-empty-state>
+  }
+</section>

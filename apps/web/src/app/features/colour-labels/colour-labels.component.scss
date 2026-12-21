@@ -1,0 +1,67 @@
+.labels__header {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  margin-block-end: var(--space-4, 1rem);
+  justify-items: start;
+}
+
+.labels__sheet {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.5rem;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed currentColor;
+  break-inside: avoid;
+}
+
+.label__symbol {
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid #000;
+
+  // White box behind the symbol so it reads on dark and light swatches alike.
+  span {
+    background: #fff;
+    color: #000;
+    font-size: 1.25rem;
+    line-height: 1;
+    padding: 0.15rem 0.3rem;
+  }
+}
+
+.label__text {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.label__count {
+  font-size: 0.875em;
+}
+
+@media print {
+  .labels__header {
+    display: none;
+  }
+
+  .labels__sheet {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .label {
+    border-color: #999;
+    // Swatches print only when the browser keeps backgrounds; the code still identifies the colour.
+    print-color-adjust: exact;
+  }
+}

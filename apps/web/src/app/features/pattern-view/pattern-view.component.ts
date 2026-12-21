@@ -14,12 +14,9 @@ import { firstValueFrom } from 'rxjs';
 import {
   c2cRowStarts,
   colorLetter,
-  estimateMaterial,
-  formatMaterialQuantity,
   GROUT_COLOR_HEX,
   materialColumnLabel,
   mosaicSettings,
-  quiltSquareFor,
   writtenInstructions,
   wordChartLayoutFor,
   COLOR_VISION_OPTIONS,
@@ -28,12 +25,7 @@ import {
   simulateColorVision,
 } from '@hobbygrid/color';
 import type { GroutColor, KnitMethod, PaletteEntry, Pattern } from '@hobbygrid/types';
-import {
-  catalogueLabel,
-  backstitchLengthByIndex,
-  decodeGrid,
-  partialThreadByIndex,
-} from '@hobbygrid/types';
+import { catalogueLabel, decodeGrid } from '@hobbygrid/types';
 
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { SettingsStore } from '@app/core/settings/settings.store';
@@ -64,6 +56,7 @@ import {
   stitchOptions,
   tileStyleFor,
 } from '@app/domain/pattern/pattern-rules';
+import { materialRows } from '@app/domain/pattern/material-rows';
 import { hoursRemaining, patternStats } from '@app/domain/pattern/pattern-stats';
 import { decodeProgress } from '@app/domain/pattern/progress';
 import { ShareDialogComponent } from './share-dialog/share-dialog.component';
@@ -372,34 +365,7 @@ export class PatternViewComponent {
   protected readonly legendRows = computed<LegendRow[]>(() => {
     const p = this.pattern();
     const stats = this.stats();
-    if (!p || !stats) return [];
-    const lineLengths = backstitchLengthByIndex(p.meta.backstitches, p.palette.length);
-    const partials = partialThreadByIndex(p.meta.partialStitches, p.palette.length);
-    return (
-      p.palette
-        .map((entry, i) => {
-          const estimate = estimateMaterial(p.type, stats.perColor[i] ?? 0, {
-            fabricCount: p.meta.fabricCount,
-            meshCount: p.meta.meshCount,
-            strands: this.settings.strands(),
-            backstitchLength: lineLengths[i],
-            partialStitches: partials[i],
-            tileSizeMm: mosaicSettings(p.meta).tileSizeMm,
-            mosaicMaterial: p.meta.mosaicMaterial,
-            quiltSquareIn: quiltSquareFor(p.meta),
-          });
-          return {
-            entry,
-            count: stats.perColor[i] ?? 0,
-            extra: lineLengths[i] + partials[i],
-            buy: estimate?.quantity,
-            buyText: estimate ? formatMaterialQuantity(estimate) : undefined,
-          };
-        })
-        // Colors used only for backstitch or partial stitches still belong in the legend.
-        .filter((row) => row.count > 0 || row.extra > 0)
-        .map(({ extra: _unused, ...row }) => row)
-    );
+    return p && stats ? materialRows(p, stats.perColor, this.settings.strands()) : [];
   });
 
   constructor() {

@@ -1948,4 +1948,10 @@ export const AR: Readonly<Record<string, string>> = {
   'Protanopia (red-blind)': 'عمى الأحمر (Protanopia)',
   'Tritanopia (blue-blind)': 'عمى الأزرق (Tritanopia)',
   'DMC diamond drill': 'حبيبات ألماس DMC',
+  'Colour labels': 'ملصقات الألوان',
+  'Colour labels · Hobbygrid': 'ملصقات الألوان · Hobbygrid',
+  'Print labels': 'اطبع الملصقات',
+  '{n} {things}': '{n} {things}',
+  'One label per colour, with its chart symbol. Cut them out and stick them on drill bags, bead trays, floss bobbins or yarn so what you pick up matches the chart.':
+    'ملصق لكل لون مع رمزه في المخطط. قصّها وألصقها على أكياس الحبيبات أو صواني الخرز أو بكرات الخيوط أو الصوف، ليطابق ما تلتقطه المخطط.',
 };
