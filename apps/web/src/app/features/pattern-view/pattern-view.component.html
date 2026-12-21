@@ -119,6 +119,16 @@
             Mirror (as ironed)
           </button>
         }
+        <label class="view__check">
+          Colour vision
+          <select data-testid="color-vision" (change)="colorVision.set($any($event.target).value)">
+            @for (option of colorVisionOptions; track option.value) {
+              <option [value]="option.value" [selected]="option.value === colorVision()">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+        </label>
         @if (tileStyle() && mode() === 'tile') {
           <div class="view__grout">
             <span>Grout</span>
@@ -138,7 +148,7 @@
             [width]="p.width"
             [height]="p.height"
             [grid]="grid()"
-            [palette]="p.palette"
+            [palette]="shownPalette()"
             [mode]="mode()"
             [zoomPercent]="zoom()"
             [progress]="progress()"
@@ -163,6 +173,33 @@
           />
           @if (paletteNote(); as note) {
             <p class="sc-muted view__note">{{ note }}</p>
+          }
+          @if (colorVision() !== 'normal') {
+            <div class="view__vision" role="status" data-testid="vision-note">
+              @if (confusable().length === 0) {
+                <p>
+                  Every colour in this chart stays distinguishable with this colour vision (a
+                  simulation, not a diagnosis).
+                </p>
+              } @else {
+                <p>These look alike with this colour vision; tell them apart by symbol:</p>
+                <ul>
+                  @for (pair of confusable(); track pair.a.index + '-' + pair.b.index) {
+                    <li>
+                      <span class="sc-chip" [style.background]="pair.a.color.hex"></span>
+                      {{ pair.a.symbol }} {{ colorLabel(pair.a) }} and
+                      <span class="sc-chip" [style.background]="pair.b.color.hex"></span>
+                      {{ pair.b.symbol }} {{ colorLabel(pair.b) }}
+                    </li>
+                  }
+                </ul>
+                @if (mode() !== 'symbol' && mode() !== 'number') {
+                  <button type="button" class="sc-toggle-button" (click)="mode.set('symbol')">
+                    Show symbols
+                  </button>
+                }
+              }
+            </div>
           }
           @if (wordChartLayout(); as layout) {
             <h2>Word chart</h2>
