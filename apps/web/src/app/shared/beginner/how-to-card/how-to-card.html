@@ -10,13 +10,13 @@
   </div>
   <ol class="sc-how-to__steps">
     @for (step of howTo.steps; track $index) {
-    <li>{{ step }}</li>
+    <li>{{ step | t }}</li>
     }
   </ol>
   @if (howTo.safety) {
   <p class="sc-how-to__safety">
     <span class="sc-how-to__safety-icon" aria-hidden="true">!</span>
-    <span><strong>{{ 'Safety:' | t }}</strong> {{ howTo.safety }}</span>
+    <span><strong>{{ 'Safety:' | t }}</strong> {{ howTo.safety | t }}</span>
   </p>
   }
 </section>

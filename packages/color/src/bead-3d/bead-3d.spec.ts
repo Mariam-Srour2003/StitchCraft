@@ -2,6 +2,7 @@ import type { Bead3dSpec, DmcColor, PaletteEntry } from '@hobbygrid/types';
 import { decodeGrid, encodeGrid } from '@hobbygrid/types';
 
 import { findBeadCatalogue } from '../beads';
+import { fillLocalized } from '../text/localized-text';
 import {
   ASSEMBLY_TIPS,
   bead3dMaterials,
@@ -283,6 +284,19 @@ describe('3D bead templates', () => {
 });
 
 describe('assembly guide', () => {
+  it('sends every generated text as a template that fills back to the same English', () => {
+    for (const spec of [box(10, 10, 10, true), house(10, 8, 6, true), ornament(9, 7, 10, 'tree')]) {
+      const guide = buildAssemblyGuide(spec);
+      expect(fillLocalized(guide.summaryI18n)).toBe(guide.summary);
+      expect(fillLocalized(guide.thicknessNoteI18n)).toBe(guide.thicknessNote);
+      for (const step of guide.steps) expect(fillLocalized(step.textI18n)).toBe(step.text);
+      for (const piece of guide.pieces) {
+        expect(piece.slotsI18n.map(fillLocalized)).toEqual(piece.slots);
+        expect(piece.label).toBe(`${piece.name} (×${piece.quantity})`);
+      }
+    }
+  });
+
   it('lists the pieces, steps with diagrams and the tips', () => {
     const guide = buildAssemblyGuide(box(10, 10, 10, true), 'Gift box');
     expect(guide.title).toBe('Gift box');

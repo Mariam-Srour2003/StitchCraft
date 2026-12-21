@@ -1670,4 +1670,127 @@ export const AR: Readonly<Record<string, string>> = {
   'Could not prepare the photo.': 'تعذّر تجهيز الصورة.',
   'The AI could not look at this photo right now.':
     'تعذّر على الذكاء الاصطناعي فحص هذه الصورة الآن.',
+  '{name} (×{n})': '{name} (×{n})',
+  'Fold the fabric in half both ways to find the middle, and start from the middle of the pattern too.':
+    'اطوِ القماش من المنتصف في الاتجاهين لتجد وسطه، وابدأ من وسط النقش أيضًا.',
+  'Thread the needle with two strands of the first colour.': 'أدخل في الإبرة خيطين من اللون الأول.',
+  'Make each stitch an X: one slanted stitch, then one crossing back over it.':
+    'اجعل كل غرزة على شكل X: غرزة مائلة، ثم غرزة تعبر فوقها بالعكس.',
+  'Finish one colour, tick it off, then start the next.':
+    'أنهِ لونًا، وعلّمه كمنتهٍ، ثم ابدأ التالي.',
+  'Needles are sharp: keep them in a pin cushion when you stop.':
+    'الإبر حادّة: ضعها في وسادة الدبابيس عندما تتوقف.',
+  'Peel back a small piece of the clear film - only the part you are working on.':
+    'اكشف قطعة صغيرة من الغشاء الشفاف - الجزء الذي تعمل عليه فقط.',
+  'Pour a few gems of one colour into the tray and shake it gently so they land flat side down.':
+    'اسكب بعض الحبيبات من لون واحد في الصينية وهزّها برفق لتستقر على جانبها المسطّح.',
+  'Press the pen into the wax, pick up a gem and press it onto a matching symbol.':
+    'اضغط القلم في الشمع، والتقط حبيبة واضغطها على الرمز المطابق.',
+  'Cover the finished part with the film again and press it flat with your hand.':
+    'غطِّ الجزء المنتهي بالغشاء مجددًا واضغطه بيدك ليستوي.',
+  'The gems are tiny: keep them away from babies and pets.':
+    'الحبيبات صغيرة جدًا: أبعدها عن الأطفال الصغار والحيوانات الأليفة.',
+  'Put the beads on the pegboard, one colour at a time, following your pattern.':
+    'ضع الخرز على لوحة الأوتاد، لونًا بعد لون، متّبعًا نقشك.',
+  'Cover the beads with ironing paper.': 'غطِّ الخرز بورق الكيّ.',
+  'Iron gently in small circles for about 15 seconds, until the beads stick together.':
+    'اكوِ برفق بحركات دائرية صغيرة نحو 15 ثانية، حتى يلتصق الخرز ببعضه.',
+  'Let it cool under a heavy book so it stays flat, then peel off the paper.':
+    'اتركه يبرد تحت كتاب ثقيل ليبقى مستويًا، ثم انزع الورق.',
+  'A grown-up should do the ironing: the iron and the beads get very hot.':
+    'يجب أن يقوم شخص بالغ بالكيّ: المكواة والخرز يصبحان ساخنين جدًا.',
+  Base: 'القاعدة',
+  'Bottom; every wall stands on it.': 'الأسفل؛ تقف عليه كل الجدران.',
+  'Wall A': 'الجدار A',
+  'Wall B': 'الجدار B',
+  'Front and back: the full width of the box.': 'الأمام والخلف: بعرض الصندوق الكامل.',
+  'Left and right: fit between the A walls.': 'اليسار واليمين: يُركّبان بين الجدارين A.',
+  'Rests on top of the walls.': 'يرتكز فوق الجدران.',
+  'Lid lip': 'حافة الغطاء',
+  'Glued centred under the lid; drops inside the walls so the lid cannot slide.':
+    'تُلصق في منتصف أسفل الغطاء؛ وتنزل داخل الجدران فلا ينزلق الغطاء.',
+  'Front wall': 'الجدار الأمامي',
+  'Gable end with the doorway; full width.': 'الواجهة المثلثة مع الباب؛ بالعرض الكامل.',
+  'Back wall': 'الجدار الخلفي',
+  'Gable end opposite the door; full width.': 'الواجهة المثلثة المقابلة للباب؛ بالعرض الكامل.',
+  'Side wall': 'الجدار الجانبي',
+  'Fits between the front and back walls.': 'يُركّب بين الجدارين الأمامي والخلفي.',
+  'Roof A': 'السقف A',
+  'Left roof panel; its top edge runs past the ridge to cover the end of Roof B.':
+    'لوح السقف الأيسر؛ تمتد حافته العليا بعد القمة لتغطي طرف السقف B.',
+  'Roof B': 'السقف B',
+  'Right roof panel; its top edge butts under Roof A.':
+    'لوح السقف الأيمن؛ تلتقي حافته العليا تحت السقف A.',
+  'Chimney side': 'جانب المدخنة',
+  'Faces the gables; stepped bottom follows the roof slope (tall end downhill).':
+    'يواجه الواجهتين المثلثتين؛ وأسفله المدرّج يتبع ميل السقف (الطرف الأطول نحو الأسفل).',
+  'Chimney uphill wall': 'جدار المدخنة العلوي',
+  'Ridge side of the chimney, between the chimney sides.':
+    'جهة القمة من المدخنة، بين جانبي المدخنة.',
+  'Chimney downhill wall': 'جدار المدخنة السفلي',
+  'Eave side of the chimney, between the chimney sides.':
+    'جهة الحافة من المدخنة، بين جانبي المدخنة.',
+  'Front panel': 'اللوح الأمامي',
+  'Seen from the front and back; slot runs up from the bottom.':
+    'يُرى من الأمام والخلف؛ يمتد الشقّ من الأسفل للأعلى.',
+  'Cross panel': 'اللوح المتقاطع',
+  'Seen from the sides; slot runs down from the top and slides over the front panel.':
+    'يُرى من الجانبين؛ يمتد الشقّ من الأعلى للأسفل وينزلق فوق اللوح الأمامي.',
+  Side: 'الجانب',
+  Lip: 'الحافة',
+  Cross: 'المتقاطع',
+  'Fuse every piece': 'اكوِ كل قطعة',
+  'Make {n} pieces in all (quantities in the list). Iron both sides and let them cool flat under a weight.':
+    'اصنع {n} قطعة إجمالًا (الكميات في القائمة). اكوِ الجهتين واتركها تبرد مستوية تحت ثقل.',
+  'Glue the A walls to the base': 'ألصق الجدارين A بالقاعدة',
+  'Stand both Wall A pieces on the base along the front and back edges, flush with the outside ({w} beads, the full width).':
+    'أوقف قطعتي الجدار A على القاعدة على طول الحافتين الأمامية والخلفية، محاذيتين للخارج ({w} خرزة، العرض الكامل).',
+  'Glue the B walls between them': 'ألصق الجدارين B بينهما',
+  'The Wall B pieces ({n} wide) fit between the A walls, on the base, closing the left and right sides.':
+    'قطعتا الجدار B (بعرض {n}) تُركّبان بين الجدارين A على القاعدة، فتغلقان الجانبين الأيسر والأيمن.',
+  'Make the lid': 'اصنع الغطاء',
+  'Glue the lid lip ({w} × {d}) centred under the lid, 1 bead in from every edge. It drops inside the walls and stops the lid sliding off.':
+    'ألصق حافة الغطاء ({w} × {d}) في منتصف أسفل الغطاء، بخرزة واحدة للداخل من كل حافة. تنزل داخل الجدران وتمنع الغطاء من الانزلاق.',
+  'Join the walls': 'صِل الجدران',
+  'Glue the side walls ({side} wide) between the front and back walls ({w} wide), edges to faces, so the outside is {w} × {d} beads. The doorway goes at the front, at the bottom.':
+    'ألصق الجدارين الجانبيين (بعرض {side}) بين الجدارين الأمامي والخلفي (بعرض {w})، الحواف على الأوجه، ليكون المقاس الخارجي {w} × {d} خرزة. يكون الباب في الأمام، في الأسفل.',
+  'Add the roof': 'أضف السقف',
+  "Glue Roof B ({b} beads down the slope) on the right, resting on the gable steps, its top edge at the peak. Then glue Roof A ({a}) on the left: its top edge runs past the peak and covers B's edge. Both overhang the gables by 1 bead.":
+    'ألصق السقف B ({b} خرزة على طول الميل) على اليمين، مرتكزًا على درجات الواجهة المثلثة، وحافته العليا عند القمة. ثم ألصق السقف A ({a}) على اليسار: تمتد حافته العليا بعد القمة وتغطي حافة B. يبرز كلاهما عن الواجهتين بخرزة واحدة.',
+  'Build and place the chimney': 'ابنِ المدخنة وضعها',
+  'Glue the uphill and downhill walls ({n} wide) between the two chimney sides to make a square tube, tall end downhill. Glue it on Roof B with its uphill wall {x} beads from the left wall, about halfway along the roof.':
+    'ألصق الجدارين العلوي والسفلي (بعرض {n}) بين جانبي المدخنة لتصنع أنبوبًا مربعًا، والطرف الأطول نحو الأسفل. ألصقه على السقف B بحيث يبعد جداره العلوي {x} خرزة عن الجدار الأيسر، في منتصف السقف تقريبًا.',
+  'Slot the panels together': 'ركّب اللوحين في بعضهما',
+  "Hold the cross panel above the front panel at right angles, slot down. Line its slot (column {cross}) up with the front panel's slot (column {front}) and slide them together until the tops and bottoms are level. No glue needed; a dot of glue at the joint makes it permanent.":
+    'أمسك اللوح المتقاطع فوق اللوح الأمامي بزاوية قائمة، والشقّ للأسفل. حاذِ شقّه (العمود {cross}) مع شقّ اللوح الأمامي (العمود {front}) وأدخلهما في بعضهما حتى يتساوى الأعلى والأسفل. لا حاجة للصمغ؛ ونقطة صمغ عند الوصلة تجعلها دائمة.',
+  'Stand it up': 'أوقفه',
+  'Seen from above the two panels make a cross, so the ornament stands on its own. Add a loop of thread through a top bead to hang it.':
+    'من الأعلى يشكّل اللوحان صليبًا متقاطعًا، فتقف الزينة وحدها. أضف حلقة خيط عبر خرزة علوية لتعليقها.',
+  '{w} × {d} × {h} beads outside, with a lift-off lid.':
+    '{w} × {d} × {h} خرزة من الخارج، مع غطاء قابل للرفع.',
+  '{w} × {d} × {h} beads outside, open top.': '{w} × {d} × {h} خرزة من الخارج، مفتوح من الأعلى.',
+  '{w} beads wide, {d} deep, walls {h} high, 45° roof with a chimney.':
+    'بعرض {w} خرزة، وعمق {d}، وجدران بارتفاع {h}، وسقف بزاوية 45° مع مدخنة.',
+  '{w} beads wide, {d} deep, walls {h} high, 45° roof.':
+    'بعرض {w} خرزة، وعمق {d}، وجدران بارتفاع {h}، وسقف بزاوية 45°.',
+  'Tree panels {w} and {d} wide, {h} tall, slotted into a cross.':
+    'لوحا شجرة بعرض {w} و{d}، وارتفاع {h}، مركّبان كصليب.',
+  'Rectangular panels {w} and {d} wide, {h} tall, slotted into a cross.':
+    'لوحان مستطيلان بعرض {w} و{d}، وارتفاع {h}، مركّبان كصليب.',
+  'Slot in column {column}, {depth} beads deep from the top, 1 bead wide':
+    'شقّ في العمود {column}، بعمق {depth} خرزة من الأعلى، بعرض خرزة واحدة',
+  'Slot in column {column}, {depth} beads deep from the bottom, 1 bead wide':
+    'شقّ في العمود {column}، بعمق {depth} خرزة من الأسفل، بعرض خرزة واحدة',
+  'Sizes assume a fused piece is {n} bead thick (about the height of a bead after ironing both sides). Ironed pieces come out a little thinner than that, so joints are slightly loose rather than tight; the glue fills the gap.':
+    'تفترض المقاسات أن سماكة القطعة المكويّة {n} خرزة (نحو ارتفاع خرزة بعد كيّ الجهتين). تخرج القطع المكويّة أرقّ قليلًا، فتكون الوصلات أوسع قليلًا لا أضيق؛ ويملأ الصمغ الفراغ.',
+  'Iron every piece on both sides: fuse one side, flip it, and fuse the other, so the edges are strong enough to glue.':
+    'اكوِ كل قطعة من الجهتين: اكوِ جهة، واقلبها، واكوِ الأخرى، لتكون الحواف قوية بما يكفي للصق.',
+  'Let each piece cool under a heavy book or a flat board, so it stays flat; a warped wall leaves gaps at the joints.':
+    'اترك كل قطعة تبرد تحت كتاب ثقيل أو لوح مستوٍ لتبقى مستوية؛ فالجدار الملتوي يترك فراغات عند الوصلات.',
+  'Dry-fit the pieces before gluing. If a joint is tight, sand or trim the edge beads slightly with a craft knife (adults only).':
+    'جرّب تركيب القطع قبل اللصق. إن كانت وصلة ضيقة، فاصنفرها أو شذّب خرز الحافة قليلًا بسكين حِرف (للبالغين فقط).',
+  'Glue edge to face with tacky craft glue (or a little hot glue, adults only), hold or tape the joint until it sets, and work one joint at a time.':
+    'ألصق الحافة على الوجه بصمغ حِرف لزج (أو قليل من الصمغ الحار، للبالغين فقط)، وأمسك الوصلة أو ثبّتها بشريط حتى تجفّ، واعمل على وصلة واحدة كل مرة.',
+  'Slot-together pieces need no glue: hold them at right angles, line up the slots and slide them together.':
+    'القطع المتداخلة لا تحتاج صمغًا: أمسكها بزاوية قائمة، وحاذِ الشقوق وأدخلها في بعضها.',
 };

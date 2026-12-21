@@ -9,7 +9,9 @@ import {
   detectSpriteSize,
   effectiveCleanup,
   effectiveDither,
+  fillLocalized,
   minPaintAreaCells,
+  say,
   twoLevelOptions,
   usesSubjectWeighting,
 } from '@hobbygrid/color';
@@ -760,7 +762,6 @@ export async function analyzeImage(
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** A finding as written: each text plain English, or a template with values. */
 type AdviceText = string | LocalizedText;
@@ -770,24 +771,12 @@ type AdviceInput = Omit<ImageAdvice, 'title' | 'detail' | 'fixLabel' | 'i18n'> &
   fixLabel?: AdviceText;
 };
 
-/** A template and its values: "About {n} stitches tall." with { n: 18 }. */
-function say(text: string, params: NonNullable<LocalizedText['params']>): LocalizedText {
-  return { text, params };
-}
-
 function localized(text: AdviceText): LocalizedText {
   return typeof text === 'string' ? { text } : text;
 }
 
 /** The English text: the template with its values filled in. */
-export function fillText({ text, params, lowerFirst: lower }: LocalizedText): string {
-  const filled = text.replace(/\{(\w+)\}/g, (match, key: string) => {
-    const value = params?.[key];
-    if (value === undefined) return match;
-    return typeof value === 'object' ? fillText(value) : String(value);
-  });
-  return lower ? lowerFirst(filled) : filled;
-}
+export const fillText = fillLocalized;
 const pickSize = ({ width, height }: AnalyzeImageParams) => ({ width, height });
 
 function placedPieceByPiece(type: PatternType): boolean {

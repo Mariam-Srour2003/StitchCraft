@@ -106,15 +106,15 @@
             @for (p of pieces(); track p.piece.id) {
               <tr [attr.data-piece]="p.piece.id">
                 <td>
-                  {{ p.label | t }}
-                  <div class="b3d-table__note">{{ p.piece.role }}</div>
+                  {{ '{name} (×{n})' | t: { name: p.piece.name | t, n: p.piece.quantity } }}
+                  <div class="b3d-table__note">{{ p.piece.role | t }}</div>
                 </td>
                 <td>{{ p.piece.width }} × {{ p.piece.height }}</td>
                 <td>{{ p.beads * p.piece.quantity }}</td>
                 <td>
                   <span class="b3d-swatch" [style.background]="p.color.hex"></span>
                   <select
-                    [attr.aria-label]="'Colour for {part}' | t: { part: p.label | t }"
+                    [attr.aria-label]="'Colour for {part}' | t: { part: p.piece.name | t }"
                     (change)="setFill(p.piece.id, $any($event.target).value)"
                   >
                     @for (c of colors(); track c.code) {
