@@ -15,11 +15,13 @@ import {
 } from '@app/core/settings/settings.store';
 import { BeginnerToggle } from '@app/shared/beginner/beginner-toggle/beginner-toggle';
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 @Component({
   selector: 'sc-settings',
   standalone: true,
-  imports: [BeginnerToggle, Button],
+  imports: [TranslatePipe, BeginnerToggle, Button],
   templateUrl: './settings.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -58,7 +60,8 @@ export class SettingsComponent {
   }
 
   reset(): void {
-    if (this.confirmer.confirm('Reset all settings to their defaults?')) this.store.reset();
+    if (this.confirmer.confirm(translate('Reset all settings to their defaults?')))
+      this.store.reset();
   }
 }
 

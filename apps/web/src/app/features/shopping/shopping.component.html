@@ -1,10 +1,11 @@
 <div class="sc-page shopping">
   <header class="sc-page__header">
     <div>
-      <h1>Shopping list</h1>
+      <h1>{{ 'Shopping list' | t }}</h1>
       <p class="sc-page__lede">
-        Everything the selected patterns need, minus the threads in
-        <a routerLink="/threads">My stash</a>.
+        {{ 'Everything the selected patterns need, minus the threads in' | t }}
+        <a routerLink="/threads">{{ 'My stash' | t }}</a
+        >.
       </p>
     </div>
     <div class="sc-actions sc-no-print">
@@ -14,32 +15,37 @@
       <sc-button variant="secondary" (pressed)="copy()">{{
         copied() ? 'Copied' : 'Copy as text'
       }}</sc-button>
-      <sc-button variant="secondary" (pressed)="download()">Download</sc-button>
-      <sc-button variant="secondary" (pressed)="print()">Print</sc-button>
+      <sc-button variant="secondary" (pressed)="download()">{{ 'Download' | t }}</sc-button>
+      <sc-button variant="secondary" (pressed)="print()">{{ 'Print' | t }}</sc-button>
     </div>
   </header>
 
   @if (loading()) {
-    <p class="sc-muted">Loading your patterns…</p>
+    <p class="sc-muted">{{ 'Loading your patterns…' | t }}</p>
   } @else if (failed()) {
     <p role="alert">
-      Couldn't load your patterns. <button type="button" (click)="load()">Try again</button>
+      {{ "Couldn't load your patterns." | t }}
+      <button type="button" (click)="load()">{{ 'Try again' | t }}</button>
     </p>
   } @else if (patterns().length === 0) {
     <div class="sc-card">
-      <p>You don't have any patterns yet.</p>
+      <p>{{ "You don't have any patterns yet." | t }}</p>
       <div class="sc-actions">
-        <a routerLink="/templates">Start from a template</a
-        ><a routerLink="/projects">Go to projects</a>
+        <a routerLink="/templates">{{ 'Start from a template' | t }}</a
+        ><a routerLink="/projects">{{ 'Go to projects' | t }}</a>
       </div>
     </div>
   } @else {
     <div class="shopping__layout">
       <aside class="sc-card shopping__patterns sc-no-print">
-        <h2>Patterns</h2>
+        <h2>{{ 'Patterns' | t }}</h2>
         <div class="sc-actions">
-          <button type="button" class="shopping__link" (click)="selectAll(true)">All</button>
-          <button type="button" class="shopping__link" (click)="selectAll(false)">None</button>
+          <button type="button" class="shopping__link" (click)="selectAll(true)">
+            {{ 'All' | t }}
+          </button>
+          <button type="button" class="shopping__link" (click)="selectAll(false)">
+            {{ 'None' | t }}
+          </button>
         </div>
         <ul>
           @for (item of patterns(); track item.pattern.id) {
@@ -52,7 +58,7 @@
                 />
                 <span>
                   {{ item.pattern.name }}
-                  <span class="sc-muted">· {{ typeLabels[item.pattern.type] }}</span>
+                  <span class="sc-muted">· {{ typeLabels[item.pattern.type] | t }}</span>
                 </span>
               </label>
             </li>
@@ -61,64 +67,68 @@
       </aside>
 
       <div class="shopping__lists">
-        <section class="sc-stat-row" aria-label="Summary">
+        <section class="sc-stat-row" [attr.aria-label]="'Summary' | t">
           <div class="sc-stat">
             <span class="sc-stat__value">{{ totals().skeinsToBuy }}</span
-            ><span class="sc-stat__label">Skeins to buy</span>
+            ><span class="sc-stat__label">{{ 'Skeins to buy' | t }}</span>
           </div>
           <div class="sc-stat">
             <span class="sc-stat__value">{{ totals().covered }}</span
-            ><span class="sc-stat__label">Colors you already have</span>
+            ><span class="sc-stat__label">{{ 'Colors you already have' | t }}</span>
           </div>
           <div class="sc-stat">
             <span class="sc-stat__value">{{ totals().bags }}</span
-            ><span class="sc-stat__label">Drill bags</span>
+            ><span class="sc-stat__label">{{ 'Drill bags' | t }}</span>
           </div>
           @if (list().seedBeads.length > 0) {
             <div class="sc-stat">
               <span class="sc-stat__value">{{ totals().grams }} g</span
-              ><span class="sc-stat__label">Seed beads</span>
+              ><span class="sc-stat__label">{{ 'Seed beads' | t }}</span>
             </div>
           }
           @if (list().beads.length > 0) {
             <div class="sc-stat">
               <span class="sc-stat__value">{{ totals().packs }}</span
-              ><span class="sc-stat__label">Bead packs</span>
+              ><span class="sc-stat__label">{{ 'Bead packs' | t }}</span>
             </div>
           }
           @if (totals().sheets > 0) {
             <div class="sc-stat">
               <span class="sc-stat__value">{{ totals().sheets }}</span
-              ><span class="sc-stat__label">Tile sheets</span>
+              ><span class="sc-stat__label">{{ 'Tile sheets' | t }}</span>
             </div>
           }
           @if (list().fabric.length > 0) {
             <div class="sc-stat">
               <span class="sc-stat__value">{{ totals().yards }}</span
-              ><span class="sc-stat__label">Quilt fabric</span>
+              ><span class="sc-stat__label">{{ 'Quilt fabric' | t }}</span>
             </div>
           }
         </section>
 
-        <section class="sc-card sc-no-print shopping__order" aria-label="Where to buy">
+        <section class="sc-card sc-no-print shopping__order" [attr.aria-label]="'Where to buy' | t">
           <div class="shopping__section-head">
-            <h2>Where to buy</h2>
+            <h2>{{ 'Where to buy' | t }}</h2>
             <label class="shopping__toggle">
               <input
                 type="checkbox"
                 [checked]="includeCovered()"
                 (change)="includeCovered.set($any($event.target).checked); orderCopied.set(false)"
               />
-              Include colors already in my stash
+              {{ 'Include colors already in my stash' | t }}
             </label>
           </div>
           <p class="sc-muted shopping__note">
-            "Buy" links open a search for that color at shops in
-            {{ regionLabels[settings.shopRegion()] }}
-            (<a routerLink="/settings">change</a>) and at shops that ship worldwide. They're plain
-            searches: prices, stock and exact matches vary, and Hobbygrid doesn't endorse or earn
-            from any shop. "Copy order list" copies brand, code, name and quantity, one per line,
-            for pasting into a shop's quick-order box.
+            {{
+              '"Buy" links open a search for that colour at shops in {region} and at shops that ship worldwide.'
+                | t: { region: regionLabels[settings.shopRegion()] | t }
+            }}
+            (<a routerLink="/settings">{{ 'change' | t }}</a
+            >)
+            {{
+              "They're plain searches: prices, stock and exact matches vary, and Hobbygrid doesn't endorse or earn from any shop. \"Copy order list\" copies brand, code, name and quantity, one per line, for pasting into a shop's quick-order box."
+                | t
+            }}
           </p>
         </section>
 
@@ -127,7 +137,7 @@
             @if (links.length > 0) {
               <details class="shopping__buy sc-no-print">
                 <summary [attr.aria-label]="'Buy ' + line.brandLabel + ' ' + line.shopItem.code">
-                  Buy
+                  {{ 'Buy' | t }}
                 </summary>
                 <ul>
                   @for (link of links; track link.shop.id) {
@@ -146,36 +156,38 @@
         @if (cost().rows.length > 0) {
           <section class="sc-card shopping__cost" aria-labelledby="cost-heading">
             <div class="shopping__section-head">
-              <h2 id="cost-heading">Cost estimate</h2>
+              <h2 id="cost-heading">{{ 'Cost estimate' | t }}</h2>
               <label class="shopping__toggle sc-no-print">
-                Currency
+                {{ 'Currency' | t }}
                 <input
                   class="shopping__currency"
                   maxlength="3"
                   [value]="prices.currency()"
                   (change)="setCurrency($any($event.target))"
-                  aria-label="Currency code, like USD or EUR"
+                  [attr.aria-label]="'Currency code, like USD or EUR' | t"
                 />
               </label>
             </div>
             <p class="sc-muted">
-              Enter what one unit costs where you shop; the estimate covers what's left to buy after
-              your stash.
+              {{
+                "Enter what one unit costs where you shop; the estimate covers what's left to buy after your stash."
+                  | t
+              }}
             </p>
             <table class="sc-table">
               <thead>
                 <tr>
-                  <th scope="col">Material</th>
-                  <th scope="col" class="sc-num">To buy</th>
-                  <th scope="col" class="sc-num">Price each</th>
-                  <th scope="col" class="sc-num">Cost</th>
+                  <th scope="col">{{ 'Material' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'To buy' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Price each' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Cost' | t }}</th>
                 </tr>
               </thead>
               <tbody>
                 @for (row of cost().rows; track row.key) {
                   <tr>
-                    <td>{{ row.label }}</td>
-                    <td class="sc-num">{{ row.units }} × {{ row.unit }}</td>
+                    <td>{{ row.label | t }}</td>
+                    <td class="sc-num">{{ row.units }} × {{ row.unit | t }}</td>
                     <td class="sc-num">
                       <input
                         class="shopping__price"
@@ -207,32 +219,32 @@
 
         <section class="sc-card">
           <div class="shopping__section-head">
-            <h2>Floss</h2>
+            <h2>{{ 'Floss' | t }}</h2>
             <label class="shopping__toggle sc-no-print">
               <input
                 type="checkbox"
                 [checked]="hideOwned()"
                 (change)="hideOwned.set($any($event.target).checked)"
               />
-              Hide colors I have enough of
+              {{ 'Hide colors I have enough of' | t }}
             </label>
           </div>
           @if (list().threads.length === 0) {
-            <p class="sc-muted">No cross-stitch patterns selected.</p>
+            <p class="sc-muted">{{ 'No cross-stitch patterns selected.' | t }}</p>
           } @else if (threadLines().length === 0) {
-            <p>You have everything you need. Happy stitching!</p>
+            <p>{{ 'You have everything you need. Happy stitching!' | t }}</p>
           } @else {
             <table class="sc-table">
               <thead>
                 <tr>
-                  <th scope="col">Bought</th>
-                  <th scope="col">Thread</th>
-                  <th scope="col" class="sc-num">Stitches</th>
-                  <th scope="col" class="sc-num">Need</th>
-                  <th scope="col" class="sc-num">Have</th>
-                  <th scope="col" class="sc-num">Buy</th>
+                  <th scope="col">{{ 'Bought' | t }}</th>
+                  <th scope="col">{{ 'Thread' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Stitches' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Need' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Have' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Buy' | t }}</th>
                   <th scope="col" class="sc-no-print">
-                    <span class="sc-visually-hidden">Where to buy</span>
+                    <span class="sc-visually-hidden">{{ 'Where to buy' | t }}</span>
                   </th>
                 </tr>
               </thead>
@@ -251,7 +263,7 @@
                       <span class="sc-chip" [style.background]="line.hex"></span>
                       {{ lineLabel(line) }} {{ line.label }}
                       @if (covered(line)) {
-                        <span class="shopping__stash">In your stash</span>
+                        <span class="shopping__stash">{{ 'In your stash' | t }}</span>
                       }
                       <div class="sc-muted">{{ line.patterns.join(', ') }}</div>
                     </td>
@@ -270,9 +282,9 @@
             </table>
             @if (bought().size > 0) {
               <div class="sc-actions sc-no-print">
-                <sc-button (pressed)="moveBoughtToStash()"
-                  >Add bought threads to my stash</sc-button
-                >
+                <sc-button (pressed)="moveBoughtToStash()">{{
+                  'Add bought threads to my stash' | t
+                }}</sc-button>
               </div>
             }
           }
@@ -280,17 +292,17 @@
 
         @if (list().drills.length > 0) {
           <section class="sc-card">
-            <h2>Diamond painting drills</h2>
+            <h2>{{ 'Diamond painting drills' | t }}</h2>
             <table class="sc-table">
               <thead>
                 <tr>
-                  <th scope="col">Drill</th>
-                  <th scope="col" class="sc-num">Drills</th>
-                  <th scope="col" class="sc-num">Bags of 200</th>
-                  <th scope="col" class="sc-num">Have</th>
-                  <th scope="col" class="sc-num">Buy</th>
+                  <th scope="col">{{ 'Drill' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Drills' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Bags of 200' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Have' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Buy' | t }}</th>
                   <th scope="col" class="sc-no-print">
-                    <span class="sc-visually-hidden">Where to buy</span>
+                    <span class="sc-visually-hidden">{{ 'Where to buy' | t }}</span>
                   </th>
                 </tr>
               </thead>
@@ -317,28 +329,30 @@
               </tbody>
             </table>
             <div class="sc-actions sc-no-print">
-              <sc-button variant="secondary" (pressed)="addSectionToStash(list().drills)"
-                >Add what's left to buy to my stash</sc-button
-              >
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().drills)">{{
+                "Add what's left to buy to my stash" | t
+              }}</sc-button>
             </div>
           </section>
         }
 
         @if (list().seedBeads.length > 0) {
           <section class="sc-card">
-            <h2>Seed beads</h2>
+            <h2>{{ 'Seed beads' | t }}</h2>
             <p class="sc-muted">
-              Closest colours (DMC shades): match each to the seed bead you have or buy. Grams
-              assume Delica 11/0 (about 200 beads a gram) with 5% spare.
+              {{
+                'Closest colours (DMC shades): match each to the seed bead you have or buy. Grams assume Delica 11/0 (about 200 beads a gram) with 5% spare.'
+                  | t
+              }}
             </p>
             <table class="sc-table">
               <thead>
                 <tr>
-                  <th scope="col">Closest colour</th>
-                  <th scope="col" class="sc-num">Beads</th>
-                  <th scope="col" class="sc-num">Grams</th>
-                  <th scope="col" class="sc-num">Have</th>
-                  <th scope="col" class="sc-num">Buy</th>
+                  <th scope="col">{{ 'Closest colour' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Beads' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Grams' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Have' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Buy' | t }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -361,9 +375,9 @@
               </tbody>
             </table>
             <div class="sc-actions sc-no-print">
-              <sc-button variant="secondary" (pressed)="addSectionToStash(list().seedBeads)"
-                >Add what's left to buy to my stash</sc-button
-              >
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().seedBeads)">{{
+                "Add what's left to buy to my stash" | t
+              }}</sc-button>
             </div>
           </section>
         }
@@ -371,15 +385,15 @@
         @if (list().beads.length > 0) {
           <section class="sc-card" aria-labelledby="beads-heading">
             <div class="shopping__section-head">
-              <h2 id="beads-heading">Fuse beads</h2>
+              <h2 id="beads-heading">{{ 'Fuse beads' | t }}</h2>
               @if (substituteOptions().length > 0) {
                 <label class="shopping__toggle sc-no-print">
-                  Show substitutes in…
+                  {{ 'Show substitutes in…' | t }}
                   <select
                     [value]="substituteLineId() ?? ''"
                     (change)="setSubstituteLine($any($event.target).value)"
                   >
-                    <option value="">No substitutes</option>
+                    <option value="">{{ 'No substitutes' | t }}</option>
                     @for (option of substituteOptions(); track option.id) {
                       <option [value]="option.id">{{ option.line }}</option>
                     }
@@ -390,16 +404,16 @@
             <table class="sc-table">
               <thead>
                 <tr>
-                  <th scope="col">Bead</th>
-                  <th scope="col" class="sc-num">Beads</th>
-                  <th scope="col" class="sc-num">Packs of 1,000</th>
-                  <th scope="col" class="sc-num">Have</th>
-                  <th scope="col" class="sc-num">Buy</th>
+                  <th scope="col">{{ 'Bead' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Beads' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Packs of 1,000' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Have' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Buy' | t }}</th>
                   @if (substituteLine(); as target) {
-                    <th scope="col">Nearest {{ target.line }} bead</th>
+                    <th scope="col">{{ 'Nearest {line} bead' | t: { line: target.line } }}</th>
                   }
                   <th scope="col" class="sc-no-print">
-                    <span class="sc-visually-hidden">Where to buy</span>
+                    <span class="sc-visually-hidden">{{ 'Where to buy' | t }}</span>
                   </th>
                 </tr>
               </thead>
@@ -434,14 +448,17 @@
                               >ΔE {{ formatDeltaE(cell.substitute.deltaE) }}</span
                             >
                             @if (!cell.substitute.sameFinish) {
-                              <span class="sc-muted"
-                                >({{ cell.substitute.color.finish }} finish)</span
-                              >
+                              <span class="sc-muted">{{
+                                '({finish} finish)'
+                                  | t: { finish: cell.substitute.color.finish ?? '' | t }
+                              }}</span>
                             }
                           } @else if (cell.kind === 'same') {
-                            <span class="sc-muted">Already {{ target.line }}</span>
+                            <span class="sc-muted">{{
+                              'Already {line}' | t: { line: target.line }
+                            }}</span>
                           } @else {
-                            <span class="sc-muted">Different bead size</span>
+                            <span class="sc-muted">{{ 'Different bead size' | t }}</span>
                           }
                         }
                       </td>
@@ -454,12 +471,12 @@
               </tbody>
             </table>
             <div class="sc-actions sc-no-print">
-              <sc-button variant="secondary" (pressed)="addSectionToStash(list().beads)"
-                >Add what's left to buy to my stash</sc-button
-              >
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().beads)">{{
+                "Add what's left to buy to my stash" | t
+              }}</sc-button>
             </div>
             <p class="sc-muted">
-              Includes 5% spare. Pack sizes vary by brand; the bead counts are exact.
+              {{ 'Includes 5% spare. Pack sizes vary by brand; the bead counts are exact.' | t }}
             </p>
             @if (substituteLine()) {
               <p class="sc-muted">{{ deltaEHint }}</p>
@@ -469,17 +486,18 @@
 
         @if (list().yarns.length > 0) {
           <section class="sc-card">
-            <h2>Yarn</h2>
+            <h2>{{ 'Yarn' | t }}</h2>
             <p class="sc-muted">
-              Knitting and crochet colours. DMC colours are a colour reference: choose any yarn (or,
-              for filet, crochet thread) in a similar shade. How much you need depends on the yarn
-              and your gauge, so only the stitch, tile or block counts are listed.
+              {{
+                'Knitting and crochet colours. DMC colours are a colour reference: choose any yarn (or, for filet, crochet thread) in a similar shade. How much you need depends on the yarn and your gauge, so only the stitch, tile or block counts are listed.'
+                  | t
+              }}
             </p>
             <table class="sc-table">
               <thead>
                 <tr>
-                  <th scope="col">Colour</th>
-                  <th scope="col" class="sc-num">Amount</th>
+                  <th scope="col">{{ 'Colour' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Amount' | t }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -500,15 +518,15 @@
 
         @if (list().canvasYarn.length > 0) {
           <section class="sc-card">
-            <h2>Needlepoint yarn</h2>
+            <h2>{{ 'Needlepoint yarn' | t }}</h2>
             <table class="sc-table">
               <thead>
                 <tr>
-                  <th scope="col">Colour</th>
-                  <th scope="col" class="sc-num">Stitches</th>
-                  <th scope="col" class="sc-num">Yards</th>
-                  <th scope="col" class="sc-num">Have</th>
-                  <th scope="col" class="sc-num">Buy</th>
+                  <th scope="col">{{ 'Colour' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Stitches' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Yards' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Have' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Buy' | t }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -531,28 +549,30 @@
               </tbody>
             </table>
             <div class="sc-actions sc-no-print">
-              <sc-button variant="secondary" (pressed)="addSectionToStash(list().canvasYarn)"
-                >Add what's left to buy to my stash</sc-button
-              >
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().canvasYarn)">{{
+                "Add what's left to buy to my stash" | t
+              }}</sc-button>
             </div>
             <p class="sc-muted">
-              About 1.5 yards per square inch of tent stitch, plus 10% spare. Colours are the
-              closest stranded-cotton reference; match your wool to them by eye.
+              {{
+                'About 1.5 yards per square inch of tent stitch, plus 10% spare. Colours are the closest stranded-cotton reference; match your wool to them by eye.'
+                  | t
+              }}
             </p>
           </section>
         }
 
         @if (list().rugYarn.length > 0) {
           <section class="sc-card">
-            <h2>Latch-hook yarn</h2>
+            <h2>{{ 'Latch-hook yarn' | t }}</h2>
             <table class="sc-table">
               <thead>
                 <tr>
-                  <th scope="col">Colour</th>
-                  <th scope="col" class="sc-num">Knots</th>
-                  <th scope="col" class="sc-num">Packs of {{ rugPackSize }}</th>
-                  <th scope="col" class="sc-num">Have</th>
-                  <th scope="col" class="sc-num">Buy</th>
+                  <th scope="col">{{ 'Colour' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Knots' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Packs of {n}' | t: { n: rugPackSize } }}</th>
+                  <th scope="col" class="sc-num">{{ 'Have' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Buy' | t }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -575,29 +595,31 @@
               </tbody>
             </table>
             <div class="sc-actions sc-no-print">
-              <sc-button variant="secondary" (pressed)="addSectionToStash(list().rugYarn)"
-                >Add what's left to buy to my stash</sc-button
-              >
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().rugYarn)">{{
+                "Add what's left to buy to my stash" | t
+              }}</sc-button>
             </div>
             <p class="sc-muted">
-              One pre-cut piece per knot, plus 5% spare. Pack sizes vary by brand; the knot counts
-              are exact. Colours are the closest stranded-cotton reference.
+              {{
+                'One pre-cut piece per knot, plus 5% spare. Pack sizes vary by brand; the knot counts are exact. Colours are the closest stranded-cotton reference.'
+                  | t
+              }}
             </p>
           </section>
         }
 
         @if (list().tiles.length > 0) {
           <section class="sc-card">
-            <h2>Mosaic pieces</h2>
+            <h2>{{ 'Mosaic pieces' | t }}</h2>
             <table class="sc-table">
               <thead>
                 <tr>
-                  <th scope="col">Colour</th>
-                  <th scope="col">Size and material</th>
-                  <th scope="col" class="sc-num">Pieces</th>
-                  <th scope="col" class="sc-num">Need</th>
-                  <th scope="col" class="sc-num">Have</th>
-                  <th scope="col" class="sc-num">Buy</th>
+                  <th scope="col">{{ 'Colour' | t }}</th>
+                  <th scope="col">{{ 'Size and material' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Pieces' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Need' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Have' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Buy' | t }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -623,31 +645,31 @@
               </tbody>
             </table>
             <div class="sc-actions sc-no-print">
-              <sc-button variant="secondary" (pressed)="addSectionToStash(list().tiles)"
-                >Add what's left to buy to my stash</sc-button
-              >
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().tiles)">{{
+                "Add what's left to buy to my stash" | t
+              }}</sc-button>
             </div>
             <p class="sc-muted">
-              Tiles include 10% spare for cuts and breakage, in ~30 cm sheets, and their colours are
-              DMC shades used as a reference: pick tiles to match by eye, or convert with your own
-              colour set. Building bricks include a few spares; puzzle cubes and sticky notes use
-              their own colours.
+              {{
+                'Tiles include 10% spare for cuts and breakage, in ~30 cm sheets, and their colours are DMC shades used as a reference: pick tiles to match by eye, or convert with your own colour set. Building bricks include a few spares; puzzle cubes and sticky notes use their own colours.'
+                  | t
+              }}
             </p>
           </section>
         }
 
         @if (list().fabric.length > 0) {
           <section class="sc-card">
-            <h2>Quilt fabric</h2>
+            <h2>{{ 'Quilt fabric' | t }}</h2>
             <table class="sc-table">
               <thead>
                 <tr>
-                  <th scope="col">Fabric colour</th>
-                  <th scope="col">Square</th>
-                  <th scope="col" class="sc-num">Squares</th>
-                  <th scope="col" class="sc-num">Fabric</th>
-                  <th scope="col" class="sc-num">Have</th>
-                  <th scope="col" class="sc-num">Buy</th>
+                  <th scope="col">{{ 'Fabric colour' | t }}</th>
+                  <th scope="col">{{ 'Square' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Squares' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Fabric' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Have' | t }}</th>
+                  <th scope="col" class="sc-num">{{ 'Buy' | t }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -658,7 +680,7 @@
                       {{ colourCode(line) }} {{ line.label }}
                       <div class="sc-muted">{{ line.detail }}</div>
                     </td>
-                    <td>{{ line.sizeLabel }} finished</td>
+                    <td>{{ '{size} finished' | t: { size: line.sizeLabel } }}</td>
                     <td class="sc-num">{{ line.count }}</td>
                     <td class="sc-num">
                       <strong>{{ formatYards(line.needed) }}</strong>
@@ -672,23 +694,24 @@
               </tbody>
             </table>
             <div class="sc-actions sc-no-print">
-              <sc-button variant="secondary" (pressed)="addSectionToStash(list().fabric)"
-                >Add what's left to buy to my stash</sc-button
-              >
+              <sc-button variant="secondary" (pressed)="addSectionToStash(list().fabric)">{{
+                "Add what's left to buy to my stash" | t
+              }}</sc-button>
             </div>
             <p class="sc-muted">
-              Strips cut across a 42" usable width of fabric (WOF), squares with ¼" seam allowance,
-              rounded up to ⅛ yard. Colours are DMC thread colours used as a reference: match
-              fabrics by eye, or convert with your own colour set.
+              {{
+                'Strips cut across a 42" usable width of fabric (WOF), squares with ¼" seam allowance, rounded up to ⅛ yard. Colours are DMC thread colours used as a reference: match fabrics by eye, or convert with your own colour set.'
+                  | t
+              }}
             </p>
           </section>
         }
 
         @if (list().paints.length > 0) {
           <section class="sc-card">
-            <h2>Paints</h2>
+            <h2>{{ 'Paints' | t }}</h2>
             <p class="sc-muted">
-              Paint-by-number colors used (amounts depend on your paint and brush).
+              {{ 'Paint-by-number colors used (amounts depend on your paint and brush).' | t }}
             </p>
             <ul class="shopping__paints">
               @for (line of list().paints; track line.key) {

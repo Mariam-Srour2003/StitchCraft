@@ -1,44 +1,54 @@
 <div class="sc-page sc-page--narrow">
   <header>
-    <h1>Settings</h1>
-    <p class="sc-page__lede">Defaults for new patterns and estimates. Saved in this browser.</p>
+    <h1>{{ 'Settings' | t }}</h1>
+    <p class="sc-page__lede">
+      {{ 'Defaults for new patterns and estimates. Saved in this browser.' | t }}
+    </p>
   </header>
 
   <section class="sc-card" aria-labelledby="beginner-title">
-    <h2 id="beginner-title">Beginner mode</h2>
+    <h2 id="beginner-title">{{ 'Beginner mode' | t }}</h2>
     <p class="sc-muted">
-      A simpler Hobbygrid for kids and first-timers: three easy steps to turn a photo into a
-      pattern, bigger buttons, fewer tools, and a "how to" card for each craft.
+      {{
+        'A simpler Hobbygrid for kids and first-timers: three easy steps to turn a photo into a pattern, bigger buttons, fewer tools, and a "how to" card for each craft.'
+          | t
+      }}
     </p>
     <div><sc-beginner-toggle /></div>
   </section>
 
   <section class="sc-card">
-    <h2>Fabric &amp; thread</h2>
+    <h2>{{ 'Fabric & thread' | t }}</h2>
     <div class="sc-form-grid">
       <label class="sc-field">
-        Default fabric count
+        {{ 'Default fabric count' | t }}
         <select (change)="set('fabricCount', $any($event.target).value)">
           @for (count of [11, 14, 16, 18, 20, 22, 25, 28]; track count) {
             <option [value]="count" [selected]="count === store.fabricCount()">
-              {{ count }}-count
+              {{ '{n}-count' | t: { n: count } }}
             </option>
           }
         </select>
       </label>
       <label class="sc-field">
-        Strands for estimates
+        {{ 'Strands for estimates' | t }}
         <select (change)="set('strands', $any($event.target).value)">
           <option value="auto" [selected]="store.settings().strands === 'auto'">
-            Usual for the fabric
+            {{ 'Usual for the fabric' | t }}
           </option>
-          <option value="1" [selected]="store.settings().strands === 1">1 strand</option>
-          <option value="2" [selected]="store.settings().strands === 2">2 strands</option>
-          <option value="3" [selected]="store.settings().strands === 3">3 strands</option>
+          <option value="1" [selected]="store.settings().strands === 1">
+            {{ '1 strand' | t }}
+          </option>
+          <option value="2" [selected]="store.settings().strands === 2">
+            {{ '2 strands' | t }}
+          </option>
+          <option value="3" [selected]="store.settings().strands === 3">
+            {{ '3 strands' | t }}
+          </option>
         </select>
       </label>
       <label class="sc-field">
-        Default drill size (mm)
+        {{ 'Default drill size (mm)' | t }}
         <input
           type="number"
           min="1"
@@ -50,14 +60,17 @@
       </label>
     </div>
     <p class="sc-muted">
-      With these settings one skein covers about {{ stitchesPerSkeinPreview() }} full stitches.
+      {{
+        'With these settings one skein covers about {n} full stitches.'
+          | t: { n: stitchesPerSkeinPreview() }
+      }}
     </p>
   </section>
 
   <section class="sc-card">
-    <h2>Your pace</h2>
+    <h2>{{ 'Your pace' | t }}</h2>
     <label class="sc-field">
-      Stitches per hour
+      {{ 'Stitches per hour' | t }}
       <input
         type="number"
         min="1"
@@ -67,19 +80,21 @@
       />
     </label>
     <p class="sc-muted">
-      Used for "hours left" estimates on {{ paceCrafts }} patterns, which are worked one cell at a
-      time. Most stitchers manage 50–120 full stitches an hour.
+      {{
+        'Used for "hours left" estimates on {crafts} patterns, which are worked one cell at a time. Most stitchers manage 50–120 full stitches an hour.'
+          | t: { crafts: paceCrafts }
+      }}
     </p>
   </section>
 
   <section class="sc-card">
-    <h2>Appearance</h2>
+    <h2>{{ 'Appearance' | t }}</h2>
     <label class="sc-field">
-      Pattern canvas theme
+      {{ 'Pattern canvas theme' | t }}
       <select (change)="set('canvasTheme', $any($event.target).value)">
         @for (theme of themes; track theme.value) {
           <option [value]="theme.value" [selected]="theme.value === store.canvasTheme()">
-            {{ theme.label }}
+            {{ theme.label | t }}
           </option>
         }
       </select>
@@ -87,29 +102,35 @@
   </section>
 
   <section class="sc-card">
-    <h2>Shopping</h2>
+    <h2>{{ 'Shopping' | t }}</h2>
     <label class="sc-field">
-      Where to buy: shops in
+      {{ 'Where to buy: shops in' | t }}
       <select (change)="set('shopRegion', $any($event.target).value)">
         <option value="auto" [selected]="store.settings().shopRegion === 'auto'">
-          Based on my browser ({{ regionLabels[store.detectedShopRegion] }})
+          {{
+            'Based on my browser ({region})'
+              | t: { region: regionLabels[store.detectedShopRegion] | t }
+          }}
         </option>
         @for (region of shopRegions; track region.value) {
           <option [value]="region.value" [selected]="store.settings().shopRegion === region.value">
-            {{ region.label }}
+            {{ region.label | t }}
           </option>
         }
       </select>
     </label>
     <p class="sc-muted">
-      The shopping list links to searches at shops in this region, plus shops that ship worldwide.
+      {{
+        'The shopping list links to searches at shops in this region, plus shops that ship worldwide.'
+          | t
+      }}
     </p>
   </section>
 
   <div class="sc-actions">
-    <sc-button variant="ghost" (pressed)="reset()">Reset to defaults</sc-button>
+    <sc-button variant="ghost" (pressed)="reset()">{{ 'Reset to defaults' | t }}</sc-button>
     @if (saved()) {
-      <span class="sc-muted" role="status">Saved.</span>
+      <span class="sc-muted" role="status">{{ 'Saved.' | t }}</span>
     }
   </div>
 </div>

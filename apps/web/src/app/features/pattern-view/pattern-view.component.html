@@ -1,12 +1,12 @@
 @if (loading()) {
-  <p class="sc-page sc-muted">Loading pattern…</p>
+  <p class="sc-page sc-muted">{{ 'Loading pattern…' | t }}</p>
 } @else if (notFound()) {
   <div class="sc-page">
     <sc-empty-state
-      title="Pattern not found"
+      [title]="'Pattern not found' | t"
       description="It may have been deleted, or it belongs to another account."
     />
-    <a routerLink="/projects">Back to projects</a>
+    <a routerLink="/projects">{{ 'Back to projects' | t }}</a>
   </div>
 } @else {
   @if (pattern(); as p) {
@@ -14,9 +14,9 @@
       <header class="sc-page__header">
         <div>
           <p class="sc-muted view__type">
-            {{ typeLabels[p.type] }}
+            {{ typeLabels[p.type] | t }}
             @if (stitchLabel(); as stitch) {
-              · {{ stitch }} stitch
+              · {{ '{stitch} stitch' | t: { stitch: stitch | t } }}
             }
           </p>
           <h1>{{ p.name }}</h1>
@@ -32,54 +32,58 @@
           />
         </div>
         <div class="sc-actions sc-no-print">
-          <a class="view__link-button view__link-button--primary" [routerLink]="['/editor', p.id]"
-            >Edit</a
+          <a
+            class="view__link-button view__link-button--primary"
+            [routerLink]="['/editor', p.id]"
+            >{{ 'Edit' | t }}</a
           >
           <a
             class="view__link-button"
             [routerLink]="['/editor', p.id]"
             [queryParams]="{ mode: 'stitch' }"
-            >Stitch</a
+            >{{ 'Stitch' | t }}</a
           >
           <a class="view__link-button" [routerLink]="['/patterns', p.id, 'follow']">{{
             'Follow row by row' | t
           }}</a>
-          <sc-button variant="secondary" [disabled]="busy()" (pressed)="duplicate()"
-            >Duplicate</sc-button
-          >
-          <sc-button variant="secondary" [disabled]="busy()" (pressed)="saveColorsAsSet()"
-            >Save colours as a set</sc-button
-          >
-          <sc-button variant="secondary" (pressed)="sharing.set(true)">Share</sc-button>
-          <sc-button variant="secondary" (pressed)="print()">Print chart</sc-button>
-          <sc-button variant="ghost" [disabled]="busy()" (pressed)="remove()">Delete</sc-button>
+          <sc-button variant="secondary" [disabled]="busy()" (pressed)="duplicate()">{{
+            'Duplicate' | t
+          }}</sc-button>
+          <sc-button variant="secondary" [disabled]="busy()" (pressed)="saveColorsAsSet()">{{
+            'Save colours as a set' | t
+          }}</sc-button>
+          <sc-button variant="secondary" (pressed)="sharing.set(true)">{{ 'Share' | t }}</sc-button>
+          <sc-button variant="secondary" (pressed)="print()">{{ 'Print chart' | t }}</sc-button>
+          <sc-button variant="ghost" [disabled]="busy()" (pressed)="remove()">{{
+            'Delete' | t
+          }}</sc-button>
         </div>
         <p class="sc-no-print" role="status" aria-live="polite">
           {{ colorSetMessage() }}
           @if (colorSetMessage().startsWith('Saved')) {
-            <a routerLink="/my-colours">Open My colours</a>
+            <a routerLink="/my-colours">{{ 'Open My colours' | t }}</a>
           }
         </p>
       </header>
 
       @if (stats(); as s) {
-        <section class="sc-stat-row" aria-label="Pattern details">
+        <section class="sc-stat-row" [attr.aria-label]="'Pattern details' | t">
           <div class="sc-stat">
             <span class="sc-stat__value">{{ s.total }}</span>
             <span class="sc-stat__label">{{ cellNoun(p.type) }}</span>
           </div>
           <div class="sc-stat">
             <span class="sc-stat__value">{{ s.colorsUsed }}</span>
-            <span class="sc-stat__label">Colors</span>
+            <span class="sc-stat__label">{{ 'Colors' | t }}</span>
           </div>
           <div class="sc-stat">
             <span class="sc-stat__value">{{ s.percent }}%</span>
-            <span class="sc-stat__label">Done ({{ s.done }})</span>
+            <span class="sc-stat__label">{{ 'Done ({n})' | t: { n: s.done } }}</span>
           </div>
           @if (hoursLeft() !== null) {
             <div class="sc-stat">
               <span class="sc-stat__value">{{ hoursLeft() }}h</span>
-              <span class="sc-stat__label">Left at your pace (est.)</span>
+              <span class="sc-stat__label">{{ 'Left at your pace (est.)' | t }}</span>
             </div>
           }
         </section>
@@ -106,32 +110,34 @@
             [checked]="showProgress()"
             (change)="showProgress.set($any($event.target).checked)"
           />
-          Show progress
+          {{ 'Show progress' | t }}
         </label>
         @if (canMirror()) {
           <button
             type="button"
             class="sc-toggle-button"
             [attr.aria-pressed]="mirrored()"
-            title="Show the design flipped left-right, as it lies when ironed from the back"
+            [attr.title]="
+              'Show the design flipped left-right, as it lies when ironed from the back' | t
+            "
             (click)="mirrored.set(!mirrored())"
           >
-            Mirror (as ironed)
+            {{ 'Mirror (as ironed)' | t }}
           </button>
         }
         <label class="view__check">
-          Colour vision
+          {{ 'Colour vision' | t }}
           <select data-testid="color-vision" (change)="colorVision.set($any($event.target).value)">
             @for (option of colorVisionOptions; track option.value) {
               <option [value]="option.value" [selected]="option.value === colorVision()">
-                {{ option.label }}
+                {{ option.label | t }}
               </option>
             }
           </select>
         </label>
         @if (tileStyle() && mode() === 'tile') {
           <div class="view__grout">
-            <span>Grout</span>
+            <span>{{ 'Grout' | t }}</span>
             <sc-segmented-toggle
               [options]="groutOptions"
               [value]="groutColor()"
@@ -178,16 +184,20 @@
             <div class="view__vision" role="status" data-testid="vision-note">
               @if (confusable().length === 0) {
                 <p>
-                  Every colour in this chart stays distinguishable with this colour vision (a
-                  simulation, not a diagnosis).
+                  {{
+                    'Every colour in this chart stays distinguishable with this colour vision (a simulation, not a diagnosis).'
+                      | t
+                  }}
                 </p>
               } @else {
-                <p>These look alike with this colour vision; tell them apart by symbol:</p>
+                <p>
+                  {{ 'These look alike with this colour vision; tell them apart by symbol:' | t }}
+                </p>
                 <ul>
                   @for (pair of confusable(); track pair.a.index + '-' + pair.b.index) {
                     <li>
                       <span class="sc-chip" [style.background]="pair.a.color.hex"></span>
-                      {{ pair.a.symbol }} {{ colorLabel(pair.a) }} and
+                      {{ pair.a.symbol }} {{ colorLabel(pair.a) }} {{ 'and' | t }}
                       <span class="sc-chip" [style.background]="pair.b.color.hex"></span>
                       {{ pair.b.symbol }} {{ colorLabel(pair.b) }}
                     </li>
@@ -195,14 +205,14 @@
                 </ul>
                 @if (mode() !== 'symbol' && mode() !== 'number') {
                   <button type="button" class="sc-toggle-button" (click)="mode.set('symbol')">
-                    Show symbols
+                    {{ 'Show symbols' | t }}
                   </button>
                 }
               }
             </div>
           }
           @if (wordChartLayout(); as layout) {
-            <h2>Word chart</h2>
+            <h2>{{ 'Word chart' | t }}</h2>
             <sc-word-chart
               [grid]="grid()"
               [width]="p.width"
@@ -234,7 +244,7 @@
                   [checked]="showRowNumbers()"
                   (change)="showRowNumbers.set($any($event.target).checked)"
                 />
-                Show row numbers on the chart
+                {{ 'Show row numbers on the chart' | t }}
               </label>
             }
           </div>
@@ -258,12 +268,21 @@
       }
 
       @if (sheetGuide(); as sheets) {
-        <section class="sc-card view__guide" [attr.aria-label]="sheets.section.one + ' map'">
-          <h2>{{ sheets.section.one | titlecase }} map</h2>
+        <section
+          class="sc-card view__guide"
+          [attr.aria-label]="'{section} map' | t: { section: sheets.section.one | t }"
+        >
+          <h2>{{ '{section} map' | t: { section: sheets.section.one | t | titlecase } }}</h2>
           <p class="sc-muted">
-            Sections of {{ sheets.sheetSide }} × {{ sheets.sheetSide }} {{ sheets.piece.many }}, one
-            {{ sheets.section.one }} each, lettered by row and numbered by column. Build one section
-            at a time; the bold lines on the chart are the {{ sheets.section.one }} edges.
+            {{
+              'Sections of {n} × {n} {pieces}, one {section} each, lettered by row and numbered by column. Build one section at a time; the bold lines on the chart are the {section} edges.'
+                | t
+                  : {
+                      n: sheets.sheetSide,
+                      pieces: sheets.piece.many | t,
+                      section: sheets.section.one | t,
+                    }
+            }}
           </p>
           <div
             class="view__sheet-grid"
@@ -272,10 +291,16 @@
             @for (section of sheets.sections; track section.label) {
               <div class="view__sheet">
                 <strong>{{ section.label }}</strong>
-                <span class="sc-muted"
-                  >columns {{ section.columns.from }}–{{ section.columns.to }}, rows
-                  {{ section.rows.from }}–{{ section.rows.to }}</span
-                >
+                <span class="sc-muted">{{
+                  'columns {c1}–{c2}, rows {r1}–{r2}'
+                    | t
+                      : {
+                          c1: section.columns.from,
+                          c2: section.columns.to,
+                          r1: section.rows.from,
+                          r2: section.rows.to,
+                        }
+                }}</span>
                 <span>{{ section.tiles }} {{ sheets.piece.many }}</span>
                 @if (section.face; as face) {
                   <span class="view__cube-face" [attr.aria-label]="'Face of cube ' + section.label">
@@ -291,12 +316,13 @@
       }
 
       @if (quiltGuide(); as quilt) {
-        <section class="sc-card view__guide" aria-label="Cutting list">
-          <h2>Cutting list</h2>
+        <section class="sc-card view__guide" [attr.aria-label]="'Cutting list' | t">
+          <h2>{{ 'Cutting list' | t }}</h2>
           <p class="sc-muted">
-            {{ quilt.finished }}" finished squares, cut {{ quilt.cut }}" (¼" seam allowance each
-            side), from strips across a 42" usable width of fabric (WOF). Fabric is rounded up to
-            the next ⅛ yard.
+            {{
+              '{finished}" finished squares, cut {cut}" (¼" seam allowance each side), from strips across a 42" usable width of fabric (WOF). Fabric is rounded up to the next ⅛ yard.'
+                | t: { finished: quilt.finished, cut: quilt.cut }
+            }}
           </p>
           <ul class="view__list">
             @for (line of quilt.cutting; track line.symbol) {
@@ -307,14 +333,16 @@
             }
           </ul>
           <p>
-            Fabric in all: <strong>{{ quilt.totalYards }}</strong>
+            {{ 'Fabric in all:' | t }} <strong>{{ quilt.totalYards }}</strong>
           </p>
         </section>
-        <section class="sc-card view__guide" aria-label="Piecing order">
-          <h2>Piecing order</h2>
+        <section class="sc-card view__guide" [attr.aria-label]="'Piecing order' | t">
+          <h2>{{ 'Piecing order' | t }}</h2>
           <p class="sc-muted">
-            Sew each row's squares left to right in this order ("A ×3" is three A squares side by
-            side), press, then sew the rows together from the top.
+            {{
+              'Sew each row\'s squares left to right in this order ("A ×3" is three A squares side by side), press, then sew the rows together from the top.'
+                | t
+            }}
           </p>
           <ul class="view__piecing">
             @for (row of quilt.piecing; track $index) {

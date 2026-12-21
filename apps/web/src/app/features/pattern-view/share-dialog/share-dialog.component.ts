@@ -19,6 +19,8 @@ import { SharingApiService } from '@app/data-access/sharing-api.service';
 import { PATTERN_TYPE_LABELS, PATTERN_TYPES } from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
 import { Modal } from '@app/shared/ui/modal/modal';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 /**
  * Owner controls for one pattern: share it by an unguessable link (copy,
@@ -29,7 +31,7 @@ import { Modal } from '@app/shared/ui/modal/modal';
 @Component({
   selector: 'sc-share-dialog',
   standalone: true,
-  imports: [Button, Modal],
+  imports: [TranslatePipe, Button, Modal],
   templateUrl: './share-dialog.component.html',
   styleUrl: './share-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -98,13 +100,16 @@ export class ShareDialogComponent implements OnInit {
   }
 
   async regenerate(): Promise<void> {
-    if (!this.confirmer.confirm('Make a new link? The current link will stop working.')) return;
+    if (!this.confirmer.confirm(translate('Make a new link? The current link will stop working.')))
+      return;
     await this.run(this.api.regenerateLink(this.patternId()));
   }
 
   async revoke(): Promise<void> {
-    const published = this.status()?.listing ? ' It will also be removed from the gallery.' : '';
-    if (!this.confirmer.confirm(`Stop sharing? The link will stop working.${published}`)) return;
+    const question = this.status()?.listing
+      ? 'Stop sharing? The link will stop working. It will also be removed from the gallery.'
+      : 'Stop sharing? The link will stop working.';
+    if (!this.confirmer.confirm(translate(question))) return;
     await this.run(this.api.revokeLink(this.patternId()));
   }
 
@@ -130,7 +135,11 @@ export class ShareDialogComponent implements OnInit {
   }
 
   async unpublish(): Promise<void> {
-    if (!this.confirmer.confirm('Remove this pattern from the gallery? The link keeps working.'))
+    if (
+      !this.confirmer.confirm(
+        translate('Remove this pattern from the gallery? The link keeps working.'),
+      )
+    )
       return;
     await this.run(this.api.unpublish(this.patternId()));
   }
@@ -175,7 +184,9 @@ export class ShareDialogComponent implements OnInit {
       const http = error as { status?: number; error?: { message?: unknown } } | null;
       const message = http?.status === 403 ? http.error?.message : null;
       this.error.set(
-        typeof message === 'string' ? message : 'Something went wrong. Please try again.',
+        typeof message === 'string'
+          ? message
+          : translate('Something went wrong. Please try again.'),
       );
     } finally {
       this.busy.set(false);

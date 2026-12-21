@@ -1,33 +1,37 @@
 <div class="my-colours-page">
   <header class="my-colours-page__header">
-    <h1>My colours</h1>
+    <h1>{{ 'My colours' | t }}</h1>
     <div class="my-colours-page__actions">
-      <sc-button variant="secondary" (pressed)="openImport()">Import colours</sc-button>
-      <sc-button (pressed)="openCreate()">New colour set</sc-button>
+      <sc-button variant="secondary" (pressed)="openImport()">{{ 'Import colours' | t }}</sc-button>
+      <sc-button (pressed)="openCreate()">{{ 'New colour set' | t }}</sc-button>
     </div>
   </header>
 
   <p class="my-colours-page__intro">
-    Colour sets are the colours you actually own. Convert a photo with one and the pattern uses only
-    those colours - handy for any hobby without a built-in colour list.
+    {{
+      'Colour sets are the colours you actually own. Convert a photo with one and the pattern uses only those colours - handy for any hobby without a built-in colour list.'
+        | t
+    }}
   </p>
 
   <p class="my-colours-page__status" role="status" aria-live="polite">{{ status() }}</p>
 
   @if (loading()) {
-    <p>Loading…</p>
+    <p>{{ 'Loading…' | t }}</p>
   } @else if (loadError()) {
     <p class="my-colours-page__error" role="alert">{{ loadError() }}</p>
   } @else if (sets().length === 0) {
     <sc-empty-state
-      title="No colour sets yet"
+      [title]="'No colour sets yet' | t"
       description="Make a set of the colours you have - the 24 yarn colours on your shelf, the bead tubs in your drawer, your tile or paint colours. Then pick it in the converter and photos turn into patterns you can make with exactly what you own."
     >
-      <sc-button (pressed)="openCreate()">Make a colour set</sc-button>
-      <sc-button variant="secondary" (pressed)="openImport()">Paste or import a list</sc-button>
+      <sc-button (pressed)="openCreate()">{{ 'Make a colour set' | t }}</sc-button>
+      <sc-button variant="secondary" (pressed)="openImport()">{{
+        'Paste or import a list' | t
+      }}</sc-button>
     </sc-empty-state>
   } @else {
-    <ul class="my-colours-page__list" aria-label="Your colour sets">
+    <ul class="my-colours-page__list" [attr.aria-label]="'Your colour sets' | t">
       @for (set of sets(); track set.id) {
         <li class="my-colours-page__item">
           <div class="my-colours-page__item-header">
@@ -35,7 +39,7 @@
             <span class="my-colours-page__meta">
               {{ set.colors.length }} {{ set.colors.length === 1 ? 'colour' : 'colours' }}
               @if (set.craftHint) {
-                · for {{ craftLabel(set.craftHint) }}
+                · {{ 'for {craft}' | t: { craft: craftLabel(set.craftHint) | t } }}
               }
             </span>
           </div>
@@ -53,9 +57,9 @@
             }
           </ul>
           <div class="my-colours-page__item-actions">
-            <sc-button variant="secondary" (pressed)="openEdit(set)">Edit</sc-button>
-            <sc-button variant="ghost" (pressed)="exportSet(set)">Export CSV</sc-button>
-            <sc-button variant="danger" (pressed)="deleteSet(set)">Delete</sc-button>
+            <sc-button variant="secondary" (pressed)="openEdit(set)">{{ 'Edit' | t }}</sc-button>
+            <sc-button variant="ghost" (pressed)="exportSet(set)">{{ 'Export CSV' | t }}</sc-button>
+            <sc-button variant="danger" (pressed)="deleteSet(set)">{{ 'Delete' | t }}</sc-button>
           </div>
         </li>
       }
@@ -70,35 +74,37 @@
         novalidate
       >
         <label>
-          Name
+          {{ 'Name' | t }}
           <input
             type="text"
             name="setName"
             required
             maxlength="80"
-            placeholder="e.g. Shelf yarn"
+            [attr.placeholder]="'e.g. Shelf yarn' | t"
             [value]="d.name"
             (input)="setDraftName($any($event.target).value)"
           />
         </label>
         <label>
-          Made for (optional)
+          {{ 'Made for (optional)' | t }}
           <select
             name="craftHint"
             [value]="d.craftHint"
             (change)="setDraftCraft($any($event.target).value)"
           >
-            <option value="" [selected]="d.craftHint === ''">Any craft</option>
+            <option value="" [selected]="d.craftHint === ''">{{ 'Any craft' | t }}</option>
             @for (option of craftOptions; track option.value) {
               <option [value]="option.value" [selected]="option.value === d.craftHint">
-                {{ option.label }}
+                {{ option.label | t }}
               </option>
             }
           </select>
         </label>
 
         <fieldset class="my-colours-page__colors">
-          <legend>Colours ({{ d.colors.length }} of at most {{ maxColors }})</legend>
+          <legend>
+            {{ 'Colours ({n} of at most {max})' | t: { n: d.colors.length, max: maxColors } }}
+          </legend>
           @for (color of d.colors; track color.key; let i = $index) {
             <div
               class="my-colours-page__color-row"
@@ -106,7 +112,7 @@
               [attr.aria-label]="'Colour ' + (i + 1)"
             >
               <label class="my-colours-page__color-input">
-                <span class="sc-visually-hidden">Colour {{ i + 1 }} value</span>
+                <span class="sc-visually-hidden">{{ 'Colour {n} value' | t: { n: i + 1 } }}</span>
                 <input
                   type="color"
                   [value]="color.hex"
@@ -114,21 +120,23 @@
                 />
               </label>
               <label>
-                <span class="sc-visually-hidden">Colour {{ i + 1 }} name</span>
+                <span class="sc-visually-hidden">{{ 'Colour {n} name' | t: { n: i + 1 } }}</span>
                 <input
                   type="text"
-                  placeholder="Name"
+                  [attr.placeholder]="'Name' | t"
                   maxlength="80"
                   [value]="color.name"
                   (input)="updateColor(color.key, { name: $any($event.target).value })"
                 />
               </label>
               <label>
-                <span class="sc-visually-hidden">Colour {{ i + 1 }} code (optional)</span>
+                <span class="sc-visually-hidden">{{
+                  'Colour {n} code (optional)' | t: { n: i + 1 }
+                }}</span>
                 <input
                   type="text"
                   class="my-colours-page__code"
-                  placeholder="Code"
+                  [attr.placeholder]="'Code' | t"
                   maxlength="20"
                   [value]="color.code"
                   (input)="updateColor(color.key, { code: $any($event.target).value })"
@@ -142,7 +150,7 @@
                 "
                 (click)="removeColor(color.key)"
               >
-                Remove
+                {{ 'Remove' | t }}
               </button>
             </div>
           }
@@ -150,7 +158,7 @@
             variant="secondary"
             [disabled]="d.colors.length >= maxColors"
             (pressed)="addColor()"
-            >Add colour</sc-button
+            >{{ 'Add colour' | t }}</sc-button
           >
         </fieldset>
 
@@ -177,34 +185,34 @@
         novalidate
       >
         <label>
-          Name
+          {{ 'Name' | t }}
           <input
             type="text"
             name="importName"
             required
             maxlength="80"
-            placeholder="e.g. Bead drawer"
+            [attr.placeholder]="'e.g. Bead drawer' | t"
             [value]="imp.name"
             (input)="setImportField({ name: $any($event.target).value })"
           />
         </label>
         <label>
-          Made for (optional)
+          {{ 'Made for (optional)' | t }}
           <select
             name="importCraft"
             [value]="imp.craftHint"
             (change)="setImportField({ craftHint: $any($event.target).value })"
           >
-            <option value="" [selected]="imp.craftHint === ''">Any craft</option>
+            <option value="" [selected]="imp.craftHint === ''">{{ 'Any craft' | t }}</option>
             @for (option of craftOptions; track option.value) {
               <option [value]="option.value" [selected]="option.value === imp.craftHint">
-                {{ option.label }}
+                {{ option.label | t }}
               </option>
             }
           </select>
         </label>
         <label>
-          Paste colours, one per line
+          {{ 'Paste colours, one per line' | t }}
           <textarea
             name="importText"
             rows="8"
@@ -214,11 +222,12 @@
           ></textarea>
         </label>
         <p id="import-format" class="my-colours-page__hint">
-          Each line is <code>code,name,#RRGGBB</code>, <code>name,#RRGGBB</code> or just
-          <code>#RRGGBB</code>. A header line and spreadsheet copies (tabs) are fine.
+          {{ 'Each line is' | t }} <code>code,name,#RRGGBB</code>, <code>name,#RRGGBB</code>
+          {{ 'or just' | t }} <code>#RRGGBB</code>.
+          {{ 'A header line and spreadsheet copies (tabs) are fine.' | t }}
         </p>
         <label>
-          Or choose a CSV file
+          {{ 'Or choose a CSV file' | t }}
           <input
             type="file"
             name="importFile"
@@ -227,24 +236,31 @@
           />
         </label>
         @if (imp.fileName) {
-          <p class="my-colours-page__hint">Read from {{ imp.fileName }}.</p>
+          <p class="my-colours-page__hint">{{ 'Read from {file}.' | t: { file: imp.fileName } }}</p>
         }
 
         @if (imp.text.trim()) {
           <p class="my-colours-page__hint" aria-live="polite">
-            {{ importParsed().colors.length }} colours found
+            {{ '{n} colours found' | t: { n: importParsed().colors.length } }}
             @if (importParsed().errors.length > 0) {
-              · {{ importParsed().errors.length }} lines can't be read and will be left out
+              ·
+              {{
+                "{n} lines can't be read and will be left out"
+                  | t: { n: importParsed().errors.length }
+              }}
             }
           </p>
         }
         @if (importParsed().errors.length > 0 || importServerErrors().length > 0) {
-          <ul class="my-colours-page__line-errors" aria-label="Lines that can't be read">
+          <ul
+            class="my-colours-page__line-errors"
+            [attr.aria-label]="'Lines that can\'t be read' | t"
+          >
             @for (
               error of importServerErrors().length ? importServerErrors() : importParsed().errors;
               track error.line
             ) {
-              <li>Line {{ error.line }}: {{ error.message }}</li>
+              <li>{{ 'Line {n}: {message}' | t: { n: error.line, message: error.message } }}</li>
             }
           </ul>
         }
@@ -252,9 +268,9 @@
           <p class="my-colours-page__error" role="alert">{{ importMessage() }}</p>
         }
 
-        <sc-button type="submit" [disabled]="saving() || importParsed().colors.length === 0"
-          >Import {{ importParsed().colors.length }} colours</sc-button
-        >
+        <sc-button type="submit" [disabled]="saving() || importParsed().colors.length === 0">{{
+          'Import {n} colours' | t: { n: importParsed().colors.length }
+        }}</sc-button>
       </form>
     </sc-modal>
   }

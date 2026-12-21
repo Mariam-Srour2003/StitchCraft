@@ -5,13 +5,14 @@ import { firstValueFrom } from 'rxjs';
 import { DmcColor } from '@hobbygrid/types';
 
 import { PalettesApiService } from '@app/data-access/palettes-api.service';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 const PAGE_SIZE = 60;
 
 @Component({
   selector: 'sc-dmc-browse',
   standalone: true,
-  imports: [FormsModule],
+  imports: [TranslatePipe, FormsModule],
   templateUrl: './dmc-browse.component.html',
   styleUrl: './dmc-browse.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

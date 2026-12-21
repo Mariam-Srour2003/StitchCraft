@@ -42,6 +42,13 @@ test('switches to Arabic, right to left, and back', async ({ page }) => {
   await expect(page).toHaveURL(/\/converter\/proj-\d+$/);
   await expect(page.getByText('ما الذي يجعل الصورة مناسبة للتطريز')).toBeVisible();
 
+  // Settings and the shopping list, in Arabic.
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { name: 'الإعدادات', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'سرعتك' })).toBeVisible();
+  await page.goto('/shopping');
+  await expect(page.getByRole('heading', { name: 'قائمة المشتريات', level: 1 })).toBeVisible();
+
   await page.getByTestId('language-switch').selectOption('en');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();

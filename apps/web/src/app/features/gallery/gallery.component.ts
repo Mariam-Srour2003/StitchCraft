@@ -10,6 +10,7 @@ import { PATTERN_TYPE_LABELS, PATTERN_TYPES } from '@app/domain/pattern/pattern-
 import { PatternThumbnail, previewPalette } from '@app/shared/pattern/pattern-thumbnail';
 import { Button } from '@app/shared/ui/button/button';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 export const GALLERY_PAGE_SIZE = 24;
 
@@ -17,7 +18,7 @@ export const GALLERY_PAGE_SIZE = 24;
 @Component({
   selector: 'sc-gallery',
   standalone: true,
-  imports: [RouterLink, Button, EmptyState, PatternThumbnail],
+  imports: [TranslatePipe, RouterLink, Button, EmptyState, PatternThumbnail],
   templateUrl: './gallery.component.html',
   styleUrl: './gallery.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
