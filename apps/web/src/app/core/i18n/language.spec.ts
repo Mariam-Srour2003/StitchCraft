@@ -6,6 +6,7 @@ import {
   translate,
   translateOptions,
   loadLanguage,
+  translateLocalized,
   useLanguageForTesting,
 } from './language';
 
@@ -86,5 +87,22 @@ describe('language', () => {
     await loadLanguage(load);
     expect(load).not.toHaveBeenCalled();
     expect(translate('Free')).toBe('حرّ');
+  });
+
+  it('translates server text sent as templates, nested values included', () => {
+    const issue = { text: 'The face will be too small to recognise', lowerFirst: true };
+    const summary = { text: 'This photo is likely to stitch badly: {issue}.', params: { issue } };
+    useLanguageForTesting('en');
+    expect(translateLocalized(summary)).toBe(
+      'This photo is likely to stitch badly: the face will be too small to recognise.',
+    );
+    expect(translateLocalized(undefined, 'Plain text')).toBe('Plain text');
+    useLanguageForTesting('ar');
+    expect(translateLocalized(summary)).toBe(
+      'غالبًا لن تُطرَّز هذه الصورة جيدًا: سيكون الوجه أصغر من أن يُعرف.',
+    );
+    expect(translateLocalized({ text: 'Enlarge to {n} wide', params: { n: 120 } })).toBe(
+      'كبّر إلى عرض 120',
+    );
   });
 });
