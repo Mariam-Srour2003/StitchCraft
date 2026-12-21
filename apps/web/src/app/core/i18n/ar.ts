@@ -85,7 +85,7 @@ export const AR: Readonly<Record<string, string>> = {
   Finished: 'المكتملة',
   'Continue stitching': 'تابع العمل',
   'about {h}h left': 'بقي نحو {h} ساعة',
-  Stitch: 'اعمل',
+  Stitch: 'طرّز',
   View: 'عرض',
   Edit: 'تحرير',
   'Recent patterns': 'أحدث النقوش',
@@ -1205,7 +1205,7 @@ export const AR: Readonly<Record<string, string>> = {
   'Left↔Right': 'يسار↔يمين',
   'Top↕Bottom': 'أعلى↕أسفل',
   Both: 'كلاهما',
-  Design: 'التصميم',
+  Design: 'صمّم',
   A4: 'A4',
   'US Letter': 'Letter أمريكي',
   Letter: 'Letter',
@@ -1434,4 +1434,155 @@ export const AR: Readonly<Record<string, string>> = {
   Blocks: 'المربعات',
   Loops: 'الحلقات',
   Tiles: 'البلاطات',
+  'Help & guide': 'المساعدة والدليل',
+  'Everything you need to go from an idea to a finished piece.':
+    'كل ما تحتاجه لتنتقل من فكرة إلى عمل مكتمل.',
+  'On this page': 'في هذه الصفحة',
+  'Getting started': 'البداية',
+  Crafts: 'الحرف',
+  'Half and quarter stitches': 'أنصاف الغرز وأرباعها',
+  'Converting photos': 'تحويل الصور',
+  'Stitching mode': 'وضع التطريز',
+  Glossary: 'المصطلحات',
+  FAQ: 'أسئلة شائعة',
+  'Create a project': 'أنشئ مشروعًا',
+  'on the': 'في صفحة',
+  'page. A project groups related patterns, like "Christmas gifts".':
+    '. يجمع المشروع نقوشًا مترابطة، مثل "هدايا العيد".',
+  'Start a pattern': 'ابدأ نقشًا',
+  ': blank, from a': ': فارغًا، أو من',
+  template: 'قالب',
+  ', or by converting a photo.': '، أو بتحويل صورة.',
+  Draw: 'ارسم',
+  'with Paint, Fill, shapes and lettering. Add DMC threads from the palette search.':
+    'بالرسم والتعبئة والأشكال والكتابة. أضف خيوط DMC من بحث لوحة الألوان.',
+  'Check materials': 'راجع المواد',
+  ': the legend shows stitches and skeins per color. Add what you own to':
+    ': يعرض الدليل الغرز والشلل لكل لون. أضف ما تملكه إلى',
+  ', then see what to buy on the': '، ثم اعرف ما تشتريه في',
+  Export: 'صدّر',
+  'a printable PDF chart, or open the pattern view and print it.':
+    'مخطط PDF للطباعة، أو افتح عرض النقش واطبعه.',
+  ': switch the editor to Stitch mode and tick off squares as you go.':
+    ': بدّل المحرّر إلى وضع التطريز وعلّم المربعات أثناء العمل.',
+  'Each square on the chart is one X on the fabric. Work one color at a time, finishing a row of half stitches before crossing back. Use Highlight in the editor or legend to see where a color goes.':
+    'كل مربع في المخطط غرزة X واحدة على القماش. اعمل لونًا واحدًا كل مرة، وأنهِ صفًا من أنصاف الغرز قبل العودة لتقاطعها. استخدم الإبراز في المحرّر أو الدليل لترى أين يذهب كل لون.',
+  'Each square is one drill. Peel back a small part of the film, pour the drills for one color in a tray, and press them onto the matching symbols. Use the Diamond view to preview the look.':
+    'كل مربع حبيبة واحدة. اكشف جزءًا صغيرًا من الغشاء، واسكب حبيبات لون واحد في صينية، واضغطها على الرموز المطابقة. استخدم عرض الألماس لمعاينة الشكل.',
+  'The Paint # view outlines each region and numbers it once. Paint the smallest regions and lightest colors first. Mark regions as painted in Stitch mode to see your progress fill in.':
+    'يحدّد عرض "تلوين #" كل منطقة ويرقّمها مرة واحدة. لوّن أصغر المناطق وأفتح الألوان أولًا. علّم المناطق الملوّنة في وضع التطريز لترى تقدّمك يكتمل.',
+  'Backstitch lines outline shapes and add fine detail like lettering, whiskers or stems. In the editor pick':
+    'خطوط الغرزة الخلفية تحدّد الأشكال وتضيف تفاصيل دقيقة مثل الكتابة والشوارب والسيقان. في المحرّر اختر',
+  '(or press': '(أو اضغط',
+  '), choose a thread color, and drag from one grid corner to another. Lines snap to corners and can run along cell edges or diagonally. Drawing over an existing line in a new color recolors it;':
+    ')، واختر لون خيط، واسحب من زاوية في الشبكة إلى أخرى. تلتصق الخطوط بالزوايا ويمكن أن تمتد على حواف الخلايا أو قطريًا. الرسم فوق خط موجود بلون جديد يعيد تلوينه؛',
+  "deletes the line you click. Backstitch thread is added to that color's skein count, and lines appear on the printed chart.":
+    'يحذف الخط الذي تنقره. يُضاف خيط الغرزة الخلفية إلى شلل ذلك اللون، وتظهر الخطوط في المخطط المطبوع.',
+  'Partial stitches smooth curves and add detail smaller than a square (cross-stitch patterns only). Pick':
+    'الغرز الجزئية تنعّم المنحنيات وتضيف تفاصيل أصغر من مربع (لنقوش التطريز المتقاطع فقط). اختر',
+  Half: 'نصف',
+  Quarter: 'ربع',
+  ') and click near a corner of a square: the stitch runs along the diagonal through that corner. Pick':
+    ') وانقر قرب زاوية مربع: تمتد الغرزة على القطر المارّ بتلك الزاوية. اختر',
+  ') and click a quarter of a square: the stitch runs from that corner to the centre. A half plus a quarter on the other diagonal makes a three-quarter stitch, and up to four quarters in different colors can share a square. Clicking the same stitch again removes it; painting or erasing the square replaces them. Their thread is counted in the skeins (a half stitch as half a cross, a quarter as a quarter), and they appear on the printed chart.':
+    ') وانقر ربع مربع: تمتد الغرزة من تلك الزاوية إلى المركز. نصف مع ربع على القطر الآخر يصنع ثلاثة أرباع غرزة، ويمكن لأربعة أرباع بألوان مختلفة أن تتشارك مربعًا. نقر الغرزة نفسها مجددًا يزيلها؛ ورسم المربع أو مسحه يستبدلها. يُحسب خيطها في الشلل (نصف الغرزة كنصف تقاطع، والربع كربع)، وتظهر في المخطط المطبوع.',
+  'In a project, choose': 'في مشروع، اختر',
+  '. Before converting you can rotate, flip, crop (free or a fixed shape), and adjust brightness, contrast and saturation. The':
+    '. قبل التحويل يمكنك التدوير والقلب والقصّ (حرًّا أو بشكل ثابت)، وضبط السطوع والتباين والتشبّع. يقوم',
+  'photo check': 'فحص الصورة',
+  'looks at the photo with your settings and tells you how well it will stitch: whether faces will be big enough to recognise (aim for about 30 stitches tall - people far away in a photo turn into a blur), whether the photo is blurry, dark, flat or stretched, and whether busy detail will scatter into single stitches. Each finding has a one-click fix, and':
+    'بفحص الصورة مع إعداداتك ويخبرك بمدى نجاحها في التطريز: هل الوجوه كبيرة بما يكفي لتُعرف (استهدف نحو 30 غرزة طولًا - الأشخاص البعيدون في الصورة يتحوّلون إلى ضبابية)، وهل الصورة ضبابية أو مظلمة أو باهتة أو ممطوطة، وهل ستتناثر التفاصيل المزدحمة إلى غرز مفردة. لكل ملاحظة إصلاح بنقرة واحدة، و',
+  'shows the result in real thread colors before you convert.':
+    'تُظهر النتيجة بألوان الخيوط الحقيقية قبل التحويل.',
+  'stretches the contrast and lifts colors (threads look duller than a screen).':
+    'يوسّع التباين ويرفع الألوان (الخيوط أبهت من الشاشة).',
+  'recolors lone stitches to match their neighbours, folds colors used for only a few stitches into the closest one, and for paint by number merges areas too small to paint. The result opens in the editor, where you can paint, erase, fill, add and delete colors, and use':
+    'يعيد تلوين الغرز المنفردة لتطابق جيرانها، ويدمج الألوان المستخدمة في غرز قليلة في الأقرب إليها، ويدمج في التلوين بالأرقام المناطق الأصغر من أن تُلوَّن. تُفتح النتيجة في المحرّر، حيث يمكنك الرسم والمسح والتعبئة وإضافة الألوان وحذفها، واستخدام',
+  'for more clean-up.': 'لمزيد من التنظيف.',
+  'In the editor, switch from': 'في المحرّر، بدّل من',
+  to: 'إلى',
+  '. Clicking or dragging marks squares done (drag across already-done squares to un-mark them). "Mark done" finishes a whole color at once. Progress is saved with the pattern when you press Save.':
+    '. النقر أو السحب يعلّم المربعات كمنجزة (اسحب على المربعات المنجزة لإلغاء تعليمها). "علّم كمنجز" ينهي لونًا كاملًا دفعة واحدة. يُحفظ التقدّم مع النقش عند الضغط على حفظ.',
+  'Keyboard shortcuts (editor)': 'اختصارات لوحة المفاتيح (المحرّر)',
+  Aida: 'قماش آيدا',
+  'The most common cross-stitch fabric: an even weave with clear holes at each square.':
+    'أشهر قماش للتطريز المتقاطع: نسج متساوٍ بثقوب واضحة عند كل مربع.',
+  'Stitches per inch of fabric. 14-count Aida fits 14 stitches in an inch; higher counts make a smaller, finer piece.':
+    'عدد الغرز في البوصة من القماش. آيدا بكثافة 14 يتّسع لـ14 غرزة في البوصة؛ والكثافات الأعلى تعطي قطعة أصغر وأدقّ.',
+  'Floss / thread': 'خيط التطريز',
+  'Embroidery cotton. A DMC skein is 8 m long and made of 6 strands you separate before stitching.':
+    'قطن التطريز. شلّة DMC طولها 8 م ومكوّنة من 6 خيوط تفصلها قبل التطريز.',
+  'How many of the 6 floss strands you stitch with at once: usually 2 on 14-count, 3 on 11-count, 1 on very fine fabric.':
+    'كم خيطًا من الخيوط الستة تطرّز بها معًا: عادةً 2 على كثافة 14، و3 على كثافة 11، و1 على القماش الدقيق جدًا.',
+  Skein: 'الشلّة',
+  'One bundle of floss. Hobbygrid estimates how many you need per color from the stitch count and fabric.':
+    'حزمة واحدة من الخيط. يقدّر Hobbygrid عدد ما تحتاجه لكل لون من عدد الغرز والقماش.',
+  'Full cross stitch': 'غرزة متقاطعة كاملة',
+  'One "X" covering one square of the chart.': 'غرزة "X" واحدة تغطي مربعًا واحدًا من المخطط.',
+  'Straight outline stitches along the edges of squares, used for detail and lettering.':
+    'غرز تحديد مستقيمة على حواف المربعات، للتفاصيل والكتابة.',
+  'Half / quarter stitch': 'نصف / ربع غرزة',
+  'Part of a cross: a half stitch is one diagonal, a quarter runs from a corner to the centre. Used for curves and fine detail.':
+    'جزء من التقاطع: نصف الغرزة قطر واحد، والربع يمتد من زاوية إلى المركز. يُستخدمان للمنحنيات والتفاصيل الدقيقة.',
+  Confetti: 'الغرز المتناثرة',
+  'Single stitches of a color scattered on their own - slow to stitch. Photo conversions make lots; Clean up removes them.':
+    'غرز مفردة من لون متناثرة وحدها - بطيئة في التطريز. تحويل الصور يكثر منها؛ والتنظيف يزيلها.',
+  'A tiny resin "diamond" placed on the sticky canvas in diamond painting. Usually 2.5-2.8 mm.':
+    '"ماسة" صغيرة من الراتنج توضع على القماش اللاصق في الرسم بالألماس. عادةً 2.5-2.8 مم.',
+  'Square vs round drills': 'الحبيبات المربعة والمستديرة',
+  'Square drills sit edge to edge for a full mosaic look; round drills are easier to place and sparkle more.':
+    'الحبيبات المربعة تتلاصق حافةً بحافة لمظهر فسيفساء كامل؛ والمستديرة أسهل في الوضع وأكثر لمعانًا.',
+  'The printed grid where each symbol tells you which color goes in each square.':
+    'الشبكة المطبوعة التي يخبرك فيها كل رمز بلون كل مربع.',
+  'Centre lines': 'خطوط المنتصف',
+  'Marks at the middle of the chart. Most stitchers start from the centre of the fabric so the design ends up centred.':
+    'علامات في منتصف المخطط. يبدأ معظم المطرّزين من منتصف القماش ليكون التصميم في الوسط.',
+  'A canvas divided into outlined regions, each numbered with the paint color that fills it.':
+    'قماش مقسّم إلى مناطق محدّدة، كل منها مرقّمة بلون الطلاء الذي يملؤها.',
+  'A stiff plastic mesh stitched with yarn, then cut out along the bars and overcast. 7-count with worsted yarn is the easy start; 14-count takes embroidery floss like Aida, and perforated paper works the same way.':
+    'شبكة بلاستيكية صلبة تُطرَّز بالصوف ثم تُقصّ على طول القضبان وتُلفّ حوافها. كثافة 7 مع صوف متوسط بداية سهلة؛ وكثافة 14 تأخذ خيط التطريز مثل آيدا، والورق المثقّب يعمل بالطريقة نفسها.',
+  'Bead loom': 'نول الخرز',
+  'A frame holding warp threads one more than the beads across. Each row of beads is picked up left to right, pushed up between the warps and locked by passing back through them on top.':
+    'إطار يحمل خيوط سدى بعدد يزيد واحدًا عن الخرز عرضًا. يُلتقط كل صف من الخرز من اليسار إلى اليمين، ويُدفع للأعلى بين خيوط السدى ويُثبَّت بالمرور عائدًا عبره من الأعلى.',
+  'Colour vision preview': 'معاينة رؤية الألوان',
+  "On a pattern page, Colour vision redraws the chart as someone with red-, green- or blue-blindness would see it, and lists colours that would look alike, so you can rely on the symbols or swap a colour. It's a simulation (Machado et al., 2009), not a diagnosis.":
+    'في صفحة النقش، تعيد "رؤية الألوان" رسم المخطط كما يراه شخص لديه عمى الأحمر أو الأخضر أو الأزرق، وتعرض الألوان التي ستبدو متشابهة، لتعتمد على الرموز أو تبدّل لونًا. إنها محاكاة (Machado وآخرون، 2009) وليست تشخيصًا.',
+  "Loops of yarn punched through monk's cloth from the back with a hollow needle. The design is traced mirrored, because the loops show on the other side.":
+    'حلقات صوف تُدفع عبر قماش الرهبان من الخلف بإبرة مجوّفة. يُرسم التصميم معكوسًا لأن الحلقات تظهر على الجهة الأخرى.',
+  'Rhinestone template': 'قالب الأحجار اللامعة',
+  'A sheet with a hole for every stone. Brush the stones in, lift them with transfer tape and iron them onto fabric. Sizes go by SS number: SS16 is 3.9 mm, SS20 is 4.7 mm and the easiest to handle.':
+    'لوح فيه ثقب لكل حجر. امسح الأحجار إلى الثقوب، وارفعها بشريط النقل واكوِها على القماش. تُقاس الأحجام برقم SS: SS16 قياس 3.9 مم، وSS20 قياس 4.7 مم وهو الأسهل في التعامل.',
+  'Small plastic beads (Perler, Hama, Artkal) placed on a pegboard and ironed so they melt together.':
+    'خرز بلاستيكي صغير (Perler وHama وArtkal) يوضع على لوحة أوتاد ويُكوى ليذوب ويلتحم.',
+  'How big will my finished piece be?': 'ما حجم قطعتي النهائية؟',
+  'Divide the stitch count by the fabric count: an 84 × 70 pattern on 14-count is 6 × 5 inches. Add a few inches of margin on every side for framing. The Calculators page does this for you.':
+    'اقسم عدد الغرز على كثافة القماش: نقش 84 × 70 على كثافة 14 يساوي 6 × 5 بوصات. أضف بضع بوصات هامشًا من كل جانب للتأطير. صفحة الحاسبات تفعل ذلك عنك.',
+  'How accurate are the skein estimates?': 'ما دقة تقديرات الشلل؟',
+  'They assume full cross stitches, the usual strand count for your fabric and 30% waste, which lands around 1,900 stitches per skein on 14-count with 2 strands. Buy one extra skein of your main colors if dye lots matter to you.':
+    'تفترض غرزًا متقاطعة كاملة، وعدد الخيوط المعتاد لقماشك، و30% هدرًا، أي نحو 1,900 غرزة لكل شلّة على كثافة 14 بخيطين. اشترِ شلّة إضافية من ألوانك الرئيسية إن كان تطابق دفعات الصبغ يهمّك.',
+  'Why do converted photos look blocky?': 'لماذا تبدو الصور المحوّلة مكعّبة؟',
+  'Every square is one stitch, so detail depends on size. Try a larger pattern width, fewer colors for bold graphic images, or more colors for photos.':
+    'كل مربع غرزة واحدة، فالتفاصيل تعتمد على الحجم. جرّب عرض نقش أكبر، أو ألوانًا أقل للصور الرسومية الجريئة، أو ألوانًا أكثر للصور الفوتوغرافية.',
+  'Where is my stitching progress saved?': 'أين يُحفظ تقدّم تطريزي؟',
+  'With the pattern itself, when you press Save in the editor, so it follows you between devices.':
+    'مع النقش نفسه، عند الضغط على حفظ في المحرّر، فيتبعك بين الأجهزة.',
+  'Where are my stash and settings saved?': 'أين يُحفظ مخزوني وإعداداتي؟',
+  'When you are signed in, your stash is saved to your account and follows you to other devices; as a guest it stays in this browser and moves to your account when you sign in. Settings, like your fabric count and pace, stay in this browser.':
+    'عند تسجيل الدخول يُحفظ مخزونك في حسابك ويتبعك إلى أجهزتك الأخرى؛ وكزائر يبقى في هذا المتصفح وينتقل إلى حسابك عند تسجيل الدخول. أما الإعدادات، مثل كثافة القماش وسرعتك، فتبقى في هذا المتصفح.',
+  'Paint, Erase, Fill, Pick, Text': 'رسم، مسح، تعبئة، التقاط، نص',
+  'Line, Box, Oval': 'خط، مربع، بيضوي',
+  'Half stitch, Quarter stitch': 'نصف غرزة، ربع غرزة',
+  'Highlight the selected color': 'أبرز اللون المختار',
+  'Toggle stitching mode': 'بدّل وضع التطريز',
+  'Zoom in / out': 'تكبير / تصغير',
+  'Clear highlight': 'امسح الإبراز',
+  '3D bead project': 'مشروع خرز ثلاثي الأبعاد',
+  'Assembly guide': 'دليل التجميع',
+  Challenge: 'تحدٍّ',
+  'Convert an image': 'حوّل صورة',
+  Editor: 'المحرّر',
+  'Not found': 'غير موجود',
+  Pattern: 'النقش',
+  'Shared pattern': 'نقش مُشارك',
+  'Stitch-along': 'تطريز جماعي',
 };
