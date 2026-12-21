@@ -21,6 +21,8 @@ import { PatternsApiService } from '@app/data-access/patterns-api.service';
 import { currentStep, followSteps, stepDone } from '@app/domain/follow/follow-steps';
 import { decodeProgress, DONE, encodeProgress, NOT_DONE } from '@app/domain/pattern/progress';
 import { Button } from '@app/shared/ui/button/button';
+import { localizeText, localizeTitle } from '@app/core/i18n/localize-steps';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /** Steps of crafts without cells to mark (peyote, brick), counted per pattern on this device. */
 const COUNT_KEY = 'hobbygrid.follow.count.';
@@ -44,7 +46,7 @@ interface WakeLockLike {
 @Component({
   selector: 'sc-follow',
   standalone: true,
-  imports: [RouterLink, Button],
+  imports: [RouterLink, Button, TranslatePipe],
   templateUrl: './follow.component.html',
   styleUrl: './follow.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +54,9 @@ interface WakeLockLike {
 export class FollowComponent {
   /** The pattern id, from the route. */
   readonly id = input.required<string>();
+
+  protected readonly localizeTitle = localizeTitle;
+  protected readonly localizeText = localizeText;
 
   private readonly patternsApi = inject(PatternsApiService);
   private readonly patternSync = inject(PatternSyncService);
@@ -236,11 +241,14 @@ export class FollowComponent {
     if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault();
       void this.done();
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      this.previous();
-    } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      this.next();
+      return;
     }
+    // Right to left (Arabic), the arrow pointing back is the right one.
+    const rtl = globalThis.document?.documentElement.dir === 'rtl';
+    const back = rtl ? 'ArrowRight' : 'ArrowLeft';
+    const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
+    if (event.key === back || event.key === 'ArrowUp') this.previous();
+    else if (event.key === forward || event.key === 'ArrowDown') this.next();
   }
 
   private setCounted(value: number): void {

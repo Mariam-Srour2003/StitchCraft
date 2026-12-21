@@ -1,14 +1,17 @@
 <div class="follow" [class.follow--huge]="textSize() === 'huge'">
   @if (loading()) {
-    <p class="sc-muted">Loading…</p>
+    <p class="sc-muted">{{ 'Loading…' | t }}</p>
   } @else if (notFound()) {
-    <p>This pattern couldn't be opened. <a routerLink="/projects">Back to your projects</a></p>
+    <p>
+      {{ "This pattern couldn't be opened." | t }}
+      <a routerLink="/projects">{{ 'Back to your projects' | t }}</a>
+    </p>
   } @else {
     @if (pattern(); as p) {
       <header class="follow__header">
         <a class="follow__back" [routerLink]="['/patterns', p.id]">← {{ p.name }}</a>
         <div class="follow__tools">
-          <div class="follow__sizes" role="group" aria-label="Text size">
+          <div class="follow__sizes" role="group" [attr.aria-label]="'Text size' | t">
             <sc-button
               variant="ghost"
               [toggled]="textSize() === 'large'"
@@ -24,7 +27,7 @@
           </div>
           @if (canKeepAwake) {
             <sc-button variant="ghost" [toggled]="awake()" (pressed)="toggleAwake()">
-              {{ awake() ? 'Screen stays on' : 'Keep screen on' }}
+              {{ (awake() ? 'Screen stays on' : 'Keep screen on') | t }}
             </sc-button>
           }
         </div>
@@ -32,12 +35,12 @@
 
       @if (plan(); as plan) {
         @if (plan.steps.length === 0) {
-          <p>This pattern has nothing to work yet.</p>
+          <p>{{ 'This pattern has nothing to work yet.' | t }}</p>
         } @else {
           <div
             class="follow__progress"
             role="progressbar"
-            aria-label="Rows done"
+            [attr.aria-label]="'Rows done' | t"
             [attr.aria-valuenow]="percent()"
             aria-valuemin="0"
             aria-valuemax="100"
@@ -45,30 +48,39 @@
             <span [style.width.%]="percent()"></span>
           </div>
           <p class="follow__count" aria-live="polite">
-            {{ plan.unit }} {{ index() + 1 }} of {{ plan.steps.length }} · {{ percent() }}% done
+            {{
+              '{unit} {n} of {total} · {percent}% done'
+                | t
+                  : {
+                      unit: plan.unit | t,
+                      n: index() + 1,
+                      total: plan.steps.length,
+                      percent: percent(),
+                    }
+            }}
             @if (saving()) {
-              · saving…
+              {{ '· saving…' | t }}
             } @else if (savedOffline()) {
-              · saved on this device, will sync
+              {{ '· saved on this device, will sync' | t }}
             }
           </p>
 
           @if (finished() && index() === plan.steps.length - 1 && stepIsDone()) {
             <section class="follow__card follow__card--done" aria-live="polite">
-              <h1>All done!</h1>
-              <p>Every {{ plan.unit.toLowerCase() }} is marked done. Well worked.</p>
+              <h1>{{ 'All done!' | t }}</h1>
+              <p>{{ 'Every step is marked done. Well worked.' | t }}</p>
             </section>
           }
 
           @if (step(); as s) {
             <section class="follow__card" [class.follow__card--ticked]="stepIsDone()">
               <h1 class="follow__title">
-                {{ s.title }}
+                {{ localizeTitle(s.title) }}
                 @if (stepIsDone()) {
-                  <span class="follow__tick" aria-label="done">✓</span>
+                  <span class="follow__tick" [attr.aria-label]="'done' | t">✓</span>
                 }
               </h1>
-              <p class="follow__text" data-testid="follow-text">{{ s.text }}</p>
+              <p class="follow__text" data-testid="follow-text">{{ localizeText(s.text) }}</p>
               @if (strip().length) {
                 <div class="follow__strip" aria-hidden="true">
                   @for (cell of strip(); track $index) {
@@ -79,55 +91,58 @@
                   }
                 </div>
               }
-              <ul class="follow__key" aria-label="Colours in this row">
+              <ul class="follow__key" [attr.aria-label]="'Colours in this row' | t">
                 @for (k of key(); track k.letter) {
                   <li>
                     <span class="follow__letter">{{ k.letter }}</span>
                     <span class="sc-chip" [style.background]="k.hex"></span>
                     {{ k.label }}
-                    <span class="sc-muted">({{ k.symbol }} on the chart)</span>
+                    <span class="sc-muted">{{
+                      '({symbol} on the chart)' | t: { symbol: k.symbol }
+                    }}</span>
                   </li>
                 }
               </ul>
             </section>
           }
 
-          <nav class="follow__nav" aria-label="Rows">
-            <sc-button variant="secondary" [disabled]="index() === 0" (pressed)="previous()"
-              >← Previous</sc-button
-            >
+          <nav class="follow__nav" [attr.aria-label]="'Rows' | t">
+            <sc-button variant="secondary" [disabled]="index() === 0" (pressed)="previous()">{{
+              '← Previous' | t
+            }}</sc-button>
             @if (stepIsDone()) {
-              <sc-button variant="ghost" (pressed)="undo()">Not done</sc-button>
+              <sc-button variant="ghost" (pressed)="undo()">{{ 'Not done' | t }}</sc-button>
             } @else {
-              <sc-button data-testid="follow-done" (pressed)="done()"
-                >Done ✓ next {{ plan.unit.toLowerCase() }}</sc-button
-              >
+              <sc-button data-testid="follow-done" (pressed)="done()">{{
+                'Done ✓ next' | t
+              }}</sc-button>
             }
             <sc-button
               variant="secondary"
               [disabled]="index() >= plan.steps.length - 1"
               (pressed)="next()"
-              >Next →</sc-button
+              >{{ 'Next →' | t }}</sc-button
             >
           </nav>
           @if (index() !== current() && current() < plan.steps.length) {
             <p class="follow__jump">
-              <sc-button variant="ghost" (pressed)="backToCurrent()"
-                >Back to {{ plan.unit.toLowerCase() }} {{ current() + 1 }}, the next to
-                work</sc-button
-              >
+              <sc-button variant="ghost" (pressed)="backToCurrent()">{{
+                'Back to step {n}, the next to work' | t: { n: current() + 1 }
+              }}</sc-button>
             </p>
           }
 
           @if (plan.notes.length) {
             <details class="follow__notes">
-              <summary>How to read these</summary>
+              <summary>{{ 'How to read these' | t }}</summary>
               @for (note of plan.notes; track $index) {
                 <p>{{ note }}</p>
               }
             </details>
           }
-          <p class="sc-muted follow__keys">Space or Enter: done. Arrow keys: move between rows.</p>
+          <p class="sc-muted follow__keys">
+            {{ 'Space or Enter: done. Arrow keys: move between rows.' | t }}
+          </p>
         }
       }
     }

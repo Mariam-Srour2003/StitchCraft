@@ -29,6 +29,12 @@ test('switches to Arabic, right to left, and back', async ({ page }) => {
   );
   expect(overflow).toBeLessThanOrEqual(1);
 
+  // Other translated screens, with the browser's Arabic locale for dates.
+  await page.getByRole('link', { name: 'مخزوني', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'مخزوني', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'المشاريع', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'المشاريع', level: 1 })).toBeVisible();
+
   await page.getByTestId('language-switch').selectOption('en');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();

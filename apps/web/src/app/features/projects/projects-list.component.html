@@ -1,25 +1,31 @@
 <div class="projects-page">
   <header class="projects-page__header">
-    <h1>Projects</h1>
+    <h1>{{ 'Projects' | t }}</h1>
     <form class="projects-page__create" [formGroup]="createForm" (ngSubmit)="createProject()">
       <input
         class="projects-page__input"
         type="text"
-        placeholder="New project name"
+        [attr.placeholder]="'New project name' | t"
         formControlName="name"
-        aria-label="New project name"
+        [attr.aria-label]="'New project name' | t"
       />
-      <sc-button type="submit" [disabled]="createForm.invalid">Create project</sc-button>
+      <sc-button type="submit" [disabled]="createForm.invalid">{{
+        'Create project' | t
+      }}</sc-button>
     </form>
-    <a class="projects-page__new-3d" routerLink="/projects/new-3d">New 3D bead project</a>
+    <a class="projects-page__new-3d" routerLink="/projects/new-3d">{{
+      'New 3D bead project' | t
+    }}</a>
   </header>
 
   @if (loading()) {
-    <p>Loading projects…</p>
+    <p>{{ 'Loading projects…' | t }}</p>
   } @else if (projects().length === 0) {
     <sc-empty-state
-      title="No projects yet"
-      description="Create your first project to start a pattern from scratch or by converting an image."
+      [title]="'No projects yet' | t"
+      [description]="
+        'Create your first project to start a pattern from scratch or by converting an image.' | t
+      "
     />
   } @else {
     <ul class="projects-page__list">
@@ -29,19 +35,23 @@
             <button type="button" class="projects-page__name" (click)="toggleExpand(project.id)">
               {{ project.name }}
             </button>
-            <span class="projects-page__count">{{ project.patternIds.length }} pattern(s)</span>
+            <span class="projects-page__count">{{
+              '{n} pattern(s)' | t: { n: project.patternIds.length }
+            }}</span>
             @if (project.bead3d) {
-              <a class="projects-page__3d" [routerLink]="['/projects', project.id, '3d']"
-                >3D view &amp; guide</a
-              >
+              <a class="projects-page__3d" [routerLink]="['/projects', project.id, '3d']">{{
+                '3D view & guide' | t
+              }}</a>
             }
-            <sc-button variant="secondary" (pressed)="openNewPattern(project.id)"
-              >New pattern</sc-button
-            >
-            <sc-button variant="secondary" (pressed)="openConverter(project.id)"
-              >Convert image</sc-button
-            >
-            <sc-button variant="ghost" (pressed)="deleteProject(project.id)">Delete</sc-button>
+            <sc-button variant="secondary" (pressed)="openNewPattern(project.id)">{{
+              'New pattern' | t
+            }}</sc-button>
+            <sc-button variant="secondary" (pressed)="openConverter(project.id)">{{
+              'Convert image' | t
+            }}</sc-button>
+            <sc-button variant="ghost" (pressed)="deleteProject(project.id)">{{
+              'Delete' | t
+            }}</sc-button>
           </div>
 
           @if (expandedProjectId() === project.id) {
@@ -52,14 +62,14 @@
                     {{ pattern.name }} ({{ pattern.width }}×{{ pattern.height }})
                   </button>
                   <span class="projects-page__pattern-actions">
-                    <a [routerLink]="['/patterns', pattern.id]">View</a>
+                    <a [routerLink]="['/patterns', pattern.id]">{{ 'View' | t }}</a>
                     <button type="button" (click)="duplicatePattern(project.id, pattern.id)">
-                      Duplicate
+                      {{ 'Duplicate' | t }}
                     </button>
                   </span>
                 </li>
               } @empty {
-                <li class="projects-page__patterns-empty">No patterns yet.</li>
+                <li class="projects-page__patterns-empty">{{ 'No patterns yet.' | t }}</li>
               }
             </ul>
           }
@@ -76,11 +86,11 @@
         (ngSubmit)="createPattern()"
       >
         <label>
-          Name
+          {{ 'Name' | t }}
           <input type="text" formControlName="name" />
         </label>
         <label>
-          Type
+          {{ 'Type' | t }}
           <select formControlName="type">
             @for (choice of craftChoices; track choice.id) {
               @if (choice.types.length === 1) {
@@ -98,31 +108,33 @@
         @if (newPatternSizing() !== 'bead-line' || newPatternBoardShape() === 'square') {
           <div class="projects-page__dimensions">
             <label>
-              Width
+              {{ 'Width' | t }}
               <input type="number" min="1" max="500" formControlName="width" />
             </label>
             <label>
-              Height
+              {{ 'Height' | t }}
               <input type="number" min="1" max="500" formControlName="height" />
             </label>
           </div>
         }
         @if (newPatternSizing() === 'drill-size') {
           <label>
-            Drill size (mm)
+            {{ 'Drill size (mm)' | t }}
             <input type="number" step="0.1" min="0.1" formControlName="drillSizeMm" />
           </label>
         } @else if (newPatternSizing() === 'bead-line') {
           <label>
-            Bead line
+            {{ 'Bead line' | t }}
             <select formControlName="beadCatalogueId">
               @for (line of beadLines; track line.id) {
-                <option [value]="line.id">{{ line.line }} ({{ line.beadSizeMm }} mm)</option>
+                <option [value]="line.id">
+                  {{ line.line }} ({{ line.beadSizeMm }} {{ 'mm' | t }})
+                </option>
               }
             </select>
           </label>
           <label>
-            Pegboard shape
+            {{ 'Pegboard shape' | t }}
             <select formControlName="boardShape">
               @for (shape of boardShapes; track shape.value) {
                 <option [value]="shape.value">{{ shape.label }}</option>
@@ -131,7 +143,7 @@
           </label>
           @if (newPatternBoardShape() === 'square') {
             <label>
-              Pegboard
+              {{ 'Pegboard' | t }}
               <select formControlName="boardPegs">
                 @for (board of boardPresets; track board.pegs) {
                   <option [ngValue]="board.pegs">{{ board.label }}</option>
@@ -140,7 +152,7 @@
             </label>
           } @else {
             <label>
-              Pegs across
+              {{ 'Pegs across' | t }}
               <input type="number" min="3" max="199" formControlName="pegsAcross" />
             </label>
           }
@@ -157,10 +169,10 @@
           </div>
           @if (newPatternRounds()) {
             <label>
-              Worked
+              {{ 'Worked' | t }}
               <select formControlName="knitMethod">
-                <option value="flat">Flat (back and forth)</option>
-                <option value="round">In the round</option>
+                <option value="flat">{{ 'Flat (back and forth)' | t }}</option>
+                <option value="round">{{ 'In the round' | t }}</option>
               </select>
             </label>
           }
@@ -175,7 +187,7 @@
           </label>
         } @else if (newPatternSizing() === 'seed-bead') {
           <label>
-            Stitch
+            {{ 'Stitch' | t }}
             <select formControlName="beadStitch">
               @for (stitch of newPatternStitches(); track stitch.value) {
                 <option [value]="stitch.value">{{ stitch.label }}</option>
@@ -184,7 +196,7 @@
           </label>
         } @else if (newPatternSizing() === 'tile-size') {
           <label>
-            Made of
+            {{ 'Made of' | t }}
             <select formControlName="mosaicMaterial" data-testid="new-mosaic-material">
               @for (material of mosaicMaterials; track material.id) {
                 <option [ngValue]="material.id">{{ material.label }}</option>
@@ -193,16 +205,16 @@
           </label>
           @if (newPatternMosaic().id === 'tile') {
             <label>
-              Tile size
+              {{ 'Tile size' | t }}
               <select formControlName="tileSizeMm">
                 @for (size of tileSizes; track size) {
-                  <option [ngValue]="size">{{ size }} mm</option>
+                  <option [ngValue]="size">{{ size }} {{ 'mm' | t }}</option>
                 }
               </select>
             </label>
           } @else if (newPatternMosaic().sizesMm.length > 1) {
             <label>
-              {{ newPatternMosaic().piece.one | titlecase }} size
+              {{ 'Piece size' | t }}
               <select formControlName="tileSizeMm" data-testid="new-piece-size">
                 @for (size of newPatternMosaic().sizesMm; track size) {
                   <option [ngValue]="size">{{ mosaicSizeLabel(newPatternMosaic(), size) }}</option>
@@ -211,10 +223,10 @@
             </label>
           } @else if (newPatternMosaic().id === 'brick') {
             <label>
-              Baseplate
+              {{ 'Baseplate' | t }}
               <select formControlName="baseplateStuds">
                 @for (studs of baseplateSizes; track studs) {
-                  <option [ngValue]="studs">{{ studs }} × {{ studs }} studs</option>
+                  <option [ngValue]="studs">{{ '{n} × {n} studs' | t: { n: studs } }}</option>
                 }
               </select>
             </label>
@@ -226,7 +238,7 @@
             </label>
           }
           <label>
-            Grout colour
+            {{ 'Grout colour' | t }}
             <select formControlName="groutColor">
               @for (colour of groutColors; track colour) {
                 <option [ngValue]="colour">{{ colour }}</option>
@@ -235,7 +247,7 @@
           </label>
         } @else if (newPatternSizing() === 'quilt-square') {
           <label>
-            Square size
+            {{ 'Square size' | t }}
             <select formControlName="quiltSquareIn">
               @for (size of quiltSquares; track size.value) {
                 <option [ngValue]="size.value">{{ size.label }}</option>
@@ -244,11 +256,13 @@
           </label>
         } @else {
           <label>
-            Fabric count (Aida)
+            {{ 'Fabric count (Aida)' | t }}
             <input type="number" min="1" formControlName="fabricCount" />
           </label>
         }
-        <sc-button type="submit" [disabled]="newPatternForm.invalid">Create & open</sc-button>
+        <sc-button type="submit" [disabled]="newPatternForm.invalid">{{
+          'Create & open' | t
+        }}</sc-button>
       </form>
     </sc-modal>
   }

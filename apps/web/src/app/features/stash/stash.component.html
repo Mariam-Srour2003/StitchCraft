@@ -1,11 +1,15 @@
 <div class="sc-page stash">
   <header class="sc-page__header">
     <div>
-      <h1>My stash</h1>
+      <h1>{{ 'My stash' | t }}</h1>
       <p class="sc-page__lede">
-        Keep track of what you already own: floss, beads, drills, yarn, mosaic pieces and fabric.
-        The <a routerLink="/shopping">shopping list</a> subtracts it, so you only buy what you're
-        missing.
+        {{
+          'Keep track of what you already own: floss, beads, drills, yarn, mosaic pieces and fabric.'
+            | t
+        }}
+        <a routerLink="/shopping">{{
+          "The shopping list subtracts it, so you only buy what you're missing." | t
+        }}</a>
       </p>
     </div>
     <div class="sc-actions">
@@ -13,53 +17,57 @@
         variant="secondary"
         [disabled]="stash.entries().length === 0"
         (pressed)="exportCsv()"
-        >Export CSV</sc-button
+        >{{ 'Export CSV' | t }}</sc-button
       >
-      <sc-button variant="ghost" [disabled]="stash.entries().length === 0" (pressed)="clearAll()"
-        >Clear all</sc-button
-      >
+      <sc-button variant="ghost" [disabled]="stash.entries().length === 0" (pressed)="clearAll()">{{
+        'Clear all' | t
+      }}</sc-button>
     </div>
   </header>
 
   @if (!auth.isAuthenticated()) {
     <p class="sc-muted" role="note">
-      You're not signed in, so this list is saved as a guest list in this browser. Sign in and it
-      moves to your account.
+      {{
+        "You're not signed in, so this list is saved as a guest list in this browser. Sign in and it moves to your account."
+          | t
+      }}
     </p>
   } @else {
     <p class="sc-muted" role="status" data-testid="stash-sync">
       @switch (stash.syncState()) {
         @case ('loading') {
-          Loading your stash…
+          {{ 'Loading your stash…' | t }}
         }
         @case ('offline') {
-          Couldn't reach your account: changes are kept in this browser and saved when you're back
-          online.
+          {{
+            "Couldn't reach your account: changes are kept in this browser and saved when you're back online."
+              | t
+          }}
         }
         @default {
-          Saved to your account, on every device you sign in on.
+          {{ 'Saved to your account, on every device you sign in on.' | t }}
         }
       }
     </p>
   }
 
-  <section class="sc-stat-row" aria-label="Stash summary">
+  <section class="sc-stat-row" [attr.aria-label]="'Stash summary' | t">
     <div class="sc-stat">
       <span class="sc-stat__value">{{ stash.items().length }}</span>
-      <span class="sc-stat__label">Colors</span>
+      <span class="sc-stat__label">{{ 'Colors' | t }}</span>
     </div>
     <div class="sc-stat">
       <span class="sc-stat__value">{{ stash.totalSkeins() }}</span>
-      <span class="sc-stat__label">Skeins</span>
+      <span class="sc-stat__label">{{ 'Skeins' | t }}</span>
     </div>
     <div class="sc-stat">
       <span class="sc-stat__value">{{ lowCount() }}</span>
-      <span class="sc-stat__label">Running low (under 1)</span>
+      <span class="sc-stat__label">{{ 'Running low (under 1)' | t }}</span>
     </div>
     @if (otherGroups().length) {
       <div class="sc-stat">
         <span class="sc-stat__value">{{ otherCount() }}</span>
-        <span class="sc-stat__label">Other materials</span>
+        <span class="sc-stat__label">{{ 'Other materials' | t }}</span>
       </div>
     }
   </section>
@@ -67,14 +75,14 @@
   <div class="stash__layout">
     <aside class="stash__add">
       <section class="sc-card">
-        <h2>Add a thread</h2>
+        <h2>{{ 'Add a thread' | t }}</h2>
         <sc-dmc-thread-search [paletteCodes]="stash.codes()" (threadSelected)="addThread($event)" />
-        <p class="sc-muted">Each click adds one skein.</p>
+        <p class="sc-muted">{{ 'Each click adds one skein.' | t }}</p>
       </section>
       <section class="sc-card">
-        <h2>Paste a list</h2>
+        <h2>{{ 'Paste a list' | t }}</h2>
         <label class="sc-field">
-          Codes, with optional quantities
+          {{ 'Codes, with optional quantities' | t }}
           <textarea
             rows="4"
             placeholder="310 x2, 321, 666:3&#10;B5200"
@@ -82,14 +90,14 @@
             (ngModelChange)="importText.set($event)"
           ></textarea>
         </label>
-        <sc-button variant="secondary" [disabled]="!importText().trim()" (pressed)="runImport()"
-          >Add to stash</sc-button
-        >
+        <sc-button variant="secondary" [disabled]="!importText().trim()" (pressed)="runImport()">{{
+          'Add to stash' | t
+        }}</sc-button>
         @if (importResult(); as r) {
           <p class="sc-muted" role="status">
-            Added {{ r.added }}.
+            {{ 'Added {n}.' | t: { n: r.added } }}
             @if (r.unknown.length) {
-              Not DMC codes: {{ r.unknown.join(', ') }}.
+              {{ 'Not DMC codes: {codes}.' | t: { codes: r.unknown.join(', ') } }}
             }
           </p>
         }
@@ -98,25 +106,31 @@
 
     <section class="sc-card stash__list">
       <label class="sc-field">
-        <span class="sc-visually-hidden">Filter threads</span>
+        <span class="sc-visually-hidden">{{ 'Filter threads' | t }}</span>
         <input
           type="search"
-          placeholder="Filter by code or name…"
+          [attr.placeholder]="'Filter by code or name…' | t"
           [ngModel]="filter()"
           (ngModelChange)="filter.set($event)"
         />
       </label>
       @if (stash.items().length === 0) {
-        <p class="sc-muted">No threads yet. Search for a DMC code on the left, or paste a list.</p>
+        <p class="sc-muted">
+          {{ 'No threads yet. Search for a DMC code on the left, or paste a list.' | t }}
+        </p>
       } @else {
         <table class="sc-table">
           <thead>
             <tr>
-              <th scope="col"><span class="sc-visually-hidden">Color</span></th>
-              <th scope="col">Code</th>
-              <th scope="col">Name</th>
-              <th scope="col" class="sc-num">Skeins</th>
-              <th scope="col"><span class="sc-visually-hidden">Remove</span></th>
+              <th scope="col">
+                <span class="sc-visually-hidden">{{ 'Color' | t }}</span>
+              </th>
+              <th scope="col">{{ 'Code' | t }}</th>
+              <th scope="col">{{ 'Name' | t }}</th>
+              <th scope="col" class="sc-num">{{ 'Skeins' | t }}</th>
+              <th scope="col">
+                <span class="sc-visually-hidden">{{ 'Remove' | t }}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -149,7 +163,9 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="5" class="sc-muted">No threads match "{{ filter() }}".</td>
+                <td colspan="5" class="sc-muted">
+                  {{ 'No threads match "{filter}".' | t: { filter: filter() } }}
+                </td>
               </tr>
             }
           </tbody>
@@ -164,10 +180,14 @@
       <table class="sc-table">
         <thead>
           <tr>
-            <th scope="col"><span class="sc-visually-hidden">Color</span></th>
-            <th scope="col">Item</th>
-            <th scope="col" class="sc-num">Have</th>
-            <th scope="col"><span class="sc-visually-hidden">Remove</span></th>
+            <th scope="col">
+              <span class="sc-visually-hidden">{{ 'Color' | t }}</span>
+            </th>
+            <th scope="col">{{ 'Item' | t }}</th>
+            <th scope="col" class="sc-num">{{ 'Have' | t }}</th>
+            <th scope="col">
+              <span class="sc-visually-hidden">{{ 'Remove' | t }}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -204,9 +224,11 @@
     </section>
   } @empty {
     <p class="sc-muted">
-      Beads, drills, yarn, mosaic pieces and fabric are added from the
-      <a routerLink="/shopping">shopping list</a>: "Add what's left to buy to my stash" once you've
-      bought them.
+      {{
+        "Beads, drills, yarn, mosaic pieces and fabric are added from the shopping list once you've bought them:"
+          | t
+      }}
+      <a routerLink="/shopping">{{ "Add what's left to buy to my stash" | t }}</a>
     </p>
   }
 </div>

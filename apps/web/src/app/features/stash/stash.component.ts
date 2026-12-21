@@ -11,11 +11,12 @@ import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { ImportResult, StashStore } from '@app/data-access/stash.store';
 import { DmcThreadSearchComponent } from '@app/shared/dmc-thread-search/dmc-thread-search.component';
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 @Component({
   selector: 'sc-stash',
   standalone: true,
-  imports: [FormsModule, RouterLink, Button, DmcThreadSearchComponent],
+  imports: [TranslatePipe, FormsModule, RouterLink, Button, DmcThreadSearchComponent],
   templateUrl: './stash.component.html',
   styleUrl: './stash.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
