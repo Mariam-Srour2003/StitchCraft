@@ -125,6 +125,16 @@
         >
           {{ 'Pixel art PNG' | t }}
         </sc-button>
+        @if (store.type() === 'cross_stitch') {
+          <sc-button
+            variant="secondary"
+            (pressed)="downloadOxs()"
+            [attr.title]="'Open Cross Stitch chart, for other cross-stitch programs and apps' | t"
+            data-testid="download-oxs"
+          >
+            {{ 'Chart file (.oxs)' | t }}
+          </sc-button>
+        }
       </sc-toolbar>
       <sc-size-readout
         [type]="store.type()"

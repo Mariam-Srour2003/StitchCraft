@@ -16,12 +16,13 @@ import {
   colorsPerRow,
   compatibleCatalogues,
   convertPattern,
-  CraftProfile,
   craftProfile,
+  CraftProfile,
   floatCheck,
   MOSAIC_MATERIALS,
   mosaicSettings,
   wordChartLayoutFor,
+  writeOxs,
 } from '@hobbygrid/color';
 import {
   backstitchLength,
@@ -847,6 +848,23 @@ export class EditorComponent {
     } finally {
       this.downloadingPixels.set(false);
     }
+  }
+
+  /** The chart as an Open Cross Stitch file, for other cross-stitch programs and apps. */
+  downloadOxs(): void {
+    const xml = writeOxs({
+      title: this.store.name() || 'Pattern',
+      width: this.store.width(),
+      height: this.store.height(),
+      palette: this.store.palette(),
+      grid: this.store.grid(),
+      backstitches: this.store.backstitches(),
+      fabricCount: this.store.meta().fabricCount,
+    });
+    downloadBlob(
+      `${this.store.name() || 'pattern'}.oxs`,
+      new Blob([xml], { type: 'application/xml' }),
+    );
   }
 
   async exportPattern(): Promise<void> {

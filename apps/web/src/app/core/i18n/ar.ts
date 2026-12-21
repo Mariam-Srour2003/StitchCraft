@@ -1918,4 +1918,21 @@ export const AR: Readonly<Record<string, string>> = {
     'الإعدادات الافتراضية للنقوش الجديدة والتقديرات. عند تسجيل الدخول تُحفظ في حسابك وتتبعك إلى أجهزتك الأخرى؛ أما سمة اللوحة فتبقى في هذا المتصفح.',
   'When you are signed in, your stash and settings (fabric count, strands, drill size, pace and shop region) are saved to your account and follow you to other devices. As a guest they stay in this browser and move to your account when you sign in. The canvas theme, language and beginner mode stay with each browser.':
     'عند تسجيل الدخول يُحفظ مخزونك وإعداداتك (كثافة القماش وعدد الخيوط وحجم الحبيبات والسرعة ومنطقة المتاجر) في حسابك وتتبعك إلى أجهزتك الأخرى. وكزائر تبقى في هذا المتصفح وتنتقل إلى حسابك عند تسجيل الدخول. أما سمة اللوحة واللغة ووضع المبتدئين فتبقى في كل متصفح.',
+  'Or open a chart file': 'أو افتح ملف مخطط',
+  'Open Cross Stitch (.oxs) files from WinStitch, MacStitch, KXStitch, Pattern Keeper and other programs become a cross-stitch pattern here.':
+    'تصبح ملفات Open Cross Stitch (.oxs) من WinStitch وMacStitch وKXStitch وPattern Keeper وغيرها نقش تطريز متقاطع هنا.',
+  'Chart file (.oxs)': 'ملف مخطط (.oxs)',
+  'Open the pattern': 'افتح النقش',
+  "That file couldn't be read as a chart.": 'تعذّرت قراءة هذا الملف كمخطط.',
+  'Imported chart': 'مخطط مستورد',
+  'Imported. {n} item (a part stitch, knot, bead or off-grid backstitch) has no place in a Hobbygrid chart yet and was left out.':
+    'استُورد. {n} عنصر (غرزة جزئية أو عقدة أو خرزة أو غرزة خلفية خارج الشبكة) لا مكان له في مخطط Hobbygrid بعد فاستُبعد.',
+  'Imported. {n} items (part stitches, knots, beads or off-grid backstitches) have no place in a Hobbygrid chart yet and were left out.':
+    'استُورد. {n} عناصر (غرز جزئية أو عقد أو خرز أو غرز خلفية خارج الشبكة) لا مكان لها في مخطط Hobbygrid بعد فاستُبعدت.',
+  'Open Cross Stitch chart, for other cross-stitch programs and apps':
+    'مخطط Open Cross Stitch، لبرامج وتطبيقات التطريز المتقاطع الأخرى',
+  'This is not an Open Cross Stitch chart.': 'هذا ليس مخطط Open Cross Stitch.',
+  'The chart has no size and no stitches.': 'المخطط بلا حجم وبلا غرز.',
+  'The chart is {w} × {h}; the largest Hobbygrid opens is {max} × {max}.':
+    'المخطط {w} × {h}؛ وأكبر ما يفتحه Hobbygrid هو {max} × {max}.',
 };

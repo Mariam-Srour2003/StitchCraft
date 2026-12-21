@@ -264,6 +264,31 @@
           'Create & open' | t
         }}</sc-button>
       </form>
+      <section class="projects-page__import" aria-labelledby="import-chart-heading">
+        <h3 id="import-chart-heading">{{ 'Or open a chart file' | t }}</h3>
+        <p class="sc-muted">
+          {{
+            'Open Cross Stitch (.oxs) files from WinStitch, MacStitch, KXStitch, Pattern Keeper and other programs become a cross-stitch pattern here.'
+              | t
+          }}
+        </p>
+        <label class="projects-page__file">
+          {{ 'Chart file (.oxs)' | t }}
+          <input
+            type="file"
+            accept=".oxs,.xml,application/xml,text/xml"
+            [disabled]="importing()"
+            (change)="importChart($any($event.target))"
+            data-testid="import-oxs"
+          />
+        </label>
+        @if (importMessage(); as message) {
+          <p role="alert">{{ message }}</p>
+        }
+        @if (importedPatternId(); as id) {
+          <sc-button (pressed)="openPattern(id)">{{ 'Open the pattern' | t }}</sc-button>
+        }
+      </section>
     </sc-modal>
   }
 </div>
