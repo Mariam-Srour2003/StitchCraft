@@ -35,6 +35,13 @@ test('switches to Arabic, right to left, and back', async ({ page }) => {
   await page.getByRole('link', { name: 'المشاريع', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'المشاريع', level: 1 })).toBeVisible();
 
+  // The converter, in Arabic.
+  await page.getByLabel('اسم المشروع الجديد').fill('مشروع');
+  await page.getByRole('button', { name: 'أنشئ مشروعًا' }).click();
+  await page.getByRole('button', { name: 'حوّل صورة' }).click();
+  await expect(page).toHaveURL(/\/converter\/proj-\d+$/);
+  await expect(page.getByText('ما الذي يجعل الصورة مناسبة للتطريز')).toBeVisible();
+
   await page.getByTestId('language-switch').selectOption('en');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();

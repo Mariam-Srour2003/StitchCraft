@@ -105,6 +105,8 @@ import {
 } from '@app/domain/pattern/pattern-rules';
 import { PatternThumbnail } from '@app/shared/pattern/pattern-thumbnail';
 import { Button } from '@app/shared/ui/button/button';
+import { translate, translateOptions } from '@app/core/i18n/language';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 import { FileDrop } from '@app/shared/ui/file-drop/file-drop';
 import { IconButton } from '@app/shared/ui/icon-button/icon-button';
 import { Progress } from '@app/shared/ui/progress/progress';
@@ -214,6 +216,7 @@ const clampDimension = (n: number) =>
   selector: 'sc-converter',
   standalone: true,
   imports: [
+    TranslatePipe,
     TitleCasePipe,
     Button,
     DescribeDesign,
@@ -243,8 +246,8 @@ export class ConverterComponent {
   private readonly previewDebounceMs = inject(PREVIEW_DEBOUNCE_MS);
   private readonly previewWorkerFactory = inject(PREVIEW_WORKER_FACTORY);
 
-  protected readonly craftOptions = CRAFT_OPTIONS;
-  protected readonly ditherOptions = DITHER_OPTIONS;
+  protected readonly craftOptions = translateOptions(CRAFT_OPTIONS);
+  protected readonly ditherOptions = translateOptions(DITHER_OPTIONS);
   protected readonly beadLineOptions = BEAD_LINE_OPTIONS;
   protected readonly tileSizeOptions = TILE_SIZE_OPTIONS;
   /** Mosaic materials: tiles, building bricks, puzzle cubes, sticky notes (#59). */
@@ -252,8 +255,8 @@ export class ConverterComponent {
   protected readonly mosaicSizeLabel = mosaicSizeLabel;
   protected readonly baseplateOptions = BASEPLATE_SIZES;
   protected readonly quiltSquareOptions = QUILT_SQUARE_OPTIONS;
-  protected readonly cropShapeOptions = CROP_SHAPE_OPTIONS;
-  protected readonly previewOptions = PREVIEW_OPTIONS;
+  protected readonly cropShapeOptions = translateOptions(CROP_SHAPE_OPTIONS);
+  protected readonly previewOptions = translateOptions(PREVIEW_OPTIONS);
   protected readonly maxDimension = MAX_PATTERN_DIMENSION;
 
   protected readonly phase = signal<ConverterPhase>('select');
@@ -304,7 +307,7 @@ export class ConverterComponent {
   protected readonly styleOptions = computed<SegmentedToggleOption<PatternType>[]>(() => {
     const types = this.craft().types;
     return types.length > 1
-      ? types.map((type) => ({ value: type, label: styleLabel(type) ?? type }))
+      ? types.map((type) => ({ value: type, label: translate(styleLabel(type) ?? type) }))
       : [];
   });
   /** Labels and hint for the gauge fields (stitches, C2C tiles or filet blocks). */
@@ -340,13 +343,13 @@ export class ConverterComponent {
   protected readonly defaultColoursLabel = computed(() => {
     if (!this.usesBeads()) return 'DMC thread colours';
     const line = BEAD_LINE_OPTIONS.find((l) => l.id === this.beadCatalogueId());
-    return `${line?.label ?? 'Bead line'} colours`;
+    return translate('{line} colours', { line: line?.label ?? translate('Bead line') });
   });
   /** Bead weaving: peyote or brick (ignored by other crafts). */
   protected readonly beadStitch = signal<BeadStitch>('peyote');
   /** The chosen craft's stitches (peyote, brick); empty for square-grid crafts. */
   protected readonly stitchChoices = computed<SegmentedToggleOption<BeadStitch>[]>(() =>
-    stitchOptions(this.targetType()),
+    translateOptions(stitchOptions(this.targetType())),
   );
   /** The craft's own stitch for the chosen one, or null for square-grid crafts. */
   private readonly chosenStitch = computed(() =>
@@ -356,7 +359,7 @@ export class ConverterComponent {
   protected readonly boardShape = signal<BoardShape>('square');
   /** The chosen craft's pegboard shapes; empty for crafts without pegboards. */
   protected readonly boardChoices = computed<SegmentedToggleOption<BoardShape>[]>(() =>
-    boardShapeOptions(this.targetType()),
+    translateOptions(boardShapeOptions(this.targetType())),
   );
   /** The craft's own board for the chosen shape, or null for crafts without pegboards. */
   private readonly chosenBoard = computed(() =>

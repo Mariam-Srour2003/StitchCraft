@@ -49,11 +49,10 @@
           </div>
           <p class="follow__count" aria-live="polite">
             {{
-              '{unit} {n} of {total} · {percent}% done'
+              '{step} of {total} · {percent}% done'
                 | t
                   : {
-                      unit: plan.unit | t,
-                      n: index() + 1,
+                      step: localizeTitle(plan.unit + ' ' + (index() + 1)),
                       total: plan.steps.length,
                       percent: percent(),
                     }

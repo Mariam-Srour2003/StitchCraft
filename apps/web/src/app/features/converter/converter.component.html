@@ -1,5 +1,5 @@
 <div class="converter-page">
-  <h1>Convert a photo</h1>
+  <h1>{{ 'Convert a photo' | t }}</h1>
 
   @switch (phase()) {
     @case ('select') {
@@ -8,48 +8,61 @@
         <sc-describe-design (designed)="onDesigned($event)" />
       }
       <section class="converter-page__tips" aria-labelledby="tips-title">
-        <h2 id="tips-title">What makes a photo stitch well</h2>
+        <h2 id="tips-title">{{ 'What makes a photo stitch well' | t }}</h2>
         <ul>
           <li>
-            <strong>Get close.</strong> The subject should fill the frame. A face needs to be about
-            30 stitches tall to look like someone.
+            <strong>{{ 'Get close.' | t }}</strong>
+            {{
+              'The subject should fill the frame. A face needs to be about 30 stitches tall to look like someone.'
+                | t
+            }}
           </li>
           <li>
-            <strong>Keep it simple.</strong> A plain background turns into clean stitching; a busy
-            one turns into scattered single stitches.
+            <strong>{{ 'Keep it simple.' | t }}</strong>
+            {{
+              'A plain background turns into clean stitching; a busy one turns into scattered single stitches.'
+                | t
+            }}
           </li>
           <li>
-            <strong>Good, even light.</strong> Dark or washed-out photos lose detail to one or two
-            threads.
+            <strong>{{ 'Good, even light.' | t }}</strong>
+            {{ 'Dark or washed-out photos lose detail to one or two threads.' | t }}
           </li>
-          <li><strong>Sharp and in focus.</strong> Blur becomes bands of in-between colours.</li>
+          <li>
+            <strong>{{ 'Sharp and in focus.' | t }}</strong>
+            {{ 'Blur becomes bands of in-between colours.' | t }}
+          </li>
         </ul>
         <p>
-          After you choose a photo, the photo check tells you how well it will work and how to
-          improve it.
+          {{
+            'After you choose a photo, the photo check tells you how well it will work and how to improve it.'
+              | t
+          }}
         </p>
       </section>
     }
 
     @case ('loading') {
-      <p class="converter-page__loading">Opening your photo…</p>
+      <p class="converter-page__loading">{{ 'Opening your photo…' | t }}</p>
     }
 
     @case ('configure') {
       @if (aiDesign(); as ai) {
         <p class="converter-page__ai-design" role="status" data-testid="ai-design-note">
-          <strong>{{ ai.title }}</strong
-          >, drawn by AI from “{{ ai.description }}”. It's set to keep every cell as drawn; check it
-          in the preview and change anything you like before converting.
+          <strong>{{ ai.title | t }}</strong
+          >{{
+            ", drawn by AI from “{description}”. It's set to keep every cell as drawn; check it in the preview and change anything you like before converting."
+              | t: { description: ai.description }
+          }}
         </p>
       }
       <div class="converter-page__workspace">
-        <section class="converter-page__photo" aria-label="Prepare the photo">
+        <section class="converter-page__photo" [attr.aria-label]="'Prepare the photo' | t">
           <sc-segmented-toggle
             [options]="previewOptions"
             [value]="previewMode()"
             (valueChange)="setPreviewMode($event)"
-            ariaLabel="Show"
+            [ariaLabel]="'Show' | t"
           />
 
           @if (previewMode() === 'photo') {
@@ -63,7 +76,10 @@
               />
             }
             <p class="converter-page__hint">
-              Drag on the photo to crop. Drag the box to move it; click outside it to remove it.
+              {{
+                'Drag on the photo to crop. Drag the box to move it; click outside it to remove it.'
+                  | t
+              }}
             </p>
           } @else {
             <div class="converter-page__pattern-preview">
@@ -79,21 +95,24 @@
                       [grid]="live.rows"
                       [palette]="live.palette"
                       [fill]="true"
-                      label="Preview of the pattern in thread colours"
+                      [label]="'Preview of the pattern in thread colours' | t"
                     />
-                    <span class="converter-page__preview-badge">Preview</span>
+                    <span class="converter-page__preview-badge">{{ 'Preview' | t }}</span>
                   </div>
                   <p class="converter-page__hint converter-page__live-stats">
-                    {{ live.palette.length }} colours · {{ live.totalMs }} ms
+                    {{ '{n} colours · {ms} ms' | t: { n: live.palette.length, ms: live.totalMs } }}
                     @if (live.width < width()) {
-                      · shown at {{ live.width }}×{{ live.height }} (the pattern is {{ width() }}×{{
-                        height()
-                      }})
+                      {{
+                        '· shown at {w}×{h} (the pattern is {pw}×{ph})'
+                          | t: { w: live.width, h: live.height, pw: width(), ph: height() }
+                      }}
                     }
                   </p>
                   <p class="converter-page__hint">
-                    Drawn in your browser. The pattern itself is converted on our server and can
-                    differ very slightly.
+                    {{
+                      'Drawn in your browser. The pattern itself is converted on our server and can differ very slightly.'
+                        | t
+                    }}
                   </p>
                   @if (!twoLevel()) {
                     <sc-button
@@ -101,14 +120,19 @@
                       (pressed)="toggleCompare()"
                       data-testid="compare-colours"
                     >
-                      {{ compareOpen() ? 'Hide colour comparison' : 'Compare colour counts' }}
+                      {{ (compareOpen() ? 'Hide colour comparison' : 'Compare colour counts') | t }}
                     </sc-button>
                   }
                   @if (compareOpen()) {
-                    <section class="converter-page__compare" aria-label="Colour count comparison">
+                    <section
+                      class="converter-page__compare"
+                      [attr.aria-label]="'Colour count comparison' | t"
+                    >
                       <p class="converter-page__hint">
-                        Fewer colours: a simpler, flatter picture with less to buy. More colours: a
-                        closer picture with more shades to sort.
+                        {{
+                          'Fewer colours: a simpler, flatter picture with less to buy. More colours: a closer picture with more shades to sort.'
+                            | t
+                        }}
                       </p>
                       @if (comparison()?.variants; as variants) {
                         <ul
@@ -130,27 +154,27 @@
                                 [fill]="true"
                                 [label]="'Preview with ' + variant.palette.length + ' colours'"
                               />
-                              <span>{{ variant.palette.length }} colours</span>
+                              <span>{{ '{n} colours' | t: { n: variant.palette.length } }}</span>
                               @if (variant.colorCount === colorCount()) {
-                                <small>Your choice</small>
+                                <small>{{ 'Your choice' | t }}</small>
                               } @else {
                                 <sc-button
                                   variant="secondary"
                                   (pressed)="useCompareCount(variant.colorCount)"
                                 >
-                                  Use {{ variant.colorCount }}
+                                  {{ 'Use {n}' | t: { n: variant.colorCount } }}
                                 </sc-button>
                               }
                             </li>
                           }
                         </ul>
                       } @else {
-                        <p class="converter-page__hint">Drawing the comparison…</p>
+                        <p class="converter-page__hint">{{ 'Drawing the comparison…' | t }}</p>
                       }
                     </section>
                   }
                 } @else {
-                  <p class="converter-page__hint">Drawing the preview…</p>
+                  <p class="converter-page__hint">{{ 'Drawing the preview…' | t }}</p>
                 }
               } @else {
                 @if (analysis(); as result) {
@@ -158,92 +182,105 @@
                     [src]="result.preview.dataUrl"
                     [style.aspect-ratio]="previewAspect()"
                     [class.converter-page__stale]="analysisState() === 'loading'"
-                    alt="Preview of the pattern in thread colours"
+                    [alt]="'Preview of the pattern in thread colours' | t"
                   />
                   <p class="converter-page__hint">
-                    Thread colours, {{ result.metrics.colorsUsed }} used.
+                    {{ 'Thread colours, {n} used.' | t: { n: result.metrics.colorsUsed } }}
                     @if (result.preview.width < width()) {
-                      Shown at {{ result.preview.width }}×{{ result.preview.height }}; the pattern
-                      is {{ width() }}×{{ height() }}.
+                      {{
+                        'Shown at {w}×{h}; the pattern is {pw}×{ph}.'
+                          | t
+                            : {
+                                w: result.preview.width,
+                                h: result.preview.height,
+                                pw: width(),
+                                ph: height(),
+                              }
+                      }}
                     }
                   </p>
                 } @else {
                   <p class="converter-page__hint">
-                    The preview appears once the photo check has run.
+                    {{ 'The preview appears once the photo check has run.' | t }}
                   </p>
                 }
               }
             </div>
           }
 
-          <div class="converter-page__tools" role="toolbar" aria-label="Photo tools">
-            <sc-icon-button label="Rotate left" (pressed)="rotate(-90)">⟲</sc-icon-button>
-            <sc-icon-button label="Rotate right" (pressed)="rotate(90)">⟳</sc-icon-button>
+          <div class="converter-page__tools" role="toolbar" [attr.aria-label]="'Photo tools' | t">
+            <sc-icon-button [label]="'Rotate left' | t" (pressed)="rotate(-90)">⟲</sc-icon-button>
+            <sc-icon-button [label]="'Rotate right' | t" (pressed)="rotate(90)">⟳</sc-icon-button>
             <sc-icon-button
-              label="Flip horizontally"
+              [label]="'Flip horizontally' | t"
               [toggled]="edits().flipH"
               (pressed)="flip('h')"
               >⇋</sc-icon-button
             >
-            <sc-icon-button label="Flip vertically" [toggled]="edits().flipV" (pressed)="flip('v')"
+            <sc-icon-button
+              [label]="'Flip vertically' | t"
+              [toggled]="edits().flipV"
+              (pressed)="flip('v')"
               >⇵</sc-icon-button
             >
-            <span class="converter-page__tools-label">Crop</span>
+            <span class="converter-page__tools-label">{{ 'Crop' | t }}</span>
             <sc-segmented-toggle
               [options]="cropShapeOptions"
               [value]="cropShape()"
               (valueChange)="setCropShape($event)"
-              ariaLabel="Crop shape"
+              [ariaLabel]="'Crop shape' | t"
             />
             @if (edits().crop) {
-              <sc-button variant="secondary" (pressed)="setCrop(null)">Remove crop</sc-button>
+              <sc-button variant="secondary" (pressed)="setCrop(null)">{{
+                'Remove crop' | t
+              }}</sc-button>
             }
           </div>
 
           <div class="converter-page__adjust">
             <sc-slider
-              label="Brightness"
+              [label]="'Brightness' | t"
               [min]="-100"
               [max]="100"
               [value]="adjustments().brightness"
               (valueChange)="setAdjustment('brightness', $event)"
             />
             <sc-slider
-              label="Contrast"
+              [label]="'Contrast' | t"
               [min]="-100"
               [max]="100"
               [value]="adjustments().contrast"
               (valueChange)="setAdjustment('contrast', $event)"
             />
             <sc-slider
-              label="Saturation"
+              [label]="'Saturation' | t"
               [min]="-100"
               [max]="100"
               [value]="adjustments().saturation"
               (valueChange)="setAdjustment('saturation', $event)"
             />
             @if (isEdited()) {
-              <sc-button variant="secondary" (pressed)="resetEdits()"
-                >Undo all photo changes</sc-button
-              >
+              <sc-button variant="secondary" (pressed)="resetEdits()">{{
+                'Undo all photo changes' | t
+              }}</sc-button>
             }
           </div>
         </section>
 
-        <section class="converter-page__settings" aria-label="Pattern settings">
+        <section class="converter-page__settings" [attr.aria-label]="'Pattern settings' | t">
           <div class="converter-page__field">
-            <span>Pattern type</span>
+            <span>{{ 'Pattern type' | t }}</span>
             <sc-segmented-toggle
               [options]="craftOptions"
               [value]="craft().id"
               (valueChange)="setCraft($event)"
-              ariaLabel="Pattern type"
+              [ariaLabel]="'Pattern type' | t"
             />
           </div>
 
           @if (styleOptions().length > 0) {
             <div class="converter-page__field">
-              <span>{{ craft().label }} style</span>
+              <span>{{ '{craft} style' | t: { craft: craft().label | t } }}</span>
               <sc-segmented-toggle
                 [options]="styleOptions()"
                 [value]="targetType()"
@@ -255,24 +292,23 @@
 
           @if (stitchChoices().length > 0) {
             <div class="converter-page__field">
-              <span>Stitch</span>
+              <span>{{ 'Stitch' | t }}</span>
               <sc-segmented-toggle
                 [options]="stitchChoices()"
                 [value]="beadStitch()"
                 (valueChange)="setBeadStitch($event)"
-                ariaLabel="Stitch"
+                [ariaLabel]="'Stitch' | t"
               />
-              <small class="converter-page__hint"
-                >Peyote staggers columns by half a bead; brick staggers rows; loom keeps a plain
-                grid with the beads side by side. The photo is sampled on that lattice with
-                Delica-shaped beads, so it isn't stretched.</small
-              >
+              <small class="converter-page__hint">{{
+                "Peyote staggers columns by half a bead; brick staggers rows; loom keeps a plain grid with the beads side by side. The photo is sampled on that lattice with Delica-shaped beads, so it isn't stretched."
+                  | t
+              }}</small>
             </div>
           }
 
           @if (usesBeads()) {
             <label class="converter-page__field">
-              <span>Bead line</span>
+              <span>{{ 'Bead line' | t }}</span>
               <select
                 class="converter-page__select"
                 [value]="beadCatalogueId()"
@@ -280,25 +316,25 @@
               >
                 @for (line of beadLineOptions; track line.id) {
                   <option [value]="line.id" [selected]="line.id === beadCatalogueId()">
-                    {{ line.label }}
+                    {{ line.label | t }}
                   </option>
                 }
               </select>
-              <small class="converter-page__hint"
-                >Colours are matched to this brand's opaque beads. Mini beads (2.5-2.6 mm) suit
-                photos; standard 5 mm beads suit pixel art and simple shapes.</small
-              >
+              <small class="converter-page__hint">{{
+                "Colours are matched to this brand's opaque beads. Mini beads (2.5-2.6 mm) suit photos; standard 5 mm beads suit pixel art and simple shapes."
+                  | t
+              }}</small>
             </label>
           }
 
           @if (paletteNote(); as note) {
-            <p class="converter-page__hint">{{ note }}</p>
+            <p class="converter-page__hint">{{ note | t }}</p>
           }
 
           @if (gauge(); as g) {
             <div class="converter-page__dimensions">
               <label class="converter-page__field">
-                <span>{{ gaugeText()?.stitches }}</span>
+                <span>{{ gaugeText()?.stitches ?? '' | t }}</span>
                 <input
                   type="number"
                   min="1"
@@ -309,7 +345,7 @@
                 />
               </label>
               <label class="converter-page__field">
-                <span>{{ gaugeText()?.rows }}</span>
+                <span>{{ gaugeText()?.rows ?? '' | t }}</span>
                 <input
                   type="number"
                   min="1"
@@ -320,12 +356,12 @@
                 />
               </label>
             </div>
-            <small class="converter-page__hint">{{ gaugeText()?.hint }}</small>
+            <small class="converter-page__hint">{{ gaugeText()?.hint ?? '' | t }}</small>
           }
 
           @if (allowsCustomColors()) {
             <label class="converter-page__field">
-              <span>Colours</span>
+              <span>{{ 'Colours' | t }}</span>
               <select
                 class="converter-page__select"
                 name="colorSet"
@@ -334,13 +370,13 @@
                 (change)="setColorSet($any($event.target).value)"
               >
                 <option value="" [selected]="colorSetId() === ''">
-                  {{ defaultColoursLabel() }}
+                  {{ defaultColoursLabel() | t }}
                 </option>
                 @if (colorSets().length > 0) {
-                  <optgroup label="My colour sets">
+                  <optgroup [attr.label]="'My colour sets' | t">
                     @for (set of colorSets(); track set.id) {
                       <option [value]="set.id" [selected]="set.id === colorSetId()">
-                        {{ set.name }} ({{ set.colors.length }} colours)
+                        {{ '{name} ({n} colours)' | t: { name: set.name, n: set.colors.length } }}
                       </option>
                     }
                   </optgroup>
@@ -348,13 +384,20 @@
               </select>
               <small class="converter-page__hint" id="converter-colours-hint">
                 @if (chosenColorSet(); as set) {
-                  Only the {{ set.colors.length }} colours in "{{ set.name }}" are used.
+                  {{
+                    'Only the {n} colours in "{name}" are used.'
+                      | t: { n: set.colors.length, name: set.name }
+                  }}
                   @if (set.colors.length < colorCount()) {
-                    Asking for more colours than that gives you all {{ set.colors.length }}.
+                    {{
+                      'Asking for more colours than that gives you all {n}.'
+                        | t: { n: set.colors.length }
+                    }}
                   }
                 } @else {
-                  Or match to colours you own: make a set under
-                  <a href="/my-colours">My colours</a>.
+                  {{ 'Or match to colours you own: make a set under' | t }}
+                  <a href="/my-colours">{{ 'My colours' | t }}</a
+                  >.
                 }
               </small>
             </label>
@@ -362,7 +405,7 @@
 
           @if (sizing() === 'tile-size') {
             <label class="converter-page__field">
-              <span>Made of</span>
+              <span>{{ 'Made of' | t }}</span>
               <select
                 class="converter-page__select"
                 data-testid="mosaic-material"
@@ -370,30 +413,30 @@
               >
                 @for (option of mosaicMaterialOptions; track option.id) {
                   <option [value]="option.id" [selected]="option.id === mosaicMaterial()">
-                    {{ option.label }}
+                    {{ option.label | t }}
                   </option>
                 }
               </select>
-              <small class="converter-page__hint">{{ mosaicMaterialSpec().colorNote }}</small>
+              <small class="converter-page__hint">{{ mosaicMaterialSpec().colorNote | t }}</small>
             </label>
             <div class="converter-page__dimensions">
               @if (mosaicMaterial() === 'tile') {
                 <label class="converter-page__field">
-                  <span>Tile size</span>
+                  <span>{{ 'Tile size' | t }}</span>
                   <select
                     class="converter-page__select"
                     (change)="setTileSize(+$any($event.target).value)"
                   >
                     @for (size of tileSizeOptions; track size.value) {
                       <option [value]="size.value" [selected]="size.value === tileSizeMm()">
-                        {{ size.label }}
+                        {{ size.label | t }}
                       </option>
                     }
                   </select>
                 </label>
               } @else if (mosaicMaterialSpec().sizesMm.length > 1) {
                 <label class="converter-page__field">
-                  <span>{{ mosaicMaterialSpec().piece.one | titlecase }} size</span>
+                  <span>{{ 'Piece size' | t }}</span>
                   <select
                     class="converter-page__select"
                     data-testid="piece-size"
@@ -408,7 +451,7 @@
                 </label>
               } @else if (mosaicMaterial() === 'brick') {
                 <label class="converter-page__field">
-                  <span>Baseplate</span>
+                  <span>{{ 'Baseplate' | t }}</span>
                   <select
                     class="converter-page__select"
                     data-testid="baseplate"
@@ -416,7 +459,7 @@
                   >
                     @for (studs of baseplateOptions; track studs) {
                       <option [value]="studs" [selected]="studs === baseplateStuds()">
-                        {{ studs }} × {{ studs }} studs
+                        {{ '{n} × {n} studs' | t: { n: studs } }}
                       </option>
                     }
                   </select>
@@ -424,7 +467,9 @@
               }
               @if (mosaicMaterialSpec().gapAdjustable) {
                 <label class="converter-page__field">
-                  <span>{{ mosaicMaterial() === 'tile' ? 'Grout gap (mm)' : 'Gap (mm)' }}</span>
+                  <span>{{
+                    (mosaicMaterial() === 'tile' ? 'Grout gap (mm)' : 'Gap (mm)') | t
+                  }}</span>
                   <input
                     type="number"
                     min="0"
@@ -438,14 +483,14 @@
             </div>
           } @else if (sizing() === 'quilt-square') {
             <label class="converter-page__field">
-              <span>Square size</span>
+              <span>{{ 'Square size' | t }}</span>
               <select
                 class="converter-page__select"
                 (change)="setQuiltSquare(+$any($event.target).value)"
               >
                 @for (size of quiltSquareOptions; track size.value) {
                   <option [value]="size.value" [selected]="size.value === quiltSquareIn()">
-                    {{ size.label }}
+                    {{ size.label | t }}
                   </option>
                 }
               </select>
@@ -454,38 +499,44 @@
 
           @if (boardChoices().length > 0) {
             <div class="converter-page__field">
-              <span>Pegboard</span>
+              <span>{{ 'Pegboard' | t }}</span>
               <sc-segmented-toggle
                 [options]="boardChoices()"
                 [value]="boardShape()"
                 (valueChange)="setBoardShape($event)"
-                ariaLabel="Pegboard shape"
+                [ariaLabel]="'Pegboard shape' | t"
               />
             </div>
           }
 
           @if (shapedBoard()) {
             <label class="converter-page__field">
-              <span>Board size (pegs across)</span>
+              <span>{{ 'Board size (pegs across)' | t }}</span>
               <input
                 type="number"
                 min="3"
                 [max]="maxDimension"
                 [value]="width()"
                 (change)="setWidth(+$any($event.target).value)"
-                aria-label="Pegs across"
+                [attr.aria-label]="'Pegs across' | t"
               />
               <small class="converter-page__hint" data-testid="board-pegs"
-                >One {{ boardShape() === 'hexagon' ? 'hexagonal' : 'round' }} board:
-                {{ boardPegCount() }} pegs in {{ height() }} rows. Pegs sit on a hexagonal grid,
-                every other row half a peg along; the photo is cropped to the board, not
-                stretched.</small
+                >{{
+                  (boardShape() === 'hexagon'
+                    ? 'One hexagonal board: {pegs} pegs in {rows} rows.'
+                    : 'One round board: {pegs} pegs in {rows} rows.'
+                  ) | t: { pegs: boardPegCount(), rows: height() }
+                }}
+                {{
+                  'Pegs sit on a hexagonal grid, every other row half a peg along; the photo is cropped to the board, not stretched.'
+                    | t
+                }}</small
               >
             </label>
           } @else {
             <div class="converter-page__dimensions">
               <label class="converter-page__field">
-                <span>Width ({{ cellWord() }})</span>
+                <span>{{ 'Width ({unit})' | t: { unit: cellWord() | t } }}</span>
                 <input
                   type="number"
                   min="1"
@@ -495,7 +546,7 @@
                 />
               </label>
               <label class="converter-page__field">
-                <span>Height ({{ cellWord() }})</span>
+                <span>{{ 'Height ({unit})' | t: { unit: cellWord() | t } }}</span>
                 <input
                   type="number"
                   min="1"
@@ -511,7 +562,7 @@
                 [checked]="keepProportions()"
                 (change)="setKeepProportions($any($event.target).checked)"
               />
-              Keep the photo's proportions
+              {{ "Keep the photo's proportions" | t }}
             </label>
           }
           @if (gauge(); as g) {
@@ -533,13 +584,16 @@
                   (change)="setFiletThreshold($any($event.target).checked ? undefined : 128)"
                 />
                 <span
-                  ><strong>Automatic cut-off</strong> - split the photo into filled blocks and open
-                  mesh where its light and dark parts separate best (Otsu's method)</span
+                  ><strong>{{ 'Automatic cut-off' | t }}</strong>
+                  {{
+                    "- split the photo into filled blocks and open mesh where its light and dark parts separate best (Otsu's method)"
+                      | t
+                  }}</span
                 >
               </label>
               @if (filetThreshold(); as cutoff) {
                 <sc-slider
-                  label="Cut-off (darker = filled)"
+                  [label]="'Cut-off (darker = filled)' | t"
                   [min]="1"
                   [max]="254"
                   [step]="1"
@@ -550,7 +604,7 @@
             </div>
           } @else {
             <sc-slider
-              label="Colors"
+              [label]="'Colors' | t"
               [min]="2"
               [max]="60"
               [step]="1"
@@ -559,7 +613,7 @@
             />
           }
           @if (colourNote(); as note) {
-            <small class="converter-page__hint">{{ note }}</small>
+            <small class="converter-page__hint">{{ note | t }}</small>
           }
 
           <label class="converter-page__check">
@@ -569,7 +623,8 @@
               (change)="setEnhance($any($event.target).checked)"
             />
             <span
-              ><strong>Auto-enhance</strong> - stretch contrast, richer colours, less noise</span
+              ><strong>{{ 'Auto-enhance' | t }}</strong>
+              {{ '- stretch contrast, richer colours, less noise' | t }}</span
             >
           </label>
           <label class="converter-page__check">
@@ -580,8 +635,8 @@
               (change)="setCleanup($any($event.target).checked)"
             />
             <span
-              ><strong>Clean up</strong> - remove scattered single stitches and barely-used
-              colours</span
+              ><strong>{{ 'Clean up' | t }}</strong>
+              {{ '- remove scattered single stitches and barely-used colours' | t }}</span
             >
           </label>
           @if (hasFaces()) {
@@ -592,8 +647,8 @@
                 (change)="setFocusFaces($any($event.target).checked)"
               />
               <span
-                ><strong>Focus colours on faces</strong> - more shades for skin, fewer for the
-                background</span
+                ><strong>{{ 'Focus colours on faces' | t }}</strong>
+                {{ '- more shades for skin, fewer for the background' | t }}</span
               >
             </label>
           }
@@ -606,38 +661,39 @@
               (change)="setPixelArt($any($event.target).checked)"
             />
             <span
-              ><strong>Pixel art</strong> - keep hard edges and exact colours: no blending, no clean
-              up</span
+              ><strong>{{ 'Pixel art' | t }}</strong>
+              {{ '- keep hard edges and exact colours: no blending, no clean up' | t }}</span
             >
           </label>
           @if (spriteSize(); as sprite) {
             <div class="converter-page__sprite" data-testid="sprite-size">
-              <span class="converter-page__hint"
-                >This looks like a {{ sprite.width }}×{{ sprite.height }} sprite scaled up.</span
-              >
+              <span class="converter-page__hint">{{
+                'This looks like a {w}×{h} sprite scaled up.'
+                  | t: { w: sprite.width, h: sprite.height }
+              }}</span>
               @if (usingSpriteSize()) {
-                <span class="converter-page__hint">One cell per sprite pixel.</span>
+                <span class="converter-page__hint">{{ 'One cell per sprite pixel.' | t }}</span>
               } @else {
-                <sc-button variant="secondary" (pressed)="useSpriteSize()"
-                  >Use {{ sprite.width }} × {{ sprite.height }} (one per pixel)</sc-button
-                >
+                <sc-button variant="secondary" (pressed)="useSpriteSize()">{{
+                  'Use {w} × {h} (one per pixel)' | t: { w: sprite.width, h: sprite.height }
+                }}</sc-button>
               }
             </div>
           }
 
           @if (allowsBlending() && !pixelArt()) {
             <div class="converter-page__field">
-              <span>Colour blending</span>
+              <span>{{ 'Colour blending' | t }}</span>
               <sc-segmented-toggle
                 [options]="ditherOptions"
                 [value]="dither()"
                 (valueChange)="setDither($event)"
-                ariaLabel="Colour blending"
+                [ariaLabel]="'Colour blending' | t"
               />
-              <small class="converter-page__hint"
-                >Mixes neighbouring threads so gradients look smooth from a distance. More single
-                stitches; best for diamond painting and photos with soft skies or skin.</small
-              >
+              <small class="converter-page__hint">{{
+                'Mixes neighbouring threads so gradients look smooth from a distance. More single stitches; best for diamond painting and photos with soft skies or skin.'
+                  | t
+              }}</small>
             </div>
           }
 
@@ -656,12 +712,16 @@
           />
 
           <div class="converter-page__actions">
-            <sc-button variant="secondary" (pressed)="reset()">Choose a different photo</sc-button>
-            <sc-button (pressed)="startConversion()">Convert</sc-button>
+            <sc-button variant="secondary" (pressed)="reset()">{{
+              'Choose a different photo' | t
+            }}</sc-button>
+            <sc-button (pressed)="startConversion()">{{ 'Convert' | t }}</sc-button>
           </div>
           <p class="converter-page__hint">
-            The pattern opens in the editor, where you can draw, erase, fill, add and remove
-            colours.
+            {{
+              'The pattern opens in the editor, where you can draw, erase, fill, add and remove colours.'
+                | t
+            }}
           </p>
         </section>
       </div>
@@ -669,15 +729,15 @@
 
     @case ('converting') {
       <div class="converter-page__progress">
-        <p>{{ statusMessage() }}</p>
-        <sc-progress [value]="progress()" label="Conversion progress" />
+        <p>{{ statusMessage() | t }}</p>
+        <sc-progress [value]="progress()" [label]="'Conversion progress' | t" />
       </div>
     }
 
     @case ('failed') {
       <div class="converter-page__error">
-        <p role="alert">{{ errorMessage() }}</p>
-        <sc-button (pressed)="reset()">Try again</sc-button>
+        <p role="alert">{{ errorMessage() | t }}</p>
+        <sc-button (pressed)="reset()">{{ 'Try again' | t }}</sc-button>
       </div>
     }
   }

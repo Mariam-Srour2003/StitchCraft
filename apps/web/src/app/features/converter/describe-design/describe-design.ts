@@ -15,6 +15,7 @@ import { TEXT_DESIGN_CRAFTS, TEXT_DESIGN_LIMITS } from '@hobbygrid/types';
 
 import { ConversionsApiService } from '@app/data-access/conversions-api.service';
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 export interface DesignedImage {
   /** The design as a PNG, one pixel per cell, ready for the converter. */
@@ -42,7 +43,7 @@ export function designFile(design: TextDesign): File {
 @Component({
   selector: 'sc-describe-design',
   standalone: true,
-  imports: [Button],
+  imports: [TranslatePipe, Button],
   templateUrl: './describe-design.html',
   styleUrl: './describe-design.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

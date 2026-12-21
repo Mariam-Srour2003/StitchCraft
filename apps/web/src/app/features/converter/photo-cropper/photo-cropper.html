@@ -5,7 +5,12 @@
   (pointerup)="onPointerUp()"
   (pointercancel)="onPointerUp()"
 >
-  <canvas #canvas class="photo-cropper__canvas" role="img" aria-label="Photo to convert"></canvas>
+  <canvas
+    #canvas
+    class="photo-cropper__canvas"
+    role="img"
+    [attr.aria-label]="'Photo to convert' | t"
+  ></canvas>
 
   @for (face of faces(); track $index) {
   <div
@@ -23,7 +28,7 @@
     class="photo-cropper__crop"
     tabindex="0"
     role="group"
-    aria-label="Crop area. Arrow keys move it, Delete removes it."
+    [attr.aria-label]="'Crop area. Arrow keys move it, Delete removes it.' | t"
     [style.left]="percent(box.x)"
     [style.top]="percent(box.y)"
     [style.width]="percent(box.width)"
