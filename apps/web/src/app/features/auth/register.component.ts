@@ -4,11 +4,12 @@ import { Router, RouterLink } from '@angular/router';
 
 import { AuthStore } from '@app/core/auth/auth.store';
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 @Component({
   selector: 'sc-register',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, Button],
+  imports: [TranslatePipe, ReactiveFormsModule, RouterLink, Button],
   templateUrl: './register.component.html',
   styleUrl: './auth-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

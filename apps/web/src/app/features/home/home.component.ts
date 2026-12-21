@@ -15,6 +15,7 @@ import { hasPaceEstimate, PATTERN_TYPE_LABELS } from '@app/domain/pattern/patter
 import { hoursRemaining, PatternStats, patternStats } from '@app/domain/pattern/pattern-stats';
 import { PatternThumbnail } from '@app/shared/pattern/pattern-thumbnail';
 import { Progress } from '@app/shared/ui/progress/progress';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 interface DashboardPattern extends LibraryPattern {
   stats: PatternStats;
@@ -30,15 +31,27 @@ const CRAFTS = [
     body: 'Plan drill colors, see the sparkle preview and know how many bags to buy.',
   },
   {
+    title: 'Fuse beads',
+    body: 'Pegboard layouts in Perler, Hama or Artkal colours, with a fused preview and real-size board pages.',
+  },
+  {
     title: 'Paint by number',
     body: 'Turn a photo into outlined, numbered regions - one number per area.',
+  },
+  {
+    title: 'Mosaics',
+    body: 'Tiles, building bricks, puzzle cubes, sticky notes or rhinestones, with a map for every section.',
+  },
+  {
+    title: 'Knitting, crochet and bracelets',
+    body: 'Colourwork charts with written row-by-row instructions you can follow on your phone.',
   },
 ];
 
 @Component({
   selector: 'sc-home',
   standalone: true,
-  imports: [RouterLink, PatternThumbnail, Progress],
+  imports: [TranslatePipe, RouterLink, PatternThumbnail, Progress],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

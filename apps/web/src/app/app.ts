@@ -9,6 +9,8 @@ import { OfflineBanner } from '@app/shared/pwa/offline-banner';
 import { UpdateToast } from '@app/shared/pwa/update-toast';
 import { BeginnerToggle } from '@app/shared/beginner/beginner-toggle/beginner-toggle';
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { LanguageSwitch } from '@app/shared/i18n/language-switch';
 
 export const NAV_LINKS: readonly { path: string; label: string }[] = [
   { path: '/', label: 'Home' },
@@ -30,6 +32,8 @@ export const NAV_LINKS: readonly { path: string; label: string }[] = [
   selector: 'sc-root',
   standalone: true,
   imports: [
+    TranslatePipe,
+    LanguageSwitch,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,

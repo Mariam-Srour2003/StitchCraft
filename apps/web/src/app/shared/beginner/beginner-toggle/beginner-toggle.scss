@@ -29,7 +29,7 @@
   &__thumb {
     position: absolute;
     top: 0.125rem;
-    left: 0.125rem;
+    inset-inline-start: 0.125rem;
     width: 1rem;
     height: 1rem;
     border-radius: 50%;
@@ -43,5 +43,10 @@
 
   &[aria-checked='true'] &__thumb {
     transform: translateX(1rem);
+  }
+
+  // Right to left: the thumb starts on the right and slides left.
+  :host-context([dir='rtl']) &[aria-checked='true'] &__thumb {
+    transform: translateX(-1rem);
   }
 }

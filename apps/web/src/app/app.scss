@@ -5,14 +5,14 @@
 
   &__skip {
     position: absolute;
-    left: -999px;
+    inset-inline-start: -999px;
     top: 0;
     padding: var(--sc-space-2) var(--sc-space-3);
     background: var(--sc-color-surface);
     z-index: 10;
 
     &:focus {
-      left: var(--sc-space-2);
+      inset-inline-start: var(--sc-space-2);
     }
   }
 
@@ -58,7 +58,7 @@
   }
 
   &__account {
-    margin-left: auto;
+    margin-inline-start: auto;
     display: flex;
     align-items: center;
     gap: var(--sc-space-3);

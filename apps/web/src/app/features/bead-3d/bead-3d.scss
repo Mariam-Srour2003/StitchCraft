@@ -139,7 +139,7 @@
 
   th,
   td {
-    text-align: left;
+    text-align: start;
     padding: var(--sc-space-1) var(--sc-space-2);
     border-bottom: 1px solid var(--sc-color-border);
     vertical-align: middle;
@@ -164,7 +164,7 @@
   display: inline-block;
   width: 0.9rem;
   height: 0.9rem;
-  margin-right: var(--sc-space-2);
+  margin-inline-end: var(--sc-space-2);
   border-radius: 50%;
   border: 1px solid rgba(0, 0, 0, 0.25);
   vertical-align: middle;
@@ -231,7 +231,7 @@
 }
 
 .b3d-steps {
-  padding-left: var(--sc-space-5);
+  padding-inline-start: var(--sc-space-5);
 
   &__step {
     display: flex;
