@@ -1,6 +1,7 @@
 import { computed, Injectable, signal } from '@angular/core';
 
 import { regionFromLocale, SHOP_REGIONS, type ShopRegion } from '@hobbygrid/color';
+import type { SyncedSettings } from '@hobbygrid/types';
 
 import { readJson, writeJson } from '@app/core/browser/browser-storage';
 
@@ -35,10 +36,13 @@ export function browserLocale(): string | undefined {
 }
 
 const STORAGE_KEY = 'hobbygrid.settings.v1';
+/** True while this browser has changes the account hasn't saved yet. */
+const UNSYNCED_KEY = 'hobbygrid.settings.unsynced';
 
 /**
- * Per-browser preferences. Kept client-side on purpose: they're display and
- * estimating defaults, not pattern data, so they don't need the API.
+ * Preferences. Saved in the browser; the stitching defaults (see
+ * `SyncedSettings`) also follow a signed-in user between devices, through
+ * `SettingsSyncService`. The canvas theme stays with each browser.
  */
 @Injectable({ providedIn: 'root' })
 export class SettingsStore {
@@ -47,7 +51,14 @@ export class SettingsStore {
     ...readJson<Partial<UserSettings>>(STORAGE_KEY, {}),
   });
 
+  private readonly unsyncedState = signal(readJson<boolean>(UNSYNCED_KEY, false));
+  /** Counts changes made here, so the sync service can send each one. */
+  private readonly revisionState = signal(0);
+
   readonly settings = this.state.asReadonly();
+  /** Changed on this device since the account last saved them. */
+  readonly unsynced = this.unsyncedState.asReadonly();
+  readonly revision = this.revisionState.asReadonly();
   readonly fabricCount = computed(() => this.state().fabricCount);
   readonly drillSizeMm = computed(() => this.state().drillSizeMm);
   readonly stitchesPerHour = computed(() => this.state().stitchesPerHour);
@@ -66,13 +77,49 @@ export class SettingsStore {
   });
 
   update(patch: Partial<UserSettings>): void {
+    const before = JSON.stringify(this.synced());
     this.state.update((current) => sanitize({ ...current, ...patch }));
-    writeJson(STORAGE_KEY, this.state());
+    this.changedHere(before);
   }
 
   reset(): void {
+    const before = JSON.stringify(this.synced());
     this.state.set({ ...DEFAULT_SETTINGS });
+    this.changedHere(before);
+  }
+
+  /** The part that follows the user between devices. */
+  synced(): SyncedSettings {
+    const { fabricCount, drillSizeMm, strands, stitchesPerHour, shopRegion } = this.state();
+    return { fabricCount, drillSizeMm, strands, stitchesPerHour, shopRegion };
+  }
+
+  /** Takes the account's settings; this browser's display choices stay. */
+  applySaved(saved: SyncedSettings): void {
+    this.state.update((current) =>
+      sanitize({
+        ...current,
+        ...saved,
+        shopRegion: saved.shopRegion as UserSettings['shopRegion'],
+      }),
+    );
     writeJson(STORAGE_KEY, this.state());
+    this.markSynced();
+  }
+
+  /** The account now has this browser's settings. */
+  markSynced(): void {
+    this.unsyncedState.set(false);
+    writeJson(UNSYNCED_KEY, false);
+  }
+
+  /** Saves locally; marks a change for the account only if a synced setting moved. */
+  private changedHere(syncedBefore: string): void {
+    writeJson(STORAGE_KEY, this.state());
+    if (JSON.stringify(this.synced()) === syncedBefore) return;
+    this.unsyncedState.set(true);
+    writeJson(UNSYNCED_KEY, true);
+    this.revisionState.update((n) => n + 1);
   }
 }
 

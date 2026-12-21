@@ -30,5 +30,6 @@ export * from './models/color-set.model';
 export * from './dto/color-set.dto';
 export * from './utils/color-set-text';
 export * from './models/stash.model';
+export * from './models/user-settings.model';
 export * from './dto/stash.dto';
 export * from './models/journal.model';

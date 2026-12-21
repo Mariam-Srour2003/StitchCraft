@@ -122,7 +122,7 @@ const FAQ: readonly { q: string; a: string }[] = [
   },
   {
     q: 'Where are my stash and settings saved?',
-    a: 'When you are signed in, your stash is saved to your account and follows you to other devices; as a guest it stays in this browser and moves to your account when you sign in. Settings, like your fabric count and pace, stay in this browser.',
+    a: 'When you are signed in, your stash and settings (fabric count, strands, drill size, pace and shop region) are saved to your account and follow you to other devices. As a guest they stay in this browser and move to your account when you sign in. The canvas theme, language and beginner mode stay with each browser.',
   },
 ];
 

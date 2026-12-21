@@ -4,6 +4,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AuthStore } from '@app/core/auth/auth.store';
 import { AppUpdatesService } from '@app/core/pwa/app-updates.service';
 import { PatternSyncService } from '@app/data-access/pattern-sync.service';
+import { SettingsSyncService } from '@app/data-access/settings-sync.service';
 import { InstallButton } from '@app/shared/pwa/install-button';
 import { OfflineBanner } from '@app/shared/pwa/offline-banner';
 import { UpdateToast } from '@app/shared/pwa/update-toast';
@@ -58,6 +59,8 @@ export class App {
     void inject(AppUpdatesService).register();
     // Send pattern saves made offline once the connection is back.
     inject(PatternSyncService).start();
+    // Stitching defaults follow a signed-in user between devices.
+    inject(SettingsSyncService).start();
   }
 
   async signOut(): Promise<void> {
