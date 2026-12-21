@@ -118,6 +118,15 @@ export const routes: Routes = [
       import('@app/features/converter/converter-page').then((m) => m.ConverterPage),
   },
   {
+    path: 'patterns/:id/labels',
+    title: 'Colour labels · Hobbygrid',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('@app/features/colour-labels/colour-labels.component').then(
+        (m) => m.ColourLabelsComponent,
+      ),
+  },
+  {
     path: 'patterns/:id/follow',
     title: 'Follow row by row · Hobbygrid',
     canActivate: [authGuard],
