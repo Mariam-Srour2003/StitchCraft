@@ -333,8 +333,8 @@ export function draftProblems(draft: Draft): string[] {
 function apiMessage(error: unknown, fallback: string): string {
   if (error instanceof HttpErrorResponse) {
     const message = error.error?.message;
-    if (typeof message === 'string') return message;
-    if (Array.isArray(message)) return message.join(' ');
+    if (typeof message === 'string') return translate(message);
+    if (Array.isArray(message)) return message.map((m) => translate(String(m))).join(' ');
   }
   return fallback;
 }

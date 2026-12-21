@@ -79,7 +79,7 @@
         <p class="sc-muted">{{ 'This challenge has ended. Entries are locked.' | t }}</p>
       }
       @if (notice(); as message) {
-        <p role="status">{{ message }}</p>
+        <p role="status">{{ message | t }}</p>
       }
     </section>
 

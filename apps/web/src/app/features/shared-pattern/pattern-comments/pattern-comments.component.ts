@@ -211,7 +211,7 @@ export class PatternCommentsComponent {
       return translate('You are commenting too fast. Wait a minute and try again.');
     const message = http?.error?.message;
     return (http?.status === 400 || http?.status === 403) && typeof message === 'string'
-      ? message
+      ? translate(message)
       : fallback;
   }
 

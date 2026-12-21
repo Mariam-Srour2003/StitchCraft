@@ -101,7 +101,7 @@
     </p>
 
     @if (error(); as message) {
-      <p class="challenges__error" role="alert">{{ message }}</p>
+      <p class="challenges__error" role="alert">{{ message | t }}</p>
     }
     <div class="sc-actions">
       <sc-button type="submit" [disabled]="busy()">{{

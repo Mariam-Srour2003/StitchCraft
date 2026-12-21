@@ -51,6 +51,8 @@ test('switches to Arabic, right to left, and back', async ({ page }) => {
   await page.goto('/help');
   await expect(page.getByRole('heading', { name: 'المساعدة والدليل', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'أسئلة شائعة' })).toBeVisible();
+  await page.goto('/no-such-page');
+  await expect(page.getByRole('heading', { name: 'أسقطنا غرزة' })).toBeVisible();
 
   await page.getByTestId('language-switch').selectOption('en');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');

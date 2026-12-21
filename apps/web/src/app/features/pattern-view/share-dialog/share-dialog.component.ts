@@ -185,7 +185,7 @@ export class ShareDialogComponent implements OnInit {
       const message = http?.status === 403 ? http.error?.message : null;
       this.error.set(
         typeof message === 'string'
-          ? message
+          ? translate(message)
           : translate('Something went wrong. Please try again.'),
       );
     } finally {

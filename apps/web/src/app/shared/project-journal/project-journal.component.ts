@@ -23,6 +23,7 @@ import { JournalApiService } from '@app/data-access/journal-api.service';
 import { Button } from '@app/shared/ui/button/button';
 import { localizeMinutes } from '@app/core/i18n/localize-steps';
 import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 const TIMER_KEY = 'hobbygrid.journal.timer.';
 
@@ -188,7 +189,7 @@ export class ProjectJournalComponent {
   }
 
   async remove(entry: JournalEntry): Promise<void> {
-    if (!this.confirmer.confirm('Delete this journal entry and its photo?')) return;
+    if (!this.confirmer.confirm(translate('Delete this journal entry and its photo?'))) return;
     await firstValueFrom(this.api.remove(this.projectId(), entry.id));
     this.entries.update((list) => list.filter((e) => e.id !== entry.id));
     this.totalMinutes.update((t) => t - (entry.minutes ?? 0));
