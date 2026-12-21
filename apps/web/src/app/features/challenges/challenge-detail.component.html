@@ -1,35 +1,37 @@
 <div class="sc-page challenges">
   @if (failed()) {
     <p role="alert">
-      Could not load this challenge.
-      <a href="" (click)="$event.preventDefault(); load()">Try again</a> ·
-      <a routerLink="/challenges">All challenges</a>
+      {{ 'Could not load this challenge.' | t }}
+      <a href="" (click)="$event.preventDefault(); load()">{{ 'Try again' | t }}</a> ·
+      <a routerLink="/challenges">{{ 'All challenges' | t }}</a>
     </p>
   }
 
   @if (challenge(); as c) {
     <header class="sc-page__header">
       <div>
-        <p class="sc-muted"><a routerLink="/challenges">Challenges</a></p>
+        <p class="sc-muted">
+          <a routerLink="/challenges">{{ 'Challenges' | t }}</a>
+        </p>
         <h1>{{ c.title }}</h1>
-        <p class="challenges__theme">Theme: {{ c.theme }}</p>
+        <p class="challenges__theme">{{ 'Theme: {theme}' | t: { theme: c.theme } }}</p>
       </div>
       @if (c.canEdit) {
-        <a [routerLink]="['/challenges', c.id, 'edit']">Edit challenge</a>
+        <a [routerLink]="['/challenges', c.id, 'edit']">{{ 'Edit challenge' | t }}</a>
       }
     </header>
 
-    <section class="sc-card" aria-label="About this challenge">
+    <section class="sc-card" [attr.aria-label]="'About this challenge' | t">
       @if (c.description) {
         <p class="challenges__description">{{ c.description }}</p>
       }
       <div class="challenges__status">
-        <strong data-testid="status">{{ statusLabels[c.status] }}</strong>
+        <strong data-testid="status">{{ statusLabels[c.status] | t }}</strong>
         <span class="sc-muted">
           <time [attr.datetime]="c.startsAt">{{ c.startsAt | date: 'medium' }}</time>
           –
           <time [attr.datetime]="c.endsAt">{{ c.endsAt | date: 'medium' }}</time>
-          (your time)
+          {{ '(your time)' | t }}
         </span>
         @if (countdownTarget(); as target) {
           <span>
@@ -44,27 +46,37 @@
         }
       </div>
       <p class="sc-muted">
-        {{ crafts(c) }} · up to {{ c.maxEntriesPerUser }}
-        {{ c.maxEntriesPerUser === 1 ? 'entry' : 'entries' }} each · {{ c.entryCount }}
-        {{ c.entryCount === 1 ? 'entry' : 'entries' }} so far
+        {{ crafts(c) }} ·
+        {{
+          (c.maxEntriesPerUser === 1 ? 'up to {n} entry each' : 'up to {n} entries each')
+            | t: { n: c.maxEntriesPerUser }
+        }}
+        ·
+        {{
+          (c.entryCount === 1 ? '{n} entry so far' : '{n} entries so far') | t: { n: c.entryCount }
+        }}
       </p>
       @if (c.status === 'open') {
         @if (!auth.isAuthenticated()) {
-          <p><a routerLink="/sign-in">Sign in</a> to enter one of your gallery patterns.</p>
+          <p>
+            <a routerLink="/sign-in">{{ 'Sign in' | t }}</a>
+            {{ 'to enter one of your gallery patterns.' | t }}
+          </p>
         } @else if (c.canSubmit) {
           <div class="sc-actions">
-            <sc-button (pressed)="openSubmit()">Enter a pattern</sc-button>
+            <sc-button (pressed)="openSubmit()">{{ 'Enter a pattern' | t }}</sc-button>
             @if (c.myEntryCount > 0) {
-              <span class="sc-muted"
-                >You have {{ c.myEntryCount }} of {{ c.maxEntriesPerUser }} entries.</span
-              >
+              <span class="sc-muted">{{
+                'You have {n} of {max} entries.'
+                  | t: { n: c.myEntryCount, max: c.maxEntriesPerUser }
+              }}</span>
             }
           </div>
         } @else {
-          <p class="sc-muted">You have used all your entries for this challenge.</p>
+          <p class="sc-muted">{{ 'You have used all your entries for this challenge.' | t }}</p>
         }
       } @else if (c.status === 'ended') {
-        <p class="sc-muted">This challenge has ended. Entries are locked.</p>
+        <p class="sc-muted">{{ 'This challenge has ended. Entries are locked.' | t }}</p>
       }
       @if (notice(); as message) {
         <p role="status">{{ message }}</p>
@@ -77,11 +89,13 @@
         aria-labelledby="favourites-heading"
         data-testid="favourites"
       >
-        <h2 id="favourites-heading">Community favourites</h2>
+        <h2 id="favourites-heading">{{ 'Community favourites' | t }}</h2>
         @if (favourites.length === 0) {
-          <p class="sc-muted">Nobody entered this one.</p>
+          <p class="sc-muted">{{ 'Nobody entered this one.' | t }}</p>
         } @else {
-          <p class="sc-muted">The most liked entries. Ties go to whoever entered first.</p>
+          <p class="sc-muted">
+            {{ 'The most liked entries. Ties go to whoever entered first.' | t }}
+          </p>
           <ol class="sc-card-grid">
             @for (entry of favourites; track entry.id; let i = $index) {
               <li class="sc-card">
@@ -100,9 +114,11 @@
                   <h3 class="challenges__card-title">{{ entry.title }}</h3>
                 </a>
                 <p class="challenges__meta sc-muted">
-                  {{ entry.likeCount }} {{ entry.likeCount === 1 ? 'like' : 'likes' }}
+                  {{
+                    (entry.likeCount === 1 ? '{n} like' : '{n} likes') | t: { n: entry.likeCount }
+                  }}
                   @if (entry.creditName) {
-                    · by {{ entry.creditName }}
+                    · {{ 'by {name}' | t: { name: entry.creditName } }}
                   }
                 </p>
               </li>
@@ -114,12 +130,12 @@
 
     <section aria-labelledby="entries-heading">
       <div class="challenges__toolbar">
-        <h2 id="entries-heading">Entries</h2>
+        <h2 id="entries-heading">{{ 'Entries' | t }}</h2>
         <label class="sc-field">
-          <span>Sort</span>
+          <span>{{ 'Sort' | t }}</span>
           <select (change)="setSort($any($event.target).value)" data-testid="sort">
             @for (s of sorts; track s.value) {
-              <option [value]="s.value" [selected]="s.value === sort()">{{ s.label }}</option>
+              <option [value]="s.value" [selected]="s.value === sort()">{{ s.label | t }}</option>
             }
           </select>
         </label>
@@ -127,7 +143,7 @@
 
       @if (!loading() && entries().length === 0) {
         <sc-empty-state
-          title="No entries yet"
+          [title]="'No entries yet' | t"
           [description]="c.status === 'ended' ? 'Nobody entered this challenge.' : 'Be the first!'"
         />
       }
@@ -149,25 +165,28 @@
               <h3 class="challenges__card-title">{{ entry.title }}</h3>
             </a>
             <p class="challenges__meta sc-muted">
-              {{ typeLabels[entry.type] }} · {{ entry.width }}×{{ entry.height }}
+              {{ typeLabels[entry.type] | t }} · {{ entry.width }}×{{ entry.height }}
               @if (entry.creditName) {
-                · by {{ entry.creditName }}
+                · {{ 'by {name}' | t: { name: entry.creditName } }}
               }
             </p>
             <p class="challenges__meta sc-muted">
-              {{ entry.likeCount }} {{ entry.likeCount === 1 ? 'like' : 'likes' }} · entered
+              {{ (entry.likeCount === 1 ? '{n} like' : '{n} likes') | t: { n: entry.likeCount } }} ·
+              {{ 'entered' | t }}
               <time [attr.datetime]="entry.submittedAt">{{
                 entry.submittedAt | date: 'medium'
               }}</time>
             </p>
             @if (entry.mine && !locked()) {
-              <sc-button variant="ghost" (pressed)="withdraw(entry)">Withdraw</sc-button>
+              <sc-button variant="ghost" (pressed)="withdraw(entry)">{{
+                'Withdraw' | t
+              }}</sc-button>
             }
           </li>
         }
       </ul>
       @if (nextCursor()) {
-        <sc-button variant="secondary" (pressed)="loadMore()">Load more</sc-button>
+        <sc-button variant="secondary" (pressed)="loadMore()">{{ 'Load more' | t }}</sc-button>
       }
     </section>
 
@@ -179,6 +198,6 @@
       />
     }
   } @else if (loading()) {
-    <p class="sc-muted">Loading…</p>
+    <p class="sc-muted">{{ 'Loading…' | t }}</p>
   }
 </div>

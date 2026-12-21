@@ -1,26 +1,28 @@
 <div class="b3d-page b3d-guide">
   <div class="b3d-guide__toolbar sc-no-print">
-    <a [routerLink]="['/projects', id(), '3d']" class="b3d-page__back">← Back to the project</a>
-    <sc-button (pressed)="print()">Print / save as PDF</sc-button>
+    <a [routerLink]="['/projects', id(), '3d']" class="b3d-page__back">{{
+      '← Back to the project' | t
+    }}</a>
+    <sc-button (pressed)="print()">{{ 'Print / save as PDF' | t }}</sc-button>
   </div>
 
   @if (loading()) {
-    <p>Loading…</p>
+    <p>{{ 'Loading…' | t }}</p>
   }
   @if (!loading() && guide(); as g) {
-    <h1>{{ g.title }}: assembly guide</h1>
-    <p class="b3d-page__lede">{{ g.summary }} {{ g.totalBeads }} beads in all.</p>
+    <h1>{{ '{title}: assembly guide' | t: { title: g.title } }}</h1>
+    <p class="b3d-page__lede">{{ g.summary }} {{ '{n} beads in all.' | t: { n: g.totalBeads } }}</p>
 
     <section class="b3d-guide__section">
-      <h2>Pieces to make</h2>
+      <h2>{{ 'Pieces to make' | t }}</h2>
       <table class="b3d-table">
         <thead>
           <tr>
             <th></th>
-            <th>Piece</th>
-            <th>Make</th>
-            <th>Size (beads)</th>
-            <th>Beads each</th>
+            <th>{{ 'Piece' | t }}</th>
+            <th>{{ 'Make' | t }}</th>
+            <th>{{ 'Size (beads)' | t }}</th>
+            <th>{{ 'Beads each' | t }}</th>
           </tr>
         </thead>
         <tbody>
@@ -39,7 +41,7 @@
                 }
               </td>
               <td>
-                <strong>{{ piece.label }}</strong>
+                <strong>{{ piece.label | t }}</strong>
                 <div class="b3d-table__note">{{ piece.role }}</div>
                 @for (slot of piece.slots; track slot) {
                   <div class="b3d-table__note">{{ slot }}</div>
@@ -56,13 +58,13 @@
     </section>
 
     <section class="b3d-guide__section">
-      <h2>Beads to buy</h2>
+      <h2>{{ 'Beads to buy' | t }}</h2>
       <table class="b3d-table b3d-materials">
         <thead>
           <tr>
-            <th>Colour</th>
-            <th>Beads</th>
-            <th>Packs</th>
+            <th>{{ 'Colour' | t }}</th>
+            <th>{{ 'Beads' | t }}</th>
+            <th>{{ 'Packs' | t }}</th>
           </tr>
         </thead>
         <tbody>
@@ -80,7 +82,7 @@
     </section>
 
     <section class="b3d-guide__section">
-      <h2>Putting it together</h2>
+      <h2>{{ 'Putting it together' | t }}</h2>
       <ol class="b3d-steps">
         @for (step of g.steps; track step.title) {
           <li class="b3d-steps__step">
@@ -97,7 +99,7 @@
     </section>
 
     <section class="b3d-guide__section">
-      <h2>Tips</h2>
+      <h2>{{ 'Tips' | t }}</h2>
       <ul class="b3d-tips">
         @for (tip of g.tips; track tip) {
           <li>{{ tip }}</li>
@@ -106,6 +108,6 @@
     </section>
   }
   @if (!loading() && !guide()) {
-    <p>This project wasn't made from a 3D template.</p>
+    <p>{{ "This project wasn't made from a 3D template." | t }}</p>
   }
 </div>

@@ -1,22 +1,22 @@
 @if (loading()) {
-  <p class="sc-page sc-muted">Loading pattern…</p>
+  <p class="sc-page sc-muted">{{ 'Loading pattern…' | t }}</p>
 } @else if (notFound()) {
   <div class="sc-page">
     <sc-empty-state
-      title="Pattern not found"
+      [title]="'Pattern not found' | t"
       description="This link may have been turned off or replaced by its owner."
     />
-    <a routerLink="/gallery">Browse the gallery</a>
+    <a routerLink="/gallery">{{ 'Browse the gallery' | t }}</a>
   </div>
 } @else {
   @if (pattern(); as p) {
     <div class="sc-page shared">
       <header class="sc-page__header">
         <div>
-          <p class="sc-muted shared__type">{{ typeLabels[p.type] }}</p>
+          <p class="sc-muted shared__type">{{ typeLabels[p.type] | t }}</p>
           <h1>{{ p.title }}</h1>
           @if (p.creditName) {
-            <p class="shared__credit">by {{ p.creditName }}</p>
+            <p class="shared__credit">{{ 'by {name}' | t: { name: p.creditName } }}</p>
           }
           @if (p.description) {
             <p class="shared__description">{{ p.description }}</p>
@@ -30,16 +30,18 @@
           />
           <p class="sc-muted shared__licence" data-testid="licence">
             @if (licence(); as l) {
-              Licence:
+              {{ 'Licence:' | t }}
+
               @if (l.url) {
-                <a [href]="l.url" target="_blank" rel="noopener license">{{ l.label }}</a>
+                <a [href]="l.url" target="_blank" rel="noopener license">{{ l.label | t }}</a>
               } @else {
-                {{ l.label }}
+                {{ l.label | t }}
               }
             } @else {
-              Shared by link
+              {{ 'Shared by link' | t }}
             }
-            · {{ total() }} {{ cellNoun(p.type).toLowerCase() }} · {{ p.palette.length }} colours
+            · {{ total() }} {{ cellNoun(p.type).toLowerCase() | t }} ·
+            {{ '{n} colours' | t: { n: p.palette.length } }}
           </p>
         </div>
         <div class="sc-actions sc-no-print">
@@ -52,7 +54,9 @@
             </sc-button>
           }
           @if (auth.isAuthenticated()) {
-            <sc-button variant="ghost" (pressed)="reporting.set(!reporting())">Report</sc-button>
+            <sc-button variant="ghost" (pressed)="reporting.set(!reporting())">{{
+              'Report' | t
+            }}</sc-button>
           }
         </div>
       </header>
@@ -64,15 +68,17 @@
       @if (reporting()) {
         <form class="shared__report sc-no-print" (submit)="$event.preventDefault(); submitReport()">
           <label class="sc-field">
-            <span>Why are you reporting this pattern?</span>
+            <span>{{ 'Why are you reporting this pattern?' | t }}</span>
             <select (change)="reportReason.set($any(value($event)))">
               @for (r of reasons; track r.id) {
-                <option [value]="r.id" [selected]="r.id === reportReason()">{{ r.label }}</option>
+                <option [value]="r.id" [selected]="r.id === reportReason()">
+                  {{ r.label | t }}
+                </option>
               }
             </select>
           </label>
           <label class="sc-field">
-            <span>Details (optional)</span>
+            <span>{{ 'Details (optional)' | t }}</span>
             <textarea
               rows="2"
               maxlength="1000"
@@ -81,8 +87,10 @@
             ></textarea>
           </label>
           <div class="sc-actions">
-            <sc-button type="submit" [disabled]="busy()">Send report</sc-button>
-            <sc-button variant="ghost" (pressed)="reporting.set(false)">Cancel</sc-button>
+            <sc-button type="submit" [disabled]="busy()">{{ 'Send report' | t }}</sc-button>
+            <sc-button variant="ghost" (pressed)="reporting.set(false)">{{
+              'Cancel' | t
+            }}</sc-button>
           </div>
         </form>
       }
@@ -128,7 +136,9 @@
           @if (p.commentsEnabled) {
             <sc-pattern-comments [token]="p.token" />
           } @else {
-            <p class="sc-muted" data-testid="comments-off">The author has turned comments off.</p>
+            <p class="sc-muted" data-testid="comments-off">
+              {{ 'The author has turned comments off.' | t }}
+            </p>
           }
         </div>
       }

@@ -16,6 +16,8 @@ import { AuthStore } from '@app/core/auth/auth.store';
 import { ChallengesApiService } from '@app/data-access/challenges-api.service';
 import { PATTERN_TYPE_LABELS } from '@app/domain/pattern/pattern-rules';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 export const CHALLENGE_STATUS_LABELS: Record<ChallengeStatus, string> = {
   open: 'Open now',
@@ -27,7 +29,7 @@ export const CHALLENGE_STATUS_LABELS: Record<ChallengeStatus, string> = {
 @Component({
   selector: 'sc-challenges-list',
   standalone: true,
-  imports: [DatePipe, RouterLink, EmptyState],
+  imports: [TranslatePipe, DatePipe, RouterLink, EmptyState],
   templateUrl: './challenges-list.component.html',
   styleUrl: './challenges.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,7 +72,7 @@ export class ChallengesListComponent implements OnInit {
 
   protected crafts(c: ChallengeSummary): string {
     return c.allowedCrafts.length === 0
-      ? 'Any craft'
+      ? translate('Any craft')
       : c.allowedCrafts.map((t) => this.typeLabels[t]).join(', ');
   }
 }

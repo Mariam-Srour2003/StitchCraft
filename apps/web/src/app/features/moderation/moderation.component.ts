@@ -20,6 +20,8 @@ import { Button } from '@app/shared/ui/button/button';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
 
 import { ModerationCommentsComponent } from './moderation-comments.component';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 export const MODERATION_PAGE_SIZE = 20;
 
@@ -57,6 +59,7 @@ const LISTING_TONES: Readonly<Record<ModerationListingState, BadgeTone>> = {
   selector: 'sc-moderation',
   standalone: true,
   imports: [
+    TranslatePipe,
     DatePipe,
     RouterLink,
     Badge,
@@ -120,7 +123,7 @@ export class ModerationComponent implements OnInit {
     try {
       await firstValueFrom(this.api.resolve(item.patternId, ACTION_REQUEST[action]));
       this.items.update((items) => items.filter((i) => i.patternId !== item.patternId));
-      this.message.set(`${ACTION_DONE[action]}: “${item.title}”.`);
+      this.message.set(`${translate(ACTION_DONE[action])}: “${item.title}”.`);
       return true;
     } catch (error) {
       const status = (error as { status?: number } | null)?.status;

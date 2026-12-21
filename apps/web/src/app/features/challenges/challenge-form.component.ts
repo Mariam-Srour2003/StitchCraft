@@ -29,6 +29,8 @@ import {
 } from '@app/domain/community/local-time';
 import { PATTERN_TYPE_LABELS, PATTERN_TYPES } from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 /**
  * Create or edit a challenge (moderators and admins; the API checks the
@@ -38,7 +40,7 @@ import { Button } from '@app/shared/ui/button/button';
 @Component({
   selector: 'sc-challenge-form',
   standalone: true,
-  imports: [Button, RouterLink],
+  imports: [TranslatePipe, Button, RouterLink],
   templateUrl: './challenge-form.component.html',
   styleUrl: './challenges.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,12 +80,12 @@ export class ChallengeFormComponent implements OnInit {
   protected readonly datesLocked = computed(() => this.status() === 'ended');
   /** A problem to show before sending, or null. */
   protected readonly problem = computed(() => {
-    if (!this.title().trim()) return 'Give the challenge a title.';
-    if (!this.theme().trim()) return 'Give the challenge a theme.';
+    if (!this.title().trim()) return translate('Give the challenge a title.');
+    if (!this.theme().trim()) return translate('Give the challenge a theme.');
     const start = fromLocalInputValue(this.startsAt());
     const end = fromLocalInputValue(this.endsAt());
-    if (!start || !end) return 'Choose a start and an end.';
-    if (Date.parse(end) <= Date.parse(start)) return 'The end must be after the start.';
+    if (!start || !end) return translate('Choose a start and an end.');
+    if (Date.parse(end) <= Date.parse(start)) return translate('The end must be after the start.');
     return null;
   });
 
@@ -110,7 +112,7 @@ export class ChallengeFormComponent implements OnInit {
       this.endsAt.set(toLocalInputValue(c.endsAt));
       this.status.set(c.status);
     } catch (error) {
-      this.error.set(apiErrorMessage(error, 'Could not load the challenge.'));
+      this.error.set(apiErrorMessage(error, translate('Could not load the challenge.')));
     }
   }
 
@@ -150,7 +152,7 @@ export class ChallengeFormComponent implements OnInit {
       }
       await this.router.navigate(['/challenges', saved.id]);
     } catch (error) {
-      this.error.set(apiErrorMessage(error, 'Could not save the challenge.'));
+      this.error.set(apiErrorMessage(error, translate('Could not save the challenge.')));
     } finally {
       this.busy.set(false);
     }
@@ -158,12 +160,13 @@ export class ChallengeFormComponent implements OnInit {
 
   async remove(): Promise<void> {
     const id = this.id();
-    if (!id || !this.confirmer.confirm('Delete this challenge and all of its entries?')) return;
+    if (!id || !this.confirmer.confirm(translate('Delete this challenge and all of its entries?')))
+      return;
     try {
       await firstValueFrom(this.api.remove(id));
       await this.router.navigate(['/challenges']);
     } catch (error) {
-      this.error.set(apiErrorMessage(error, 'Could not delete the challenge.'));
+      this.error.set(apiErrorMessage(error, translate('Could not delete the challenge.')));
     }
   }
 

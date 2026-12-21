@@ -1,19 +1,21 @@
 <div class="sc-page sals">
   <header class="sc-page__header">
     <div>
-      <h1>Stitch-alongs</h1>
+      <h1>{{ 'Stitch-alongs' | t }}</h1>
       <p class="sc-page__lede">
-        Stitch the same pattern together, one part at a time. Each part of the chart unlocks on its
-        date; tick parts off as you finish them.
+        {{
+          'Stitch the same pattern together, one part at a time. Each part of the chart unlocks on its date; tick parts off as you finish them.'
+            | t
+        }}
       </p>
     </div>
     @if (auth.isAuthenticated()) {
-      <a class="sals__new" routerLink="/sals/new">Host a stitch-along</a>
+      <a class="sals__new" routerLink="/sals/new">{{ 'Host a stitch-along' | t }}</a>
     }
   </header>
 
   @if (auth.isAuthenticated()) {
-    <div class="sals__chips" role="group" aria-label="Show">
+    <div class="sals__chips" role="group" [attr.aria-label]="'Show' | t">
       <button
         type="button"
         class="sals__chip"
@@ -21,7 +23,7 @@
         [attr.aria-pressed]="scope() === 'all'"
         (click)="setScope('all')"
       >
-        All
+        {{ 'All' | t }}
       </button>
       <button
         type="button"
@@ -30,23 +32,23 @@
         [attr.aria-pressed]="scope() === 'mine'"
         (click)="setScope('mine')"
       >
-        Hosting or joined
+        {{ 'Hosting or joined' | t }}
       </button>
     </div>
   }
 
   @if (failed()) {
     <p role="alert">
-      Could not load stitch-alongs.
-      <a href="" (click)="$event.preventDefault(); load()">Try again</a>
+      {{ 'Could not load stitch-alongs.' | t }}
+      <a href="" (click)="$event.preventDefault(); load()">{{ 'Try again' | t }}</a>
     </p>
   }
   @if (loading()) {
-    <p class="sc-muted">Loading…</p>
+    <p class="sc-muted">{{ 'Loading…' | t }}</p>
   }
   @if (!loading() && !failed() && items().length === 0) {
     <sc-empty-state
-      title="No stitch-alongs here yet"
+      [title]="'No stitch-alongs here yet' | t"
       description="Host one with any of your patterns: pick how many parts and when each unlocks."
     />
   }
@@ -58,19 +60,23 @@
           <a [routerLink]="['/sals', s.id]">{{ s.title }}</a>
         </h2>
         <p class="sc-muted sals__meta">
-          Hosted by {{ s.hostName }} · {{ typeLabels[s.type] }} · {{ s.width }}×{{ s.height }}
+          {{ 'Hosted by {name}' | t: { name: s.hostName } }} · {{ typeLabels[s.type] | t }} ·
+          {{ s.width }}×{{ s.height }}
         </p>
         <p class="sc-muted sals__meta">
-          {{ s.partCount }} {{ s.partCount === 1 ? 'part' : 'parts' }} ·
+          {{ (s.partCount === 1 ? '{n} part' : '{n} parts') | t: { n: s.partCount } }} ·
           <time [attr.datetime]="s.startsAt">{{ s.startsAt | date: 'mediumDate' }}</time> –
           <time [attr.datetime]="s.endsAt">{{ s.endsAt | date: 'mediumDate' }}</time>
         </p>
         <p class="sc-muted sals__meta">
-          {{ s.participantCount }} {{ s.participantCount === 1 ? 'stitcher' : 'stitchers' }}
+          {{
+            (s.participantCount === 1 ? '{n} stitcher' : '{n} stitchers')
+              | t: { n: s.participantCount }
+          }}
           @if (s.role === 'host') {
-            · you host this
+            {{ '· you host this' | t }}
           } @else if (s.role === 'participant') {
-            · joined
+            {{ '· joined' | t }}
           }
         </p>
       </li>

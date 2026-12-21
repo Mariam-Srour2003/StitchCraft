@@ -10,6 +10,8 @@ import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { ModerationApiService } from '@app/data-access/moderation-api.service';
 import { Badge } from '@app/shared/ui/badge/badge';
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 export const MODERATION_COMMENTS_PAGE_SIZE = 20;
 
@@ -17,7 +19,7 @@ export const MODERATION_COMMENTS_PAGE_SIZE = 20;
 @Component({
   selector: 'sc-moderation-comments',
   standalone: true,
-  imports: [DatePipe, RouterLink, Badge, Button],
+  imports: [TranslatePipe, DatePipe, RouterLink, Badge, Button],
   templateUrl: './moderation-comments.component.html',
   styleUrl: './moderation.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,8 +80,10 @@ export class ModerationCommentsComponent implements OnInit {
       const status = (error as { status?: number } | null)?.status;
       this.actionError.set(
         status === 409
-          ? 'That comment was already handled by someone else. Reload to see the current queue.'
-          : 'Could not update the comment. Please try again.',
+          ? translate(
+              'That comment was already handled by someone else. Reload to see the current queue.',
+            )
+          : translate('Could not update the comment. Please try again.'),
       );
       return false;
     } finally {

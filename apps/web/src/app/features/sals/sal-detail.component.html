@@ -1,38 +1,45 @@
 <div class="sc-page sals">
   @if (failed()) {
     <p role="alert">
-      Could not load this stitch-along.
-      <a href="" (click)="$event.preventDefault(); load()">Try again</a> ·
-      <a routerLink="/sals">All stitch-alongs</a>
+      {{ 'Could not load this stitch-along.' | t }}
+      <a href="" (click)="$event.preventDefault(); load()">{{ 'Try again' | t }}</a> ·
+      <a routerLink="/sals">{{ 'All stitch-alongs' | t }}</a>
     </p>
   }
 
   @if (sal(); as s) {
     <header class="sc-page__header">
       <div>
-        <p class="sc-muted"><a routerLink="/sals">Stitch-alongs</a></p>
+        <p class="sc-muted">
+          <a routerLink="/sals">{{ 'Stitch-alongs' | t }}</a>
+        </p>
         <h1>{{ s.title }}</h1>
         <p class="sc-muted">
-          Hosted by {{ s.hostName }} · {{ typeLabels[s.type] }} · {{ s.width }}×{{ s.height }} ·
-          {{ s.participantCount }} {{ s.participantCount === 1 ? 'stitcher' : 'stitchers' }}
+          {{ 'Hosted by {name}' | t: { name: s.hostName } }} · {{ typeLabels[s.type] | t }} ·
+          {{ s.width }}×{{ s.height }} ·
+          {{
+            (s.participantCount === 1 ? '{n} stitcher' : '{n} stitchers')
+              | t: { n: s.participantCount }
+          }}
         </p>
       </div>
       @if (isHost() && !editing()) {
         <div class="sc-actions">
-          <sc-button variant="secondary" (pressed)="startEditing()">Edit</sc-button>
-          <sc-button variant="danger" (pressed)="remove()">Delete</sc-button>
+          <sc-button variant="secondary" (pressed)="startEditing()">{{ 'Edit' | t }}</sc-button>
+          <sc-button variant="danger" (pressed)="remove()">{{ 'Delete' | t }}</sc-button>
         </div>
       }
     </header>
 
-    <section class="sc-card" aria-label="About this stitch-along">
+    <section class="sc-card" [attr.aria-label]="'About this stitch-along' | t">
       @if (s.description) {
         <p class="sals__description">{{ s.description }}</p>
       }
       @if (s.nextUnlockAt; as next) {
         <p data-testid="next-unlock">
-          Next part unlocks
-          <time [attr.datetime]="next">{{ next | date: 'medium' }}</time> (your time) — in
+          {{ 'Next part unlocks' | t }}
+          <time [attr.datetime]="next">{{ next | date: 'medium' }}</time>
+          {{ '(your time) — in' | t }}
           <sc-countdown
             [target]="next"
             [offsetMs]="offsetMs()"
@@ -41,11 +48,14 @@
           />
         </p>
       } @else {
-        <p>Every part has unlocked.</p>
+        <p>{{ 'Every part has unlocked.' | t }}</p>
       }
 
       @if (!auth.isAuthenticated()) {
-        <p><a routerLink="/sign-in">Sign in</a> to join and see each part as it unlocks.</p>
+        <p>
+          <a routerLink="/sign-in">{{ 'Sign in' | t }}</a>
+          {{ 'to join and see each part as it unlocks.' | t }}
+        </p>
       } @else if (s.joined) {
         <div class="sc-actions">
           <label>
@@ -56,14 +66,17 @@
               (change)="setShowName(checked($event))"
               data-testid="show-name"
             />
-            Show my name next to parts I finish
+            {{ 'Show my name next to parts I finish' | t }}
           </label>
-          <sc-button variant="ghost" [disabled]="busy()" (pressed)="leave()"
-            >Leave stitch-along</sc-button
-          >
+          <sc-button variant="ghost" [disabled]="busy()" (pressed)="leave()">{{
+            'Leave stitch-along' | t
+          }}</sc-button>
         </div>
         <p class="sc-muted">
-          Unless you tick the box, you are only counted, never named. Leaving deletes your ticks.
+          {{
+            'Unless you tick the box, you are only counted, never named. Leaving deletes your ticks.'
+              | t
+          }}
         </p>
       } @else {
         <div class="sc-actions">
@@ -73,10 +86,10 @@
               [checked]="joinShowName()"
               (change)="joinShowName.set(checked($event))"
             />
-            Show my name next to parts I finish
+            {{ 'Show my name next to parts I finish' | t }}
           </label>
           <sc-button [disabled]="busy()" (pressed)="join()">{{
-            isHost() ? 'Stitch along yourself' : 'Join'
+            (isHost() ? 'Stitch along yourself' : 'Join') | t
           }}</sc-button>
         </div>
       }
@@ -92,9 +105,9 @@
         (submit)="$event.preventDefault(); saveEdit()"
         novalidate
       >
-        <h2 id="sal-edit-heading">Edit stitch-along</h2>
+        <h2 id="sal-edit-heading">{{ 'Edit stitch-along' | t }}</h2>
         <label class="sc-field">
-          <span>Title</span>
+          <span>{{ 'Title' | t }}</span>
           <input
             type="text"
             [maxLength]="limits.title"
@@ -103,7 +116,7 @@
           />
         </label>
         <label class="sc-field">
-          <span>Description</span>
+          <span>{{ 'Description' | t }}</span>
           <textarea
             rows="3"
             [maxLength]="limits.description"
@@ -112,7 +125,7 @@
           ></textarea>
         </label>
         <label class="sc-field">
-          <span>Show me as (empty: “Host”)</span>
+          <span>{{ 'Show me as (empty: “Host”)' | t }}</span>
           <input
             type="text"
             [maxLength]="limits.credit"
@@ -121,12 +134,15 @@
           />
         </label>
         <p class="sc-muted">
-          Unlock times in your time zone ({{ timeZone }}). Parts that have unlocked keep their date.
+          {{
+            'Unlock times in your time zone ({zone}). Parts that have unlocked keep their date.'
+              | t: { zone: timeZone }
+          }}
         </p>
         <div class="sc-form-grid">
           @for (part of s.parts; track part.index; let i = $index) {
             <label class="sc-field">
-              <span>Part {{ i + 1 }}</span>
+              <span>{{ 'Part {n}' | t: { n: i + 1 } }}</span>
               <input
                 type="datetime-local"
                 [disabled]="part.unlocked"
@@ -137,29 +153,35 @@
           }
         </div>
         <div class="sc-actions">
-          <sc-button type="submit" [disabled]="busy()">Save</sc-button>
-          <sc-button variant="ghost" (pressed)="editing.set(false)">Cancel</sc-button>
+          <sc-button type="submit" [disabled]="busy()">{{ 'Save' | t }}</sc-button>
+          <sc-button variant="ghost" (pressed)="editing.set(false)">{{ 'Cancel' | t }}</sc-button>
         </div>
       </form>
     }
 
     <section aria-labelledby="parts-heading">
-      <h2 id="parts-heading">Parts</h2>
+      <h2 id="parts-heading">{{ 'Parts' | t }}</h2>
       <ol class="sals__parts">
         @for (part of s.parts; track part.index) {
           <li class="sc-card sals__part" data-testid="part">
             <div>
-              <h3>Part {{ part.index + 1 }}</h3>
+              <h3>{{ 'Part {n}' | t: { n: part.index + 1 } }}</h3>
               <p class="sc-muted">
-                Rows {{ part.rowStart + 1 }}–{{ part.rowEnd }} ·
-                {{ part.unlocked ? 'unlocked' : 'unlocks' }}
+                {{ 'Rows {from}–{to}' | t: { from: part.rowStart + 1, to: part.rowEnd } }} ·
+                {{ (part.unlocked ? 'unlocked' : 'unlocks') | t }}
                 <time [attr.datetime]="part.unlocksAt">{{ part.unlocksAt | date: 'medium' }}</time>
               </p>
               <p data-testid="done-count">
-                {{ part.doneCount }} {{ part.doneCount === 1 ? 'stitcher has' : 'stitchers have' }}
-                finished this part
+                {{
+                  (part.doneCount === 1
+                    ? '{n} stitcher has finished this part'
+                    : '{n} stitchers have finished this part'
+                  ) | t: { n: part.doneCount }
+                }}
                 @if (part.finishedNames.length > 0) {
-                  <span class="sc-muted">, including {{ part.finishedNames.join(', ') }}</span>
+                  <span class="sc-muted">{{
+                    ', including {names}' | t: { names: part.finishedNames.join(', ') }
+                  }}</span>
                 }
               </p>
             </div>
@@ -173,11 +195,11 @@
                     (change)="setDone(part, checked($event))"
                     data-testid="done"
                   />
-                  Done
+                  {{ 'Done' | t }}
                 </label>
               } @else if (!part.unlocked) {
                 <span class="sals__locked">
-                  Locked · opens in
+                  {{ 'Locked · opens in' | t }}
                   <sc-countdown
                     [target]="part.unlocksAt"
                     [offsetMs]="offsetMs()"
@@ -197,7 +219,7 @@
                   [size]="480"
                   [label]="'Chart for part ' + (part.index + 1)"
                 />
-                <ul class="sals__key" aria-label="Colours in this part">
+                <ul class="sals__key" [attr.aria-label]="'Colours in this part' | t">
                   @for (c of chart.palette; track c.index) {
                     <li>
                       <span class="sc-chip" [style.background]="c.color.hex"></span>
@@ -213,11 +235,11 @@
     </section>
 
     <section class="sc-card" aria-labelledby="updates-heading">
-      <h2 id="updates-heading">Updates from the host</h2>
+      <h2 id="updates-heading">{{ 'Updates from the host' | t }}</h2>
       @if (isHost()) {
         <form (submit)="$event.preventDefault(); postUpdate()" novalidate>
           <label class="sc-field">
-            <span>Post an update</span>
+            <span>{{ 'Post an update' | t }}</span>
             <textarea
               rows="3"
               [value]="draft()"
@@ -226,11 +248,11 @@
             ></textarea>
           </label>
           <p id="sal-update-count" class="sc-muted">{{ draftLength() }} / {{ maxUpdate }}</p>
-          <sc-button type="submit" [disabled]="!canPost()">Post update</sc-button>
+          <sc-button type="submit" [disabled]="!canPost()">{{ 'Post update' | t }}</sc-button>
         </form>
       }
       @if (updates().length === 0) {
-        <p class="sc-muted">No updates yet.</p>
+        <p class="sc-muted">{{ 'No updates yet.' | t }}</p>
       }
       <ul class="sals__updates">
         @for (u of updates(); track u.id) {
@@ -239,7 +261,8 @@
             <p class="sc-muted">
               <time [attr.datetime]="u.createdAt">{{ u.createdAt | date: 'medium' }}</time>
               @if (isHost()) {
-                · <a href="" (click)="$event.preventDefault(); deleteUpdate(u)">Delete</a>
+                ·
+                <a href="" (click)="$event.preventDefault(); deleteUpdate(u)">{{ 'Delete' | t }}</a>
               }
             </p>
           </li>
@@ -247,6 +270,6 @@
       </ul>
     </section>
   } @else if (loading()) {
-    <p class="sc-muted">Loading…</p>
+    <p class="sc-muted">{{ 'Loading…' | t }}</p>
   }
 </div>

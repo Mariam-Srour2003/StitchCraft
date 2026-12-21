@@ -45,6 +45,8 @@ import { Slider } from '@app/shared/ui/slider/slider';
 
 import { LikeButtonComponent } from './like-button/like-button.component';
 import { PatternCommentsComponent } from './pattern-comments/pattern-comments.component';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 /**
  * Public, read-only page for a pattern shared by link (`/p/:token`): the
@@ -56,6 +58,7 @@ import { PatternCommentsComponent } from './pattern-comments/pattern-comments.co
   selector: 'sc-shared-pattern',
   standalone: true,
   imports: [
+    TranslatePipe,
     RouterLink,
     Button,
     EmptyState,
@@ -224,7 +227,7 @@ export class SharedPatternComponent {
       const copy = await firstValueFrom(this.api.copy(p.token));
       await this.router.navigate(['/patterns', copy.id]);
     } catch {
-      this.message.set('Could not copy this pattern. Please try again.');
+      this.message.set(translate('Could not copy this pattern. Please try again.'));
     } finally {
       this.busy.set(false);
     }
@@ -241,14 +244,14 @@ export class SharedPatternComponent {
           details: this.reportDetails().trim() || undefined,
         }),
       );
-      this.message.set('Thanks — your report was sent to the moderators.');
+      this.message.set(translate('Thanks — your report was sent to the moderators.'));
       this.reporting.set(false);
     } catch (error) {
       const status = (error as { status?: number }).status;
       this.message.set(
         status === 409
-          ? 'You have already reported this pattern.'
-          : 'Could not send the report. Please try again.',
+          ? translate('You have already reported this pattern.')
+          : translate('Could not send the report. Please try again.'),
       );
     } finally {
       this.busy.set(false);

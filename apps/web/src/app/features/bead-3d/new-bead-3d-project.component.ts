@@ -23,6 +23,8 @@ import { previewPieceFromTemplate } from '@app/domain/bead-3d/bead-3d-project';
 import { beadCatalogueFor } from '@app/domain/pattern/pattern-rules';
 import { Bead3dPreview } from '@app/shared/bead-3d/bead-3d-preview';
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 /**
  * New 3D fuse-bead project: pick a template (box, house, ornament), its size
@@ -32,7 +34,7 @@ import { Button } from '@app/shared/ui/button/button';
 @Component({
   selector: 'sc-new-bead-3d-project',
   standalone: true,
-  imports: [RouterLink, Button, Bead3dPreview],
+  imports: [TranslatePipe, RouterLink, Button, Bead3dPreview],
   templateUrl: './new-bead-3d-project.component.html',
   styleUrl: './bead-3d.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,7 +46,7 @@ export class NewBead3dProjectComponent {
   protected readonly templates = BEAD_3D_TEMPLATES;
   protected readonly beadLines = BEAD_CATALOGUES;
 
-  protected readonly name = signal('My 3D box');
+  protected readonly name = signal(translate('My 3D box'));
   protected readonly spec = signal<Bead3dSpec>(copySpec(BEAD_3D_TEMPLATES[0].defaults));
   protected readonly beadCatalogueId = signal(DEFAULT_BEAD_CATALOGUE_ID);
   /** Picked colour code per piece id; pieces without one use the template's suggestion. */
@@ -129,7 +131,7 @@ export class NewBead3dProjectComponent {
       );
       await this.router.navigate(['/projects', project.id, '3d']);
     } catch {
-      this.error.set('The project could not be created. Please try again.');
+      this.error.set(translate('The project could not be created. Please try again.'));
     } finally {
       this.saving.set(false);
     }

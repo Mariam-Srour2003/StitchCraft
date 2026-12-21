@@ -1,14 +1,15 @@
 <div class="sc-page moderation">
   <header>
-    <h1>Moderation</h1>
+    <h1>{{ 'Moderation' | t }}</h1>
     <p class="sc-page__lede">
-      Patterns and comments people have reported, oldest report first. A gallery listing is hidden
-      automatically at {{ threshold }} open reports. Dismissing shows it again; removing takes it
-      out of the gallery for good.
+      {{
+        'Patterns and comments people have reported, oldest report first. A gallery listing is hidden automatically at {n} open reports. Dismissing shows it again; removing takes it out of the gallery for good.'
+          | t: { n: threshold }
+      }}
     </p>
   </header>
 
-  <h2 class="moderation__heading">Reported patterns</h2>
+  <h2 class="moderation__heading">{{ 'Reported patterns' | t }}</h2>
 
   @if (message()) {
     <p class="moderation__notice" role="status">{{ message() }}</p>
@@ -18,13 +19,16 @@
   }
   @if (failed()) {
     <p role="alert">
-      Could not load the queue.
-      <a href="" (click)="$event.preventDefault(); reload()">Try again</a>
+      {{ 'Could not load the queue.' | t }}
+      <a href="" (click)="$event.preventDefault(); reload()">{{ 'Try again' | t }}</a>
     </p>
   }
 
   @if (!loading() && !failed() && items().length === 0) {
-    <sc-empty-state title="Nothing to review" description="There are no open reports right now." />
+    <sc-empty-state
+      [title]="'Nothing to review' | t"
+      description="There are no open reports right now."
+    />
   }
 
   <ul class="moderation__list">
@@ -52,22 +56,25 @@
             }
           </h2>
           <p class="sc-muted moderation__meta">
-            {{ typeLabels[item.type] }} · {{ item.width }}×{{ item.height }} ·
+            {{ typeLabels[item.type] | t }} · {{ item.width }}×{{ item.height }} ·
             <sc-badge [tone]="listingTones[item.listing]">{{
-              listingLabels[item.listing]
+              listingLabels[item.listing] | t
             }}</sc-badge>
             @if (!item.token) {
-              · link revoked
+              {{ '· link revoked' | t }}
             }
           </p>
           <p class="moderation__count">
-            {{ item.openReportCount }} open {{ item.openReportCount === 1 ? 'report' : 'reports' }}
+            {{
+              (item.openReportCount === 1 ? '{n} open report' : '{n} open reports')
+                | t: { n: item.openReportCount }
+            }}
           </p>
 
           <ul class="moderation__reports">
             @for (report of item.reports; track report.id) {
               <li class="moderation__report">
-                <strong>{{ reasonLabels[report.reason] }}</strong>
+                <strong>{{ reasonLabels[report.reason] | t }}</strong>
                 <span class="sc-muted"> · {{ report.createdAt | date: 'mediumDate' }}</span>
                 @if (report.details) {
                   <p class="moderation__details">{{ report.details }}</p>
@@ -75,7 +82,9 @@
               </li>
             }
             @if (item.openReportCount > item.reports.length) {
-              <li class="sc-muted">and {{ item.openReportCount - item.reports.length }} more</li>
+              <li class="sc-muted">
+                {{ 'and {n} more' | t: { n: item.openReportCount - item.reports.length } }}
+              </li>
             }
           </ul>
 
@@ -84,17 +93,20 @@
               variant="secondary"
               [disabled]="busy() !== null"
               (pressed)="act(item, 'dismiss')"
-              >Dismiss</sc-button
+              >{{ 'Dismiss' | t }}</sc-button
             >
-            <sc-button variant="danger" [disabled]="busy() !== null" (pressed)="act(item, 'remove')"
-              >Remove</sc-button
+            <sc-button
+              variant="danger"
+              [disabled]="busy() !== null"
+              (pressed)="act(item, 'remove')"
+              >{{ 'Remove' | t }}</sc-button
             >
             @if (item.token) {
               <sc-button
                 variant="danger"
                 [disabled]="busy() !== null"
                 (pressed)="act(item, 'remove_and_revoke')"
-                >Remove and revoke link</sc-button
+                >{{ 'Remove and revoke link' | t }}</sc-button
               >
             }
           </div>
@@ -104,12 +116,12 @@
   </ul>
 
   @if (nextCursor()) {
-    <sc-button variant="secondary" [disabled]="loading()" (pressed)="loadMore()"
-      >Load more</sc-button
-    >
+    <sc-button variant="secondary" [disabled]="loading()" (pressed)="loadMore()">{{
+      'Load more' | t
+    }}</sc-button>
   }
   @if (loading()) {
-    <p class="sc-muted">Loading…</p>
+    <p class="sc-muted">{{ 'Loading…' | t }}</p>
   }
 
   <sc-moderation-comments />

@@ -35,6 +35,8 @@ import { PATTERN_TYPE_LABELS } from '@app/domain/pattern/pattern-rules';
 import { PatternThumbnail } from '@app/shared/pattern/pattern-thumbnail';
 import { Button } from '@app/shared/ui/button/button';
 import { Countdown } from '@app/shared/ui/countdown/countdown';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 /**
  * A stitch-along: its parts with unlock dates (in the viewer's zone) and a
@@ -47,7 +49,7 @@ import { Countdown } from '@app/shared/ui/countdown/countdown';
 @Component({
   selector: 'sc-sal-detail',
   standalone: true,
-  imports: [Button, Countdown, DatePipe, PatternThumbnail, RouterLink],
+  imports: [TranslatePipe, Button, Countdown, DatePipe, PatternThumbnail, RouterLink],
   templateUrl: './sal-detail.component.html',
   styleUrl: './sals.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -121,14 +123,14 @@ export class SalDetailComponent implements OnInit {
   join(): Promise<void> {
     return this.act(
       () => this.api.join(this.id(), this.joinShowName()),
-      'You joined. Happy stitching!',
+      translate('You joined. Happy stitching!'),
     );
   }
 
   async leave(): Promise<void> {
     if (
       !this.confirmer.confirm(
-        'Leave this stitch-along? Your ticks and name choice will be deleted.',
+        translate('Leave this stitch-along? Your ticks and name choice will be deleted.'),
       )
     ) {
       return;
@@ -136,10 +138,10 @@ export class SalDetailComponent implements OnInit {
     this.busy.set(true);
     try {
       await firstValueFrom(this.api.leave(this.id()));
-      this.notice.set('You left the stitch-along.');
+      this.notice.set(translate('You left the stitch-along.'));
       await this.load();
     } catch (error) {
-      this.notice.set(apiErrorMessage(error, 'Could not leave.'));
+      this.notice.set(apiErrorMessage(error, translate('Could not leave.')));
     } finally {
       this.busy.set(false);
     }
@@ -163,19 +165,19 @@ export class SalDetailComponent implements OnInit {
       this.draft.set('');
       this.notice.set(null);
     } catch (error) {
-      this.notice.set(apiErrorMessage(error, 'Could not post the update.'));
+      this.notice.set(apiErrorMessage(error, translate('Could not post the update.')));
     } finally {
       this.busy.set(false);
     }
   }
 
   async deleteUpdate(update: SalUpdate): Promise<void> {
-    if (!this.confirmer.confirm('Delete this update?')) return;
+    if (!this.confirmer.confirm(translate('Delete this update?'))) return;
     try {
       await firstValueFrom(this.api.deleteUpdate(this.id(), update.id));
       this.updates.update((list) => list.filter((u) => u.id !== update.id));
     } catch (error) {
-      this.notice.set(apiErrorMessage(error, 'Could not delete the update.'));
+      this.notice.set(apiErrorMessage(error, translate('Could not delete the update.')));
     }
   }
 
@@ -201,7 +203,7 @@ export class SalDetailComponent implements OnInit {
       sal.parts[i].unlocked ? sal.parts[i].unlocksAt : fromLocalInputValue(d),
     );
     if (dates.some((d) => d === null)) {
-      this.notice.set('Every part needs an unlock date and time.');
+      this.notice.set(translate('Every part needs an unlock date and time.'));
       return;
     }
     const problem = findScheduleProblem(dates as string[], dates.length);
@@ -223,14 +225,18 @@ export class SalDetailComponent implements OnInit {
   }
 
   async remove(): Promise<void> {
-    if (!this.confirmer.confirm('Delete this stitch-along for everyone? This cannot be undone.')) {
+    if (
+      !this.confirmer.confirm(
+        translate('Delete this stitch-along for everyone? This cannot be undone.'),
+      )
+    ) {
       return;
     }
     try {
       await firstValueFrom(this.api.remove(this.id()));
       await this.router.navigate(['/sals']);
     } catch (error) {
-      this.notice.set(apiErrorMessage(error, 'Could not delete the stitch-along.'));
+      this.notice.set(apiErrorMessage(error, translate('Could not delete the stitch-along.')));
     }
   }
 
@@ -255,7 +261,7 @@ export class SalDetailComponent implements OnInit {
       this.apply(await firstValueFrom(call()));
       if (done) this.notice.set(done);
     } catch (error) {
-      this.notice.set(apiErrorMessage(error, 'Something went wrong. Please try again.'));
+      this.notice.set(apiErrorMessage(error, translate('Something went wrong. Please try again.')));
     } finally {
       this.busy.set(false);
     }

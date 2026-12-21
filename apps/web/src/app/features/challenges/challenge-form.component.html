@@ -1,12 +1,14 @@
 <div class="sc-page sc-page--narrow challenges">
   <header>
-    <p class="sc-muted"><a routerLink="/challenges">Challenges</a></p>
+    <p class="sc-muted">
+      <a routerLink="/challenges">{{ 'Challenges' | t }}</a>
+    </p>
     <h1>{{ editing() ? 'Edit challenge' : 'New challenge' }}</h1>
   </header>
 
   <form class="sc-card" (submit)="$event.preventDefault(); save()" novalidate>
     <label class="sc-field">
-      <span>Title</span>
+      <span>{{ 'Title' | t }}</span>
       <input
         type="text"
         name="title"
@@ -17,7 +19,7 @@
       />
     </label>
     <label class="sc-field">
-      <span>Theme</span>
+      <span>{{ 'Theme' | t }}</span>
       <input
         type="text"
         name="theme"
@@ -28,7 +30,7 @@
       />
     </label>
     <label class="sc-field">
-      <span>Description</span>
+      <span>{{ 'Description' | t }}</span>
       <textarea
         name="description"
         rows="4"
@@ -39,7 +41,7 @@
     </label>
 
     <fieldset class="challenges__crafts">
-      <legend>Allowed crafts (none ticked: any craft)</legend>
+      <legend>{{ 'Allowed crafts (none ticked: any craft)' | t }}</legend>
       @for (c of crafts; track c.type) {
         <label>
           <input
@@ -47,13 +49,13 @@
             [checked]="allowedCrafts().includes(c.type)"
             (change)="toggleCraft(c.type, checked($event))"
           />
-          {{ c.label }}
+          {{ c.label | t }}
         </label>
       }
     </fieldset>
 
     <label class="sc-field">
-      <span>Entries per person</span>
+      <span>{{ 'Entries per person' | t }}</span>
       <input
         type="number"
         name="maxEntries"
@@ -66,7 +68,7 @@
 
     <div class="sc-form-grid">
       <label class="sc-field">
-        <span>Opens</span>
+        <span>{{ 'Opens' | t }}</span>
         <input
           type="datetime-local"
           name="startsAt"
@@ -77,7 +79,7 @@
         />
       </label>
       <label class="sc-field">
-        <span>Closes</span>
+        <span>{{ 'Closes' | t }}</span>
         <input
           type="datetime-local"
           name="endsAt"
@@ -89,9 +91,12 @@
       </label>
     </div>
     <p id="challenge-tz" class="sc-muted">
-      Times are in your time zone ({{ timeZone }}); everyone sees them in theirs.
+      {{
+        'Times are in your time zone ({zone}); everyone sees them in theirs.'
+          | t: { zone: timeZone }
+      }}
       @if (datesLocked()) {
-        This challenge has ended, so its dates are locked.
+        {{ 'This challenge has ended, so its dates are locked.' | t }}
       }
     </p>
 
@@ -103,9 +108,9 @@
         editing() ? 'Save changes' : 'Create challenge'
       }}</sc-button>
       @if (editing()) {
-        <sc-button variant="danger" [disabled]="busy()" (pressed)="remove()"
-          >Delete challenge</sc-button
-        >
+        <sc-button variant="danger" [disabled]="busy()" (pressed)="remove()">{{
+          'Delete challenge' | t
+        }}</sc-button>
       }
     </div>
   </form>
