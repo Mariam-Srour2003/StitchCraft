@@ -1667,4 +1667,7 @@ export const AR: Readonly<Record<string, string>> = {
   'Should work well.': 'يُتوقّع أن تنجح جيدًا.',
   'This will work, with compromises: {issue}.': 'ستنجح مع بعض التنازلات: {issue}.',
   'This photo is likely to stitch badly: {issue}.': 'غالبًا لن تُطرَّز هذه الصورة جيدًا: {issue}.',
+  'Could not prepare the photo.': 'تعذّر تجهيز الصورة.',
+  'The AI could not look at this photo right now.':
+    'تعذّر على الذكاء الاصطناعي فحص هذه الصورة الآن.',
 };

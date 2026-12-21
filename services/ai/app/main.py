@@ -102,6 +102,7 @@ async def get_vision_advice(
     width: int = Form(..., ge=1, le=500),
     height: int = Form(..., ge=1, le=500),
     color_count: int = Form(..., ge=2, le=100),
+    language: Literal["en", "ar"] = Form("en"),
     client: anthropic.Anthropic = Depends(anthropic_client),
 ) -> vision_advice.VisionAdvice:
     """An AI second opinion on how well a photo will turn into a pattern.
@@ -116,7 +117,7 @@ async def get_vision_advice(
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
     try:
-        return vision_advice.advise(client, data, target_type, width, height, color_count)
+        return vision_advice.advise(client, data, target_type, width, height, color_count, language)
     except UnidentifiedImageError as exc:
         raise HTTPException(status_code=400, detail="Could not read image") from exc
     except vision_advice.VisionAdviceUnavailable as exc:

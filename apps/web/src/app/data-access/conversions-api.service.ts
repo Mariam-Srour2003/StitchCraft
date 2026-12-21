@@ -87,6 +87,7 @@ function imageForm(file: Blob, fileName: string, params: AnalyzeImageParams): Fo
   formData.append('width', String(params.width));
   formData.append('height', String(params.height));
   formData.append('colorCount', String(params.colorCount));
+  if (params.language !== undefined) formData.append('language', params.language);
   if (params.enhance !== undefined) formData.append('enhance', String(params.enhance));
   if (params.cleanup !== undefined) formData.append('cleanup', String(params.cleanup));
   if (params.dither !== undefined) formData.append('dither', params.dither);
