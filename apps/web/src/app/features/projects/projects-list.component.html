@@ -96,9 +96,11 @@
               @if (choice.types.length === 1) {
                 <option [value]="choice.types[0]">{{ typeLabels[choice.types[0]] }}</option>
               } @else {
-                <optgroup [label]="choice.label">
+                <optgroup [label]="choice.label | t">
                   @for (type of choice.types; track type) {
-                    <option [value]="type">{{ choice.label }}: {{ styleName(type) }}</option>
+                    <option [value]="type">
+                      {{ choice.label | t }}: {{ styleName(type) | t }}
+                    </option>
                   }
                 </optgroup>
               }
@@ -137,7 +139,7 @@
             {{ 'Pegboard shape' | t }}
             <select formControlName="boardShape">
               @for (shape of boardShapes; track shape.value) {
-                <option [value]="shape.value">{{ shape.label }}</option>
+                <option [value]="shape.value">{{ shape.label | t }}</option>
               }
             </select>
           </label>
@@ -146,7 +148,7 @@
               {{ 'Pegboard' | t }}
               <select formControlName="boardPegs">
                 @for (board of boardPresets; track board.pegs) {
-                  <option [ngValue]="board.pegs">{{ board.label }}</option>
+                  <option [ngValue]="board.pegs">{{ board.label | t }}</option>
                 }
               </select>
             </label>
@@ -159,11 +161,11 @@
         } @else if (newPatternSizing() === 'gauge') {
           <div class="projects-page__dimensions">
             <label>
-              {{ newPatternGauge()?.stitches }}
+              {{ newPatternGauge()?.stitches ?? '' | t }}
               <input type="number" min="1" max="100" step="0.5" formControlName="stitchGauge" />
             </label>
             <label>
-              {{ newPatternGauge()?.rows }}
+              {{ newPatternGauge()?.rows ?? '' | t }}
               <input type="number" min="1" max="100" step="0.5" formControlName="rowGauge" />
             </label>
           </div>
@@ -190,7 +192,7 @@
             {{ 'Stitch' | t }}
             <select formControlName="beadStitch">
               @for (stitch of newPatternStitches(); track stitch.value) {
-                <option [value]="stitch.value">{{ stitch.label }}</option>
+                <option [value]="stitch.value">{{ stitch.label | t }}</option>
               }
             </select>
           </label>
@@ -199,7 +201,7 @@
             {{ 'Made of' | t }}
             <select formControlName="mosaicMaterial" data-testid="new-mosaic-material">
               @for (material of mosaicMaterials; track material.id) {
-                <option [ngValue]="material.id">{{ material.label }}</option>
+                <option [ngValue]="material.id">{{ material.label | t }}</option>
               }
             </select>
           </label>
@@ -250,7 +252,7 @@
             {{ 'Square size' | t }}
             <select formControlName="quiltSquareIn">
               @for (size of quiltSquares; track size.value) {
-                <option [ngValue]="size.value">{{ size.label }}</option>
+                <option [ngValue]="size.value">{{ size.label | t }}</option>
               }
             </select>
           </label>

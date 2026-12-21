@@ -95,7 +95,7 @@
                   <li>
                     <span class="follow__letter">{{ k.letter }}</span>
                     <span class="sc-chip" [style.background]="k.hex"></span>
-                    {{ k.label }}
+                    {{ k.label | t }}
                     <span class="sc-muted">{{
                       '({symbol} on the chart)' | t: { symbol: k.symbol }
                     }}</span>

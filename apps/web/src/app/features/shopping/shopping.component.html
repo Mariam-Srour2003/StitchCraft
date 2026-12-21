@@ -261,7 +261,7 @@
                     </td>
                     <td>
                       <span class="sc-chip" [style.background]="line.hex"></span>
-                      {{ lineLabel(line) }} {{ line.label }}
+                      {{ lineLabel(line) }} {{ line.label | t }}
                       @if (covered(line)) {
                         <span class="shopping__stash">{{ 'In your stash' | t }}</span>
                       }
@@ -311,7 +311,7 @@
                   <tr>
                     <td>
                       <span class="sc-chip" [style.background]="line.hex"></span>
-                      {{ lineLabel(line) }} {{ line.label }}
+                      {{ lineLabel(line) }} {{ line.label | t }}
                     </td>
                     <td class="sc-num">{{ line.count }}</td>
                     <td class="sc-num">
@@ -360,7 +360,7 @@
                   <tr>
                     <td>
                       <span class="sc-chip" [style.background]="line.hex"></span>
-                      {{ lineLabel(line) }} {{ line.label }}
+                      {{ lineLabel(line) }} {{ line.label | t }}
                     </td>
                     <td class="sc-num">{{ line.count }}</td>
                     <td class="sc-num">
@@ -422,7 +422,7 @@
                   <tr>
                     <td>
                       <span class="sc-chip" [style.background]="line.hex"></span>
-                      {{ line.key }} {{ line.label }}
+                      {{ line.key }} {{ line.label | t }}
                     </td>
                     <td class="sc-num">{{ line.count }}</td>
                     <td class="sc-num">
@@ -505,7 +505,7 @@
                   <tr>
                     <td>
                       <span class="sc-chip" [style.background]="line.hex"></span>
-                      {{ lineLabel(line) }} {{ line.label }}
+                      {{ lineLabel(line) }} {{ line.label | t }}
                       <div class="sc-muted">{{ line.patterns.join(', ') }}</div>
                     </td>
                     <td class="sc-num">{{ amounts(line) }}</td>
@@ -534,7 +534,7 @@
                   <tr>
                     <td>
                       <span class="sc-chip" [style.background]="line.hex"></span>
-                      {{ lineLabel(line) }} {{ line.label }}
+                      {{ lineLabel(line) }} {{ line.label | t }}
                     </td>
                     <td class="sc-num">{{ line.count }}</td>
                     <td class="sc-num">
@@ -580,7 +580,7 @@
                   <tr>
                     <td>
                       <span class="sc-chip" [style.background]="line.hex"></span>
-                      {{ lineLabel(line) }} {{ line.label }}
+                      {{ lineLabel(line) }} {{ line.label | t }}
                     </td>
                     <td class="sc-num">{{ line.count }}</td>
                     <td class="sc-num">
@@ -627,7 +627,7 @@
                   <tr>
                     <td>
                       <span class="sc-chip" [style.background]="line.hex"></span>
-                      {{ colourCode(line) }} {{ line.label }}
+                      {{ colourCode(line) }} {{ line.label | t }}
                       <div class="sc-muted">{{ line.detail }}</div>
                     </td>
                     <td>{{ line.sizeLabel }}</td>
@@ -677,7 +677,7 @@
                   <tr>
                     <td>
                       <span class="sc-chip" [style.background]="line.hex"></span>
-                      {{ colourCode(line) }} {{ line.label }}
+                      {{ colourCode(line) }} {{ line.label | t }}
                       <div class="sc-muted">{{ line.detail }}</div>
                     </td>
                     <td>{{ '{size} finished' | t: { size: line.sizeLabel } }}</td>
@@ -717,7 +717,7 @@
               @for (line of list().paints; track line.key) {
                 <li>
                   <span class="sc-chip" [style.background]="line.hex"></span> {{ lineLabel(line) }}
-                  {{ line.label }}
+                  {{ line.label | t }}
                 </li>
               }
             </ul>

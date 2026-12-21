@@ -21,7 +21,7 @@
     [style.width]="percent(face.box.width)"
     [style.height]="percent(face.box.height)"
   >
-    <span>{{ face.label }}</span>
+    <span>{{ face.label | t }}</span>
   </div>
   } @if (crop(); as box) {
   <div
