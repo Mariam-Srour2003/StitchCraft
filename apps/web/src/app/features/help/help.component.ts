@@ -80,6 +80,11 @@ export const GLOSSARY: readonly { term: string; definition: string }[] = [
       'A frame holding warp threads one more than the beads across. Each row of beads is picked up left to right, pushed up between the warps and locked by passing back through them on top.',
   },
   {
+    term: 'Colour vision preview',
+    definition:
+      "On a pattern page, Colour vision redraws the chart as someone with red-, green- or blue-blindness would see it, and lists colours that would look alike, so you can rely on the symbols or swap a colour. It's a simulation (Machado et al., 2009), not a diagnosis.",
+  },
+  {
     term: 'Punch needle',
     definition:
       "Loops of yarn punched through monk's cloth from the back with a hollow needle. The design is traced mirrored, because the loops show on the other side.",

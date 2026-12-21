@@ -402,4 +402,33 @@ describe('PatternViewComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('100%');
   });
+
+  it('previews colour vision and lists colours that would look alike', async () => {
+    const colour = (code: string, hex: string) => ({ code, name: code, hex }) as never;
+    const redGreen: Pattern = {
+      ...pattern,
+      palette: [
+        { index: 0, symbol: 'A', color: colour('R', '#C0392B') },
+        { index: 1, symbol: 'B', color: colour('G', '#6B8E23') },
+      ],
+      grid: encodeGrid([[0, 1, null]]),
+    };
+    const fixture = await setup(jest.fn().mockReturnValue(of(redGreen)));
+    const canvas = fixture.debugElement.query(By.directive(GridCanvas))
+      .componentInstance as GridCanvas;
+    expect(canvas.palette()[0].color.hex).toBe('#C0392B');
+
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector(
+      '[data-testid="color-vision"]',
+    );
+    select.value = 'deuteranopia';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(canvas.palette()[0].color.hex).not.toBe('#C0392B');
+    const note = fixture.nativeElement.querySelector('[data-testid="vision-note"]').textContent;
+    expect(note).toContain('look alike');
+    expect(note).toContain('A DMC R');
+    expect(note).toContain('B DMC G');
+  });
 });

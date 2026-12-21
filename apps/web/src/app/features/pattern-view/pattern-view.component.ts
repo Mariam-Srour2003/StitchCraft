@@ -22,8 +22,12 @@ import {
   quiltSquareFor,
   writtenInstructions,
   wordChartLayoutFor,
+  COLOR_VISION_OPTIONS,
+  type ColorVision,
+  confusableColors,
+  simulateColorVision,
 } from '@hobbygrid/color';
-import type { GroutColor, KnitMethod, Pattern } from '@hobbygrid/types';
+import type { GroutColor, KnitMethod, PaletteEntry, Pattern } from '@hobbygrid/types';
 import {
   catalogueLabel,
   backstitchLengthByIndex,
@@ -179,6 +183,30 @@ export class PatternViewComponent {
     return p ? patternLattice(p.type, p.meta) : patternLattice('cross_stitch');
   });
   /** Peyote, brick or loom word chart; null for crafts without one. */
+  /** Colour-vision preview: the chart as someone with that vision would see it. */
+  protected readonly colorVisionOptions = COLOR_VISION_OPTIONS;
+  protected readonly colorVision = signal<ColorVision>('normal');
+  protected readonly shownPalette = computed(() => {
+    const p = this.pattern();
+    const vision = this.colorVision();
+    if (!p) return [];
+    if (vision === 'normal') return p.palette;
+    return p.palette.map((entry) => ({
+      ...entry,
+      color: { ...entry.color, hex: simulateColorVision(entry.color.hex, vision) },
+    }));
+  });
+  /** "310 Black", or a custom colour's own name. */
+  protected colorLabel(entry: PaletteEntry): string {
+    return catalogueLabel(entry.color);
+  }
+
+  /** Colours that look alike with the chosen colour vision, closest first. */
+  protected readonly confusable = computed(() => {
+    const p = this.pattern();
+    const vision = this.colorVision();
+    return p && vision !== 'normal' ? confusableColors(p.palette, vision).slice(0, 12) : [];
+  });
   protected readonly wordChartLayout = computed(() => {
     const p = this.pattern();
     return p ? wordChartLayoutFor(p.type, p.meta) : null;
