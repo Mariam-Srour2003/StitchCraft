@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import type { AdviceFix, AdviceSeverity, ImageAnalysis, VisionAdvice } from '@hobbygrid/types';
 
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 export type AdviceState = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -31,7 +32,7 @@ const VERDICT_LABEL: Record<ImageAnalysis['verdict'], string> = {
 @Component({
   selector: 'sc-photo-advice',
   standalone: true,
-  imports: [Button],
+  imports: [TranslatePipe, Button],
   templateUrl: './photo-advice.html',
   styleUrl: './photo-advice.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

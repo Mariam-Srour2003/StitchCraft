@@ -17,6 +17,7 @@ import {
   moveBox,
   RgbaImage,
 } from '@app/domain/image/image-ops';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /** A face the advisor found, in the photo's (uncropped) coordinates. */
 export interface FaceMarker {
@@ -40,6 +41,7 @@ const KEY_STEP = 0.01;
  */
 @Component({
   selector: 'sc-photo-cropper',
+  imports: [TranslatePipe],
   standalone: true,
   templateUrl: './photo-cropper.html',
   styleUrl: './photo-cropper.scss',

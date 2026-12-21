@@ -4,6 +4,7 @@ import {
   initialLanguage,
   switchLanguage,
   translate,
+  translateOptions,
   useLanguageForTesting,
 } from './language';
 
@@ -52,5 +53,25 @@ describe('language', () => {
       const places = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
       expect([english, places(arabic)]).toEqual([english, places(english)]);
     }
+  });
+
+  it('translates option labels, keeping their values', () => {
+    useLanguageForTesting('ar');
+    expect(
+      translateOptions([
+        { value: 'free', label: 'Free' },
+        { value: 'x', label: 'Not in the dictionary' },
+      ]),
+    ).toEqual([
+      { value: 'free', label: 'حرّ' },
+      { value: 'x', label: 'Not in the dictionary' },
+    ]);
+  });
+
+  it('ignores line breaks a template wraps a long string with', () => {
+    useLanguageForTesting('ar');
+    expect(
+      translate('Pick a photo where the thing you love fills most of the\n      picture.'),
+    ).toBe('اختر صورة يملأ فيها ما تحبّه معظم الإطار.');
   });
 });

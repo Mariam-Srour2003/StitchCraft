@@ -33,6 +33,7 @@ import type { RgbaImage } from '@app/domain/image/image-ops';
 import { HowToCard } from '@app/shared/beginner/how-to-card/how-to-card';
 import { FileDrop } from '@app/shared/ui/file-drop/file-drop';
 import { Progress } from '@app/shared/ui/progress/progress';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 export type GuidedStep = 1 | 2 | 3;
 
@@ -57,7 +58,7 @@ const STEP_TITLES: Record<GuidedStep, string> = {
 @Component({
   selector: 'sc-beginner-converter',
   standalone: true,
-  imports: [FileDrop, HowToCard, Progress],
+  imports: [TranslatePipe, FileDrop, HowToCard, Progress],
   templateUrl: './beginner-converter.html',
   styleUrl: './beginner-converter.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,16 +1,17 @@
 <section class="describe-design" aria-labelledby="describe-design-title">
-  <h2 id="describe-design-title">Or describe a design</h2>
+  <h2 id="describe-design-title">{{ 'Or describe a design' | t }}</h2>
   <p class="describe-design__lede">
-    No photo? Say what you'd like and the AI draws it cell by cell at your size. You can then adjust
-    it like any converted photo. Pressing the button sends your description to Anthropic's AI.
+    {{ 'No photo? Say what you\'d like and the AI draws it cell by cell at your size. You can then
+    adjust it like any converted photo. Pressing the button sends your description to Anthropic\'s
+    AI.' | t }}
   </p>
   <form (submit)="$event.preventDefault(); submit()">
     <label class="describe-design__field">
-      <span>What should it show?</span>
+      <span>{{ 'What should it show?' | t }}</span>
       <textarea
         rows="2"
         [maxLength]="limits.maxDescription"
-        placeholder="A fox curled up asleep in autumn leaves"
+        [attr.placeholder]="'A fox curled up asleep in autumn leaves' | t"
         [value]="description()"
         (input)="description.set(value($event))"
         data-testid="describe-text"
@@ -21,17 +22,17 @@
     </label>
     <div class="describe-design__row">
       <label class="describe-design__field">
-        <span>Craft</span>
+        <span>{{ 'Craft' | t }}</span>
         <select (change)="targetType.set($any(value($event)))" data-testid="describe-craft">
           @for (craft of crafts; track craft.type) {
           <option [value]="craft.type" [selected]="craft.type === targetType()">
-            {{ craft.label }}
+            {{ craft.label | t }}
           </option>
           }
         </select>
       </label>
       <label class="describe-design__field">
-        <span>Width</span>
+        <span>{{ 'Width' | t }}</span>
         <input
           type="number"
           [min]="limits.minSide"
@@ -41,7 +42,7 @@
         />
       </label>
       <label class="describe-design__field">
-        <span>Height</span>
+        <span>{{ 'Height' | t }}</span>
         <input
           type="number"
           [min]="limits.minSide"
@@ -51,7 +52,7 @@
         />
       </label>
       <label class="describe-design__field">
-        <span>Colours</span>
+        <span>{{ 'Colours' | t }}</span>
         <input
           type="number"
           [min]="limits.minColors"
@@ -62,7 +63,7 @@
       </label>
     </div>
     <sc-button type="submit" [disabled]="!canSubmit()"
-      >{{ busy() ? 'Drawing… (this can take a minute)' : 'Draw it' }}</sc-button
+      >{{ (busy() ? 'Drawing… (this can take a minute)' : 'Draw it') | t }}</sc-button
     >
     @if (error()) {
     <p class="describe-design__error" role="alert">{{ error() }}</p>

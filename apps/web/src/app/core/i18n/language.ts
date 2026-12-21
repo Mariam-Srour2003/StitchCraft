@@ -64,9 +64,16 @@ export function switchLanguage(
  */
 export function translate(text: string, params?: Readonly<Record<string, unknown>>): string {
   const dictionary = DICTIONARIES[current];
-  const translated = dictionary?.[text] ?? text;
+  // Templates may wrap a long string over lines: line breaks count as one space.
+  const key = text.includes('\n') ? text.replace(/\s*\n\s*/g, ' ') : text;
+  const translated = dictionary?.[key] ?? key;
   if (!params) return translated;
   return translated.replace(/\{(\w+)\}/g, (match, key: string) =>
     key in params ? String(params[key]) : match,
   );
+}
+
+/** Translates the labels of a list of options (toggles, selects). */
+export function translateOptions<T extends { label: string }>(options: readonly T[]): T[] {
+  return options.map((option) => ({ ...option, label: translate(option.label) }));
 }
