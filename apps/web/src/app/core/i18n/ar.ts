@@ -1585,4 +1585,86 @@ export const AR: Readonly<Record<string, string>> = {
   Pattern: 'النقش',
   'Shared pattern': 'نقش مُشارك',
   'Stitch-along': 'تطريز جماعي',
+  'Score {n} out of 100': 'النتيجة {n} من 100',
+  'The picture will be stretched sideways by {percent}%': 'ستُمطّ الصورة عرضيًا بنسبة {percent}%',
+  'The picture will be squashed sideways by {percent}%': 'ستُضغط الصورة عرضيًا بنسبة {percent}%',
+  'The photo is {pw}x{ph} but the pattern is {w}x{h} stitches. Faces and round things look wrong when stretched. Keep the proportions, or crop the photo to the shape you want.':
+    'الصورة {pw}x{ph} لكن النقش {w}x{h} غرزة. تبدو الوجوه والأشياء المستديرة خاطئة عند المطّ. حافظ على النسب، أو قصّ الصورة بالشكل الذي تريده.',
+  'Use {w} x {h}': 'استخدم {w} x {h}',
+  'The photo is smaller than the pattern': 'الصورة أصغر من النقش',
+  'There is less than one photo pixel per stitch, so the pattern will be made of blurry, blocky guesses. Use a bigger photo, or make the pattern at most {n} stitches wide.':
+    'هناك أقل من بكسل واحد من الصورة لكل غرزة، فيتكوّن النقش من تخمينات ضبابية ومكعّبة. استخدم صورة أكبر، أو اجعل عرض النقش {n} غرزة على الأكثر.',
+  'Shrink to {n} wide': 'صغّر إلى عرض {n}',
+  'Only just enough pixels': 'البكسلات بالكاد كافية',
+  'Each stitch is made from one or two photo pixels, so edges may look jagged. A larger original photo will give cleaner lines.':
+    'كل غرزة مصنوعة من بكسل أو بكسلين من الصورة، فقد تبدو الحواف مسنّنة. صورة أصلية أكبر تعطي خطوطًا أنظف.',
+  'Enlarge to {n} wide': 'كبّر إلى عرض {n}',
+  'Crop to the face': 'قصّ على الوجه',
+  'The face will be too small to recognise': 'سيكون الوجه أصغر من أن يُعرف',
+  'The {n} faces will be too small to recognise': 'ستكون الوجوه الـ{n} أصغر من أن تُعرف',
+  'It will be only about {n} stitches tall, so eyes, nose and mouth shrink to a stitch or less and the face becomes a blur of skin colour. People who are far away in a photo nearly always stitch badly. Crop in close to the face, or make the pattern much bigger.':
+    'سيكون طوله نحو {n} غرز فقط، فتتقلّص العينان والأنف والفم إلى غرزة أو أقل ويصبح الوجه بقعة بلون البشرة. الأشخاص البعيدون في الصورة يُطرَّزون بشكل سيئ دائمًا تقريبًا. قصّ قريبًا من الوجه، أو اجعل النقش أكبر بكثير.',
+  'The biggest will be only about {n} stitches tall, so eyes, nose and mouth shrink to a stitch or less and the face becomes a blur of skin colour. People who are far away in a photo nearly always stitch badly. Crop in close to the face, or make the pattern much bigger.':
+    'سيكون أكبرها بطول نحو {n} غرز فقط، فتتقلّص العينان والأنف والفم إلى غرزة أو أقل ويصبح الوجه بقعة بلون البشرة. الأشخاص البعيدون في الصورة يُطرَّزون بشكل سيئ دائمًا تقريبًا. قصّ قريبًا من الوجه، أو اجعل النقش أكبر بكثير.',
+  'The face will be very simplified': 'سيكون الوجه مبسّطًا جدًا',
+  'The {n} faces will be very simplified': 'ستكون الوجوه الـ{n} مبسّطة جدًا',
+  "About {n} stitches tall: you'll see where the eyes and mouth are, but not who it is. Aim for at least {good} stitches - crop closer or make the pattern bigger.":
+    'بطول نحو {n} غرز: سترى مكان العينين والفم، لكن لن تعرف من هو. استهدف {good} غرزة على الأقل - قصّ أقرب أو اجعل النقش أكبر.',
+  'The face will be recognisable but simple': 'سيُعرف الوجه لكنه بسيط',
+  'The {n} faces will be recognisable but simple': 'ستُعرف الوجوه الـ{n} لكنها بسيطة',
+  'About {n} stitches tall. Fine features and soft shading will be lost; a bigger pattern keeps more of them.':
+    'بطول نحو {n} غرزة. ستضيع الملامح الدقيقة والتظليل الناعم؛ والنقش الأكبر يحتفظ بالمزيد منها.',
+  'The face is a good size': 'حجم الوجه جيد',
+  'The {n} faces are a good size': 'أحجام الوجوه الـ{n} جيدة',
+  'About {n} stitches tall - enough room for eyes, shading and expression.':
+    'بطول نحو {n} غرزة - مساحة كافية للعينين والتظليل والتعبير.',
+  'Some faces are much smaller than others': 'بعض الوجوه أصغر بكثير من غيرها',
+  'The smallest face will be about {n} stitches tall and will lose its features. Group photos work best when everyone is about the same distance away.':
+    'سيكون أصغر وجه بطول نحو {n} غرز وسيفقد ملامحه. تنجح الصور الجماعية أكثر عندما يكون الجميع على المسافة نفسها تقريبًا.',
+  'Skin needs a few more colours': 'البشرة تحتاج ألوانًا أكثر قليلًا',
+  'With fewer than ~20 colours, skin shading turns into hard bands. 24-30 colours usually look natural.':
+    'بأقل من ~20 لونًا يتحوّل تظليل البشرة إلى أشرطة حادة. عادةً تبدو 24-30 لونًا طبيعية.',
+  'Use 24 colours': 'استخدم 24 لونًا',
+  'The photo is blurry at this size': 'الصورة ضبابية بهذا الحجم',
+  'Soft edges turn into wide bands of in-between colours. Use a sharper photo, or a smaller pattern (blur matters less when each stitch covers more of the photo).':
+    'تتحوّل الحواف الناعمة إلى أشرطة عريضة من ألوان بينية. استخدم صورة أوضح، أو نقشًا أصغر (تقلّ أهمية الضبابية عندما تغطي كل غرزة جزءًا أكبر من الصورة).',
+  'Turn on Auto-enhance': 'شغّل التحسين التلقائي',
+  'The photo is dark': 'الصورة مظلمة',
+  'Dark areas merge into one or two near-black threads. Brighten the photo, or turn on Auto-enhance.':
+    'تندمج المناطق المظلمة في خيط أو خيطين قريبين من الأسود. زِد إضاءة الصورة، أو شغّل التحسين التلقائي.',
+  'The photo is very bright': 'الصورة ساطعة جدًا',
+  'Light areas will all become white or cream. Lower the brightness a little, or turn on Auto-enhance.':
+    'ستصبح المناطق الفاتحة كلها بيضاء أو كريمية. خفّف السطوع قليلًا، أو شغّل التحسين التلقائي.',
+  'The photo looks flat': 'الصورة باهتة',
+  'Low contrast means similar threads everywhere and a washed-out result. Auto-enhance stretches the contrast.':
+    'التباين المنخفض يعني خيوطًا متشابهة في كل مكان ونتيجة باهتة. التحسين التلقائي يوسّع التباين.',
+  'Large pure black or white areas': 'مناطق كبيرة سوداء أو بيضاء خالصة',
+  'Areas with no detail will be one flat colour. That is fine for a plain background, but not for a face or a sky.':
+    'ستكون المناطق الخالية من التفاصيل لونًا واحدًا مسطّحًا. لا بأس بذلك لخلفية بسيطة، لكن ليس لوجه أو سماء.',
+  'Too many tiny areas to paint': 'مناطق صغيرة كثيرة جدًا للتلوين',
+  'Areas will average only {n} cells, so the canvas is mostly numbers. Use fewer colours (8-16 is typical for paint by number) and turn on Clean up.':
+    'سيكون متوسط المناطق {n} خلايا فقط، فيصبح القماش أرقامًا في معظمه. استخدم ألوانًا أقل (8-16 معتاد للتلوين بالأرقام) وشغّل التنظيف.',
+  'Use 12 colours': 'استخدم 12 لونًا',
+  'Colour blending is on': 'مزج الألوان مُفعّل',
+  'Neighbouring threads are mixed so gradients look smooth from a distance. Expect more single stitches than usual; turn blending off for solid areas that are quicker to stitch.':
+    'تُمزج الخيوط المتجاورة لتبدو التدرّجات ناعمة من بعيد. توقّع غرزًا مفردة أكثر من المعتاد؛ أوقف المزج للحصول على مناطق مصمتة أسرع في التطريز.',
+  'Clean up will tidy scattered stitches': 'سيرتّب التنظيف الغرز المتناثرة',
+  "About {percent}% of the stitches would stand alone; Clean up gives each one its neighbours' colour.":
+    'نحو {percent}% من الغرز ستكون منفردة؛ يعطي التنظيف كلًّا منها لون جيرانها.',
+  'Lots of single scattered stitches': 'غرز مفردة متناثرة كثيرة',
+  'About {percent}% of the stitches would be lone "confetti" stitches - slow to stitch and noisy to look at. Clean up removes them; a simpler photo or plain background helps too.':
+    'نحو {percent}% من الغرز ستكون غرزًا "متناثرة" منفردة - بطيئة في التطريز ومزعجة للنظر. يزيلها التنظيف؛ وتساعد أيضًا صورة أبسط أو خلفية سادة.',
+  'Turn on Clean up': 'شغّل التنظيف',
+  'Some scattered stitches': 'بعض الغرز المتناثرة',
+  'About {percent}% of the stitches would stand alone. Clean up will tidy them.':
+    'نحو {percent}% من الغرز ستكون منفردة. سيرتّبها التنظيف.',
+  'A small pattern holds little detail': 'النقش الصغير يحمل تفاصيل قليلة',
+  'Under about 40x40 stitches, photos turn into simple shapes. Logos, pets in close-up and simple scenes work best.':
+    'تحت نحو 40x40 غرزة تتحوّل الصور إلى أشكال بسيطة. تنجح الشعارات والحيوانات الأليفة عن قرب والمشاهد البسيطة أكثر.',
+  'see below': 'انظر أدناه',
+  'This photo should make a good pattern.': 'يُتوقّع أن تصنع هذه الصورة نقشًا جيدًا.',
+  'Should work well. Worth checking: {issue}.': 'يُتوقّع أن تنجح جيدًا. يستحق التحقّق: {issue}.',
+  'Should work well.': 'يُتوقّع أن تنجح جيدًا.',
+  'This will work, with compromises: {issue}.': 'ستنجح مع بعض التنازلات: {issue}.',
+  'This photo is likely to stitch badly: {issue}.': 'غالبًا لن تُطرَّز هذه الصورة جيدًا: {issue}.',
 };

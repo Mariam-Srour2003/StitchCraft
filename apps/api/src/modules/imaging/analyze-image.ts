@@ -22,6 +22,7 @@ import type {
   ImageAdvice,
   ImageAnalysis,
   ImageMetrics,
+  LocalizedText,
   PaletteEntry,
   PatternType,
   RelativeBox,
@@ -304,10 +305,21 @@ export function adviseFromMeasurements(
   maxColors = Infinity,
 ): ImageAnalysis {
   const advice: ImageAdvice[] = [];
-  const add = (item: ImageAdvice) => {
+  const add = ({ title, detail, fixLabel, ...item }: AdviceInput) => {
     // "Use 24 colours" is no help when the chosen colour set has only 10.
     if (item.fix?.kind === 'colors' && item.fix.colorCount > maxColors) return;
-    advice.push(item);
+    const i18n = {
+      title: localized(title),
+      detail: localized(detail),
+      ...(fixLabel !== undefined ? { fixLabel: localized(fixLabel) } : {}),
+    };
+    advice.push({
+      ...item,
+      title: fillText(i18n.title),
+      detail: fillText(i18n.detail),
+      ...(i18n.fixLabel ? { fixLabel: fillText(i18n.fixLabel) } : {}),
+      i18n,
+    });
   };
   const isPhotoCraft = !craftProfile(target.targetType).converter.paintRegions;
   const sourceAspect = m.source.width / m.source.height;
@@ -329,12 +341,18 @@ export function adviseFromMeasurements(
     add({
       code: 'aspect-mismatch',
       severity: Math.abs(stretch) > 0.15 ? 'problem' : 'warning',
-      title: `The picture will be ${stretch > 0 ? 'stretched sideways' : 'squashed sideways'} by ${Math.round(Math.abs(stretch) * 100)}%`,
-      detail:
-        `The photo is ${m.source.width}x${m.source.height} but the pattern is ${target.width}x${target.height} stitches. ` +
-        'Faces and round things look wrong when stretched. Keep the proportions, or crop the photo to the shape you want.',
+      title: say(
+        stretch > 0
+          ? 'The picture will be stretched sideways by {percent}%'
+          : 'The picture will be squashed sideways by {percent}%',
+        { percent: Math.round(Math.abs(stretch) * 100) },
+      ),
+      detail: say(
+        'The photo is {pw}x{ph} but the pattern is {w}x{h} stitches. Faces and round things look wrong when stretched. Keep the proportions, or crop the photo to the shape you want.',
+        { pw: m.source.width, ph: m.source.height, w: target.width, h: target.height },
+      ),
       fix: { kind: 'size', width: target.width, height: proportionalHeight },
-      fixLabel: `Use ${target.width} x ${proportionalHeight}`,
+      fixLabel: say('Use {w} x {h}', { w: target.width, h: proportionalHeight }),
     });
   }
 
@@ -346,11 +364,12 @@ export function adviseFromMeasurements(
       code: 'low-resolution',
       severity: 'problem',
       title: 'The photo is smaller than the pattern',
-      detail:
-        `There is less than one photo pixel per stitch, so the pattern will be made of blurry, blocky guesses. ` +
-        `Use a bigger photo, or make the pattern at most ${m.source.width} stitches wide.`,
+      detail: say(
+        'There is less than one photo pixel per stitch, so the pattern will be made of blurry, blocky guesses. Use a bigger photo, or make the pattern at most {n} stitches wide.',
+        { n: m.source.width },
+      ),
       fix: { kind: 'size', width, height: heightFor(width) },
-      fixLabel: `Shrink to ${width} wide`,
+      fixLabel: say('Shrink to {n} wide', { n: width }),
     });
   } else if (pixelsPerStitch < 2) {
     add({
@@ -370,7 +389,8 @@ export function adviseFromMeasurements(
   if (faces.length > 0) {
     const largest = Math.max(...faces.map((f) => f.stitchHeight));
     const smallest = Math.min(...faces.map((f) => f.stitchHeight));
-    const who = faces.length === 1 ? 'The face' : `The ${faces.length} faces`;
+    const one = faces.length === 1;
+    const count = { n: faces.length };
     const crop = headAndShoulders(
       faces.map((f) => f.box),
       targetAspect,
@@ -379,6 +399,7 @@ export function adviseFromMeasurements(
     const growFactor = FACE_STITCHES.good / Math.max(1, largest);
     const grownWidth = clampDimension(target.width * growFactor);
     const grownHeight = heightFor(grownWidth);
+    const enlarge = say('Enlarge to {n} wide', { n: grownWidth });
     const sizeFix: AdviceFix | undefined =
       growFactor > 1 && target.width * growFactor <= MAX_PATTERN_DIMENSION
         ? { kind: 'size', width: grownWidth, height: grownHeight }
@@ -388,39 +409,54 @@ export function adviseFromMeasurements(
       add({
         code: 'face-too-small',
         severity: 'problem',
-        title: `${who} will be too small to recognise`,
-        detail:
-          `${faces.length === 1 ? 'It' : 'The biggest'} will be only about ${largest} stitches tall, so eyes, nose and mouth shrink to a stitch or less and the face becomes a blur of skin colour. ` +
-          'People who are far away in a photo nearly always stitch badly. Crop in close to the face, or make the pattern much bigger.',
+        title: one
+          ? 'The face will be too small to recognise'
+          : say('The {n} faces will be too small to recognise', count),
+        detail: say(
+          one
+            ? 'It will be only about {n} stitches tall, so eyes, nose and mouth shrink to a stitch or less and the face becomes a blur of skin colour. People who are far away in a photo nearly always stitch badly. Crop in close to the face, or make the pattern much bigger.'
+            : 'The biggest will be only about {n} stitches tall, so eyes, nose and mouth shrink to a stitch or less and the face becomes a blur of skin colour. People who are far away in a photo nearly always stitch badly. Crop in close to the face, or make the pattern much bigger.',
+          { n: largest },
+        ),
         fix: crop ? { kind: 'crop', box: crop } : sizeFix,
-        fixLabel: crop ? 'Crop to the face' : sizeFix ? `Enlarge to ${grownWidth} wide` : undefined,
+        fixLabel: crop ? 'Crop to the face' : sizeFix ? enlarge : undefined,
       });
     } else if (largest < FACE_STITCHES.simplified) {
       add({
         code: 'face-small',
         severity: 'warning',
-        title: `${who} will be very simplified`,
-        detail:
-          `About ${largest} stitches tall: you'll see where the eyes and mouth are, but not who it is. ` +
-          `Aim for at least ${FACE_STITCHES.good} stitches - crop closer or make the pattern bigger.`,
+        title: one
+          ? 'The face will be very simplified'
+          : say('The {n} faces will be very simplified', count),
+        detail: say(
+          "About {n} stitches tall: you'll see where the eyes and mouth are, but not who it is. Aim for at least {good} stitches - crop closer or make the pattern bigger.",
+          { n: largest, good: FACE_STITCHES.good },
+        ),
         fix: crop ? { kind: 'crop', box: crop } : sizeFix,
-        fixLabel: crop ? 'Crop to the face' : sizeFix ? `Enlarge to ${grownWidth} wide` : undefined,
+        fixLabel: crop ? 'Crop to the face' : sizeFix ? enlarge : undefined,
       });
     } else if (largest < FACE_STITCHES.good) {
       add({
         code: 'face-ok',
         severity: 'info',
-        title: `${who} will be recognisable but simple`,
-        detail: `About ${largest} stitches tall. Fine features and soft shading will be lost; a bigger pattern keeps more of them.`,
+        title: one
+          ? 'The face will be recognisable but simple'
+          : say('The {n} faces will be recognisable but simple', count),
+        detail: say(
+          'About {n} stitches tall. Fine features and soft shading will be lost; a bigger pattern keeps more of them.',
+          { n: largest },
+        ),
         fix: sizeFix,
-        fixLabel: sizeFix ? `Enlarge to ${grownWidth} wide` : undefined,
+        fixLabel: sizeFix ? enlarge : undefined,
       });
     } else {
       add({
         code: 'face-good',
         severity: 'good',
-        title: `${who} ${faces.length === 1 ? 'is' : 'are'} a good size`,
-        detail: `About ${largest} stitches tall - enough room for eyes, shading and expression.`,
+        title: one ? 'The face is a good size' : say('The {n} faces are a good size', count),
+        detail: say('About {n} stitches tall - enough room for eyes, shading and expression.', {
+          n: largest,
+        }),
       });
     }
     if (
@@ -432,7 +468,10 @@ export function adviseFromMeasurements(
         code: 'faces-uneven',
         severity: 'info',
         title: 'Some faces are much smaller than others',
-        detail: `The smallest face will be about ${smallest} stitches tall and will lose its features. Group photos work best when everyone is about the same distance away.`,
+        detail: say(
+          'The smallest face will be about {n} stitches tall and will lose its features. Group photos work best when everyone is about the same distance away.',
+          { n: smallest },
+        ),
       });
     }
     // Two-level crafts (filet) have no colours to add.
@@ -517,9 +556,10 @@ export function adviseFromMeasurements(
         code: 'too-many-regions',
         severity: m.averageRegionSize < 3 ? 'problem' : 'warning',
         title: 'Too many tiny areas to paint',
-        detail:
-          `Areas will average only ${m.averageRegionSize.toFixed(1)} cells, so the canvas is mostly numbers. ` +
-          'Use fewer colours (8-16 is typical for paint by number) and turn on Clean up.',
+        detail: say(
+          'Areas will average only {n} cells, so the canvas is mostly numbers. Use fewer colours (8-16 is typical for paint by number) and turn on Clean up.',
+          { n: m.averageRegionSize.toFixed(1) },
+        ),
         fix: { kind: 'colors', colorCount: Math.min(target.colorCount, 12) },
         fixLabel: 'Use 12 colours',
       });
@@ -535,24 +575,27 @@ export function adviseFromMeasurements(
         severity: 'info',
         title: 'Colour blending is on',
         detail:
-          'Neighbouring threads are mixed so gradients look smooth from a distance. ' +
-          'Expect more single stitches than usual; turn blending off for solid areas that are quicker to stitch.',
+          'Neighbouring threads are mixed so gradients look smooth from a distance. Expect more single stitches than usual; turn blending off for solid areas that are quicker to stitch.',
       });
     } else if (m.confetti > confettiLimit / 2 && target.cleanup) {
       add({
         code: 'confetti-cleaned',
         severity: 'good',
         title: 'Clean up will tidy scattered stitches',
-        detail: `About ${percent}% of the stitches would stand alone; Clean up gives each one its neighbours' colour.`,
+        detail: say(
+          "About {percent}% of the stitches would stand alone; Clean up gives each one its neighbours' colour.",
+          { percent },
+        ),
       });
     } else if (m.confetti > confettiLimit) {
       add({
         code: 'confetti',
         severity: 'warning',
         title: 'Lots of single scattered stitches',
-        detail:
-          `About ${percent}% of the stitches would be lone "confetti" stitches - slow to stitch and noisy to look at. ` +
-          'Clean up removes them; a simpler photo or plain background helps too.',
+        detail: say(
+          'About {percent}% of the stitches would be lone "confetti" stitches - slow to stitch and noisy to look at. Clean up removes them; a simpler photo or plain background helps too.',
+          { percent },
+        ),
         fix: { kind: 'cleanup' },
         fixLabel: 'Turn on Clean up',
       });
@@ -561,7 +604,12 @@ export function adviseFromMeasurements(
         code: 'some-confetti',
         severity: 'info',
         title: 'Some scattered stitches',
-        detail: `About ${percent}% of the stitches would stand alone. Clean up will tidy them.`,
+        detail: say(
+          'About {percent}% of the stitches would stand alone. Clean up will tidy them.',
+          {
+            percent,
+          },
+        ),
         fix: { kind: 'cleanup' },
         fixLabel: 'Turn on Clean up',
       });
@@ -591,14 +639,18 @@ export function adviseFromMeasurements(
   );
   const verdict = score >= 85 ? 'great' : score >= 70 ? 'good' : score >= 45 ? 'fair' : 'poor';
   const top = advice.find((a) => a.severity === 'problem' || a.severity === 'warning');
-  const summary =
+  const issue: LocalizedText = { ...(top?.i18n?.title ?? { text: 'see below' }), lowerFirst: true };
+  const summaryI18n: LocalizedText =
     verdict === 'great'
-      ? 'This photo should make a good pattern.'
+      ? { text: 'This photo should make a good pattern.' }
       : verdict === 'good'
-        ? `Should work well. ${top ? `Worth checking: ${lowerFirst(top.title)}.` : ''}`.trim()
+        ? top
+          ? say('Should work well. Worth checking: {issue}.', { issue })
+          : { text: 'Should work well.' }
         : verdict === 'fair'
-          ? `This will work, with compromises: ${lowerFirst(top?.title ?? 'see below')}.`
-          : `This photo is likely to stitch badly: ${lowerFirst(top?.title ?? 'see below')}.`;
+          ? say('This will work, with compromises: {issue}.', { issue })
+          : say('This photo is likely to stitch badly: {issue}.', { issue });
+  const summary = fillText(summaryI18n);
 
   const metrics: ImageMetrics = {
     sharpness: Math.round(m.sharpness),
@@ -618,6 +670,7 @@ export function adviseFromMeasurements(
     score,
     verdict,
     summary,
+    summaryI18n,
     metrics,
     faces,
     advice,
@@ -708,6 +761,33 @@ export async function analyzeImage(
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/** A finding as written: each text plain English, or a template with values. */
+type AdviceText = string | LocalizedText;
+type AdviceInput = Omit<ImageAdvice, 'title' | 'detail' | 'fixLabel' | 'i18n'> & {
+  title: AdviceText;
+  detail: AdviceText;
+  fixLabel?: AdviceText;
+};
+
+/** A template and its values: "About {n} stitches tall." with { n: 18 }. */
+function say(text: string, params: NonNullable<LocalizedText['params']>): LocalizedText {
+  return { text, params };
+}
+
+function localized(text: AdviceText): LocalizedText {
+  return typeof text === 'string' ? { text } : text;
+}
+
+/** The English text: the template with its values filled in. */
+export function fillText({ text, params, lowerFirst: lower }: LocalizedText): string {
+  const filled = text.replace(/\{(\w+)\}/g, (match, key: string) => {
+    const value = params?.[key];
+    if (value === undefined) return match;
+    return typeof value === 'object' ? fillText(value) : String(value);
+  });
+  return lower ? lowerFirst(filled) : filled;
+}
 const pickSize = ({ width, height }: AnalyzeImageParams) => ({ width, height });
 
 function placedPieceByPiece(type: PatternType): boolean {

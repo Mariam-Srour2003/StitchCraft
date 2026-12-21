@@ -20,6 +20,18 @@ export type AdviceFix =
   | { kind: 'cleanup' }
   | { kind: 'crop'; box: RelativeBox };
 
+/**
+ * English text as a template and the values it was filled with, so the app
+ * can show it in another language: "About {n} stitches tall." with { n: 18 }.
+ * A value may itself be text to translate (the issue named in a summary).
+ */
+export interface LocalizedText {
+  text: string;
+  params?: Readonly<Record<string, string | number | LocalizedText>>;
+  /** Continues a sentence: in English its first letter is lower-cased. */
+  lowerFirst?: boolean;
+}
+
 export interface ImageAdvice {
   /** Stable machine-readable id, e.g. 'face-too-small'. */
   code: string;
@@ -29,6 +41,8 @@ export interface ImageAdvice {
   fix?: AdviceFix;
   /** Button text for `fix`, e.g. "Crop to the face". */
   fixLabel?: string;
+  /** `title`, `detail` and `fixLabel` as templates, for translation. */
+  i18n?: { title: LocalizedText; detail: LocalizedText; fixLabel?: LocalizedText };
 }
 
 export interface DetectedFace {
@@ -61,6 +75,8 @@ export interface ImageAnalysis {
   score: number;
   verdict: 'great' | 'good' | 'fair' | 'poor';
   summary: string;
+  /** `summary` as a template, for translation. */
+  summaryI18n?: LocalizedText;
   metrics: ImageMetrics;
   faces: DetectedFace[];
   /** Most important first. */

@@ -8,6 +8,7 @@ import type { ImageMeasurements } from './analyze-image';
 import {
   adviseFromMeasurements,
   analyzeImage,
+  fillText,
   findSpriteSize,
   headAndShoulders,
 } from './analyze-image';
@@ -39,6 +40,30 @@ const codes = (m: ImageMeasurements, t = target()) =>
   adviseFromMeasurements(m, t).advice.map((a) => a.code);
 
 describe('adviseFromMeasurements', () => {
+  it('sends every text as a template too, which fills back to the same English', () => {
+    const result = adviseFromMeasurements(
+      goodPhoto({
+        source: { width: 60, height: 40 },
+        faces: [{ x: 0.4, y: 0.4, width: 0.05, height: 0.05 }],
+        sharpness: 30,
+        brightness: 0.2,
+        confetti: 0.3,
+      }),
+      target(),
+    );
+    expect(result.advice.length).toBeGreaterThan(3);
+    for (const advice of result.advice) {
+      expect(advice.i18n).toBeDefined();
+      expect(fillText(advice.i18n!.title)).toBe(advice.title);
+      expect(fillText(advice.i18n!.detail)).toBe(advice.detail);
+      if (advice.fixLabel) expect(fillText(advice.i18n!.fixLabel!)).toBe(advice.fixLabel);
+    }
+    expect(fillText(result.summaryI18n!)).toBe(result.summary);
+    // The summary names the top issue as a nested template, lower-cased in English.
+    expect(result.summaryI18n!.params?.['issue']).toMatchObject({ lowerFirst: true });
+    expect(result.summary).toMatch(/: the picture will be squashed sideways by 33%\.$/);
+  });
+
   it('gives a clean bill of health to a good photo', () => {
     const result = adviseFromMeasurements(goodPhoto(), target());
     expect(result.verdict).toBe('great');

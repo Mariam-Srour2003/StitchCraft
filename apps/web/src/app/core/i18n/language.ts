@@ -1,3 +1,5 @@
+import type { LocalizedText } from '@hobbygrid/types';
+
 import { readJson, writeJson } from '@app/core/browser/browser-storage';
 
 /** The languages Hobbygrid speaks. English text is the key; others translate it. */
@@ -107,4 +109,22 @@ export function translate(text: string, params?: Readonly<Record<string, unknown
 /** Translates the labels of a list of options (toggles, selects). */
 export function translateOptions<T extends { label: string }>(options: readonly T[]): T[] {
   return options.map((option) => ({ ...option, label: translate(option.label) }));
+}
+
+/**
+ * Text the server sent as a template with values ("About {n} stitches
+ * tall."), in the current language. Values that are templates themselves are
+ * translated too. Without a template, the plain text is looked up as is.
+ */
+export function translateLocalized(text: LocalizedText | undefined, fallback = ''): string {
+  if (!text) return translate(fallback);
+  const params: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(text.params ?? {})) {
+    params[key] = typeof value === 'object' ? translateLocalized(value) : value;
+  }
+  const result = translate(text.text, params);
+  // "…: the face will be too small": English continues the sentence in lower case.
+  return text.lowerFirst && current === 'en'
+    ? result.charAt(0).toLowerCase() + result.slice(1)
+    : result;
 }

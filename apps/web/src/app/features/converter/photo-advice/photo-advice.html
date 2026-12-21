@@ -19,12 +19,15 @@
     [class]="'photo-advice__verdict photo-advice__verdict--' + result.verdict"
     [class.photo-advice__verdict--stale]="state() === 'loading'"
   >
-    <span class="photo-advice__score" [attr.aria-label]="'Score ' + result.score + ' out of 100'">
+    <span
+      class="photo-advice__score"
+      [attr.aria-label]="'Score {n} out of 100' | t: { n: result.score }"
+    >
       {{ result.score }}
     </span>
     <div>
       <strong>{{ verdictLabel[result.verdict] | t }}</strong>
-      <p>{{ result.summary | t }}</p>
+      <p>{{ result.summaryI18n | tl: result.summary }}</p>
     </div>
   </div>
 
@@ -39,12 +42,12 @@
       <div class="photo-advice__body">
         <strong>
           <span class="sc-visually-hidden">{{ severityLabel[item.severity] | t }}: </span>
-          {{ item.title | t }}
+          {{ item.i18n?.title | tl: item.title }}
         </strong>
-        <p>{{ item.detail | t }}</p>
+        <p>{{ item.i18n?.detail | tl: item.detail }}</p>
         @if (item.fix && item.fixLabel) {
         <sc-button variant="secondary" (pressed)="applyFix.emit(item.fix)">
-          {{ item.fixLabel | t }}
+          {{ item.i18n?.fixLabel | tl: item.fixLabel }}
         </sc-button>
         }
       </div>
