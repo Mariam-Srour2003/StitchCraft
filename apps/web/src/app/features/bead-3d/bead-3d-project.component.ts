@@ -29,6 +29,7 @@ import { Bead3dPreview } from '@app/shared/bead-3d/bead-3d-preview';
 import { PatternThumbnail } from '@app/shared/pattern/pattern-thumbnail';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
 import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translateLocalized } from '@app/core/i18n/language';
 
 /** Longest side a face photo is decoded at: plenty for a 100-bead piece. */
 const PHOTO_MAX_SIDE = 800;
@@ -66,7 +67,9 @@ export class Bead3dProjectComponent {
   protected readonly materials = computed(() => projectMaterials(this.pieces()));
   protected readonly summary = computed(() => {
     const spec = this.spec();
-    return spec ? buildAssemblyGuide(spec).summary : '';
+    if (!spec) return '';
+    const guide = buildAssemblyGuide(spec);
+    return translateLocalized(guide.summaryI18n, guide.summary);
   });
 
   constructor() {

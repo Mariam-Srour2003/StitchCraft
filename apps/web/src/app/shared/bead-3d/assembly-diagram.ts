@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import type { AssemblyDiagram as Diagram, DiagramShape } from '@hobbygrid/color';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 const PAD = 1.5;
 
@@ -18,6 +19,7 @@ interface DrawnShape {
  * dashed. Units are beads; the SVG scales to `width`.
  */
 @Component({
+  imports: [TranslatePipe],
   selector: 'sc-assembly-diagram',
   standalone: true,
   template: `
@@ -46,7 +48,7 @@ interface DrawnShape {
               text-anchor="middle"
               dominant-baseline="middle"
             >
-              {{ shape.label }}
+              {{ shape.label | t }}
             </text>
           }
         }

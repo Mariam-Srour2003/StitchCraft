@@ -30,3 +30,4 @@ export * from './shops/shops';
 export * from './space/srgb-lab';
 export * from './vision/color-vision';
 export * from './symbols/symbol-assign';
+export * from './text/localized-text';

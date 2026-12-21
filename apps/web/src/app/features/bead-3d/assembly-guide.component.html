@@ -11,7 +11,9 @@
   }
   @if (!loading() && guide(); as g) {
     <h1>{{ '{title}: assembly guide' | t: { title: g.title } }}</h1>
-    <p class="b3d-page__lede">{{ g.summary }} {{ '{n} beads in all.' | t: { n: g.totalBeads } }}</p>
+    <p class="b3d-page__lede">
+      {{ g.summaryI18n | tl: g.summary }} {{ '{n} beads in all.' | t: { n: g.totalBeads } }}
+    </p>
 
     <section class="b3d-guide__section">
       <h2>{{ 'Pieces to make' | t }}</h2>
@@ -41,10 +43,12 @@
                 }
               </td>
               <td>
-                <strong>{{ piece.label | t }}</strong>
-                <div class="b3d-table__note">{{ piece.role }}</div>
-                @for (slot of piece.slots; track slot) {
-                  <div class="b3d-table__note">{{ slot }}</div>
+                <strong>{{
+                  '{name} (×{n})' | t: { name: piece.name | t, n: piece.quantity }
+                }}</strong>
+                <div class="b3d-table__note">{{ piece.role | t }}</div>
+                @for (slot of piece.slotsI18n; track $index) {
+                  <div class="b3d-table__note">{{ slot | tl }}</div>
                 }
               </td>
               <td>{{ piece.quantity }}</td>
@@ -54,7 +58,7 @@
           }
         </tbody>
       </table>
-      <p class="b3d-page__note">{{ g.thicknessNote }}</p>
+      <p class="b3d-page__note">{{ g.thicknessNoteI18n | tl: g.thicknessNote }}</p>
     </section>
 
     <section class="b3d-guide__section">
@@ -87,11 +91,11 @@
         @for (step of g.steps; track step.title) {
           <li class="b3d-steps__step">
             <div class="b3d-steps__text">
-              <h3>{{ step.title }}</h3>
-              <p>{{ step.text }}</p>
+              <h3>{{ step.title | t }}</h3>
+              <p>{{ step.textI18n | tl: step.text }}</p>
             </div>
             @if (step.diagram; as d) {
-              <sc-assembly-diagram [diagram]="d" [width]="220" [caption]="step.title" />
+              <sc-assembly-diagram [diagram]="d" [width]="220" [caption]="step.title | t" />
             }
           </li>
         }
@@ -102,7 +106,7 @@
       <h2>{{ 'Tips' | t }}</h2>
       <ul class="b3d-tips">
         @for (tip of g.tips; track tip) {
-          <li>{{ tip }}</li>
+          <li>{{ tip | t }}</li>
         }
       </ul>
     </section>

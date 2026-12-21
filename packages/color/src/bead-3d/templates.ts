@@ -238,7 +238,7 @@ function boxPieces(p: BoxParams): FlatPiece[] {
       p.width,
       wallHeight,
       '#4a90c2',
-      `Front and back: the full ${p.width}-bead width.`,
+      'Front and back: the full width of the box.',
     ),
     rectPiece(
       'wall-b',

@@ -1,4 +1,6 @@
-import type { Bead3dSpec } from '@hobbygrid/types';
+import type { Bead3dSpec, LocalizedText } from '@hobbygrid/types';
+
+import { fillLocalized, say } from '../text/localized-text';
 
 import {
   bead3dTemplate,
@@ -46,11 +48,15 @@ export interface AssemblyDiagram {
 export interface AssemblyStep {
   title: string;
   text: string;
+  /** `text` as a template with its values, for translation. */
+  textI18n: LocalizedText;
   diagram?: AssemblyDiagram;
 }
 
 export interface GuidePiece {
   id: string;
+  /** "Wall A"; `label` adds the quantity: "Wall A (×2)". */
+  name: string;
   label: string;
   quantity: number;
   width: number;
@@ -59,6 +65,8 @@ export interface GuidePiece {
   beads: number;
   role: string;
   slots: string[];
+  /** `slots` as templates, for translation. */
+  slotsI18n: LocalizedText[];
 }
 
 export interface AssemblyGuide {
@@ -69,6 +77,9 @@ export interface AssemblyGuide {
   steps: AssemblyStep[];
   tips: string[];
   thicknessNote: string;
+  /** `summary` and `thicknessNote` as templates, for translation. */
+  summaryI18n: LocalizedText;
+  thicknessNoteI18n: LocalizedText;
 }
 
 /**
@@ -84,66 +95,102 @@ export const ASSEMBLY_TIPS: readonly string[] = [
   'Slot-together pieces need no glue: hold them at right angles, line up the slots and slide them together.',
 ];
 
-export const THICKNESS_NOTE =
-  `Sizes assume a fused piece is ${T} bead thick (about the height of a bead after ironing both sides). ` +
-  'Ironed pieces come out a little thinner than that, so joints are slightly loose rather than tight; the glue fills the gap.';
+const THICKNESS_NOTE_TEXT = say(
+  'Sizes assume a fused piece is {n} bead thick (about the height of a bead after ironing both sides). Ironed pieces come out a little thinner than that, so joints are slightly loose rather than tight; the glue fills the gap.',
+  { n: T },
+);
+export const THICKNESS_NOTE = fillLocalized(THICKNESS_NOTE_TEXT);
 
 export function buildAssemblyGuide(spec: Bead3dSpec, title?: string): AssemblyGuide {
   const pieces = buildBead3dPieces(spec);
   const info = bead3dTemplate(spec.templateId);
+  const summaryI18n = summary(spec);
+  const steps: StepInput[] = [
+    {
+      title: 'Fuse every piece',
+      text: say(
+        'Make {n} pieces in all (quantities in the list). Iron both sides and let them cool flat under a weight.',
+        { n: pieces.reduce((n, p) => n + p.quantity, 0) },
+      ),
+    },
+    ...stepsFor(spec, pieces),
+  ];
   return {
     title: title ?? info.label,
-    summary: summary(spec),
+    summary: fillLocalized(summaryI18n),
+    summaryI18n,
     pieces: pieces.map(guidePiece),
     totalBeads: totalBeadCount(pieces),
-    steps: [
-      {
-        title: 'Fuse every piece',
-        text:
-          `Make ${pieces.reduce((n, p) => n + p.quantity, 0)} pieces in all (quantities in the list). ` +
-          'Iron both sides and let them cool flat under a weight.',
-      },
-      ...stepsFor(spec, pieces),
-    ],
+    steps: steps.map(({ text, ...step }) => ({
+      ...step,
+      text: fillLocalized(text),
+      textI18n: text,
+    })),
     tips: [...ASSEMBLY_TIPS],
     thicknessNote: THICKNESS_NOTE,
+    thicknessNoteI18n: THICKNESS_NOTE_TEXT,
   };
 }
 
-function summary(spec: Bead3dSpec): string {
+/** A step as written: its text is a template with values (see `AssemblyStep`). */
+type StepInput = Omit<AssemblyStep, 'text' | 'textI18n'> & { text: LocalizedText };
+
+function summary(spec: Bead3dSpec): LocalizedText {
   switch (spec.templateId) {
     case 'box': {
       const p = spec.params;
-      return `${p.width} × ${p.depth} × ${p.height} beads outside, ${p.lid ? 'with a lift-off lid' : 'open top'}.`;
+      return say(
+        p.lid
+          ? '{w} × {d} × {h} beads outside, with a lift-off lid.'
+          : '{w} × {d} × {h} beads outside, open top.',
+        { w: p.width, d: p.depth, h: p.height },
+      );
     }
     case 'house': {
       const p = spec.params;
-      return `${p.width} beads wide, ${p.depth} deep, walls ${p.wallHeight} high, 45° roof${p.chimney ? ' with a chimney' : ''}.`;
+      return say(
+        p.chimney
+          ? '{w} beads wide, {d} deep, walls {h} high, 45° roof with a chimney.'
+          : '{w} beads wide, {d} deep, walls {h} high, 45° roof.',
+        { w: p.width, d: p.depth, h: p.wallHeight },
+      );
     }
     case 'ornament': {
       const p = spec.params;
-      return `${p.shape === 'tree' ? 'Tree' : 'Rectangular'} panels ${p.width} and ${p.depth} wide, ${p.height} tall, slotted into a cross.`;
+      return say(
+        p.shape === 'tree'
+          ? 'Tree panels {w} and {d} wide, {h} tall, slotted into a cross.'
+          : 'Rectangular panels {w} and {d} wide, {h} tall, slotted into a cross.',
+        { w: p.width, d: p.depth, h: p.height },
+      );
     }
   }
 }
 
 function guidePiece(piece: FlatPiece): GuidePiece {
+  const slotsI18n = piece.slots.map((s) =>
+    say(
+      s.from === 'top'
+        ? 'Slot in column {column}, {depth} beads deep from the top, 1 bead wide'
+        : 'Slot in column {column}, {depth} beads deep from the bottom, 1 bead wide',
+      { column: s.column + 1, depth: s.depth },
+    ),
+  );
   return {
     id: piece.id,
+    name: piece.name,
     label: pieceLabel(piece),
     quantity: piece.quantity,
     width: piece.width,
     height: piece.height,
     beads: pieceBeadCount(piece),
     role: piece.role,
-    slots: piece.slots.map(
-      (s) =>
-        `Slot in column ${s.column + 1}, ${s.depth} beads deep from the ${s.from}, 1 bead wide`,
-    ),
+    slots: slotsI18n.map(fillLocalized),
+    slotsI18n,
   };
 }
 
-function stepsFor(spec: Bead3dSpec, pieces: FlatPiece[]): AssemblyStep[] {
+function stepsFor(spec: Bead3dSpec, pieces: FlatPiece[]): StepInput[] {
   switch (spec.templateId) {
     case 'box': {
       const { width: W, depth: D, lid } = spec.params;
@@ -153,15 +200,21 @@ function stepsFor(spec: Bead3dSpec, pieces: FlatPiece[]): AssemblyStep[] {
         rect(0, T, T, D - 2 * T, 'new', 'B'),
         rect(W - T, T, T, D - 2 * T, 'new', 'B'),
       ];
-      const steps: AssemblyStep[] = [
+      const steps: StepInput[] = [
         {
           title: 'Glue the A walls to the base',
-          text: `Stand both Wall A pieces on the base along the front and back edges, flush with the outside (${W} beads, the full width).`,
+          text: say(
+            'Stand both Wall A pieces on the base along the front and back edges, flush with the outside ({w} beads, the full width).',
+            { w: W },
+          ),
           diagram: { view: 'plan', width: W, height: D, shapes: [base, ...wallsA] },
         },
         {
           title: 'Glue the B walls between them',
-          text: `The Wall B pieces (${D - 2 * T} wide) fit between the A walls, on the base, closing the left and right sides.`,
+          text: say(
+            'The Wall B pieces ({n} wide) fit between the A walls, on the base, closing the left and right sides.',
+            { n: D - 2 * T },
+          ),
           diagram: {
             view: 'plan',
             width: W,
@@ -173,7 +226,10 @@ function stepsFor(spec: Bead3dSpec, pieces: FlatPiece[]): AssemblyStep[] {
       if (lid) {
         steps.push({
           title: 'Make the lid',
-          text: `Glue the lid lip (${W - 2 * T} × ${D - 2 * T}) centred under the lid, 1 bead in from every edge. It drops inside the walls and stops the lid sliding off.`,
+          text: say(
+            'Glue the lid lip ({w} × {d}) centred under the lid, 1 bead in from every edge. It drops inside the walls and stops the lid sliding off.',
+            { w: W - 2 * T, d: D - 2 * T },
+          ),
           diagram: {
             view: 'plan',
             width: W,
@@ -210,15 +266,21 @@ function stepsFor(spec: Bead3dSpec, pieces: FlatPiece[]): AssemblyStep[] {
       // Roof panels in elevation: slabs along the 45-degree slopes (see placements).
       const roofA = slab([apex[0], apex[1] + 2 * r], [-r, -r], roof.a, [r, -r]);
       const roofB = slab([apex[0] + r, apex[1] + r], [r, -r], roof.b, [-r, -r]);
-      const steps: AssemblyStep[] = [
+      const steps: StepInput[] = [
         {
           title: 'Join the walls',
-          text: `Glue the side walls (${D - 2 * T} wide) between the front and back walls (${W} wide), edges to faces, so the outside is ${W} × ${D} beads. The doorway goes at the front, at the bottom.`,
+          text: say(
+            'Glue the side walls ({side} wide) between the front and back walls ({w} wide), edges to faces, so the outside is {w} × {d} beads. The doorway goes at the front, at the bottom.',
+            { side: D - 2 * T, w: W, d: D },
+          ),
           diagram: { view: 'plan', width: W, height: D, shapes: [...front, back, ...sides] },
         },
         {
           title: 'Add the roof',
-          text: `Glue Roof B (${roof.b} beads down the slope) on the right, resting on the gable steps, its top edge at the peak. Then glue Roof A (${roof.a}) on the left: its top edge runs past the peak and covers B's edge. Both overhang the gables by 1 bead.`,
+          text: say(
+            "Glue Roof B ({b} beads down the slope) on the right, resting on the gable steps, its top edge at the peak. Then glue Roof A ({a}) on the left: its top edge runs past the peak and covers B's edge. Both overhang the gables by 1 bead.",
+            { a: roof.a, b: roof.b },
+          ),
           diagram: {
             view: 'elevation',
             width: W + 2,
@@ -243,7 +305,10 @@ function stepsFor(spec: Bead3dSpec, pieces: FlatPiece[]): AssemblyStep[] {
         }
         steps.push({
           title: 'Build and place the chimney',
-          text: `Glue the uphill and downhill walls (${c - 2 * T} wide) between the two chimney sides to make a square tube, tall end downhill. Glue it on Roof B with its uphill wall ${xc} beads from the left wall, about halfway along the roof.`,
+          text: say(
+            'Glue the uphill and downhill walls ({n} wide) between the two chimney sides to make a square tube, tall end downhill. Glue it on Roof B with its uphill wall {x} beads from the left wall, about halfway along the roof.',
+            { n: c - 2 * T, x: xc },
+          ),
           diagram: {
             view: 'elevation',
             width: W + 2,
@@ -269,7 +334,10 @@ function stepsFor(spec: Bead3dSpec, pieces: FlatPiece[]): AssemblyStep[] {
       return [
         {
           title: 'Slot the panels together',
-          text: `Hold the cross panel above the front panel at right angles, slot down. Line its slot (column ${cs + 1}) up with the front panel's slot (column ${cf + 1}) and slide them together until the tops and bottoms are level. No glue needed; a dot of glue at the joint makes it permanent.`,
+          text: say(
+            "Hold the cross panel above the front panel at right angles, slot down. Line its slot (column {cross}) up with the front panel's slot (column {front}) and slide them together until the tops and bottoms are level. No glue needed; a dot of glue at the joint makes it permanent.",
+            { cross: cs + 1, front: cf + 1 },
+          ),
           diagram: {
             view: 'elevation',
             width: W + gap + D,
@@ -284,7 +352,9 @@ function stepsFor(spec: Bead3dSpec, pieces: FlatPiece[]): AssemblyStep[] {
         },
         {
           title: 'Stand it up',
-          text: 'Seen from above the two panels make a cross, so the ornament stands on its own. Add a loop of thread through a top bead to hang it.',
+          text: say(
+            'Seen from above the two panels make a cross, so the ornament stands on its own. Add a loop of thread through a top bead to hang it.',
+          ),
           diagram: {
             view: 'plan',
             width: W,
