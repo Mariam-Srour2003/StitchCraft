@@ -1,26 +1,26 @@
 <section class="sc-card journal" aria-labelledby="journal-heading">
   <div class="journal__head">
-    <h2 id="journal-heading">Project journal</h2>
-    <span class="sc-muted" data-testid="journal-total"
-      >{{ formatMinutes(totalMinutes()) }} logged</span
-    >
+    <h2 id="journal-heading">{{ 'Project journal' | t }}</h2>
+    <span class="sc-muted" data-testid="journal-total">{{
+      '{time} logged' | t: { time: formatMinutes(totalMinutes()) }
+    }}</span>
   </div>
 
   <form class="journal__form" (ngSubmit)="save()">
     <label class="sc-field">
-      What did you do?
+      {{ 'What did you do?' | t }}
       <textarea
         rows="2"
         name="note"
         [attr.maxlength]="limits.noteLength"
-        placeholder="Finished the sky, started the border…"
+        [attr.placeholder]="'Finished the sky, started the border…' | t"
         [ngModel]="note()"
         (ngModelChange)="note.set($event)"
       ></textarea>
     </label>
     <div class="journal__row">
       <label class="sc-field">
-        Minutes
+        {{ 'Minutes' | t }}
         <input
           type="number"
           name="minutes"
@@ -32,13 +32,13 @@
       </label>
       <sc-button variant="secondary" (pressed)="toggleTimer()" data-testid="journal-timer">
         @if (timerStart() === null) {
-          Start timer
+          {{ 'Start timer' | t }}
         } @else {
-          Stop timer ({{ elapsed() }} min)
+          {{ 'Stop timer ({n} min)' | t: { n: elapsed() } }}
         }
       </sc-button>
       <label class="sc-field">
-        Day
+        {{ 'Day' | t }}
         <input
           type="date"
           name="workedOn"
@@ -48,7 +48,7 @@
       </label>
       @for (k of [photoInputKey()]; track k) {
         <label class="sc-field">
-          Progress photo
+          {{ 'Progress photo' | t }}
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -58,17 +58,19 @@
       }
     </div>
     <sc-button type="submit" [disabled]="!canSave() || saving()">
-      {{ saving() ? 'Saving…' : 'Add to journal' }}
+      {{ (saving() ? 'Saving…' : 'Add to journal') | t }}
     </sc-button>
     @if (error(); as message) {
-      <p class="journal__error" role="alert">{{ message }}</p>
+      <p class="journal__error" role="alert">{{ message | t }}</p>
     }
   </form>
 
   @if (loading()) {
-    <p class="sc-muted">Loading…</p>
+    <p class="sc-muted">{{ 'Loading…' | t }}</p>
   } @else if (entries().length === 0) {
-    <p class="sc-muted">No entries yet. Log a session above to see your progress over time.</p>
+    <p class="sc-muted">
+      {{ 'No entries yet. Log a session above to see your progress over time.' | t }}
+    </p>
   } @else {
     <ol class="journal__list">
       @for (entry of entries(); track entry.id) {
@@ -93,7 +95,8 @@
             type="button"
             class="journal__remove"
             [attr.aria-label]="
-              'Delete the entry of ' + (entry.workedOn | date: 'mediumDate' : 'UTC')
+              'Delete the entry of {date}'
+                | t: { date: entry.workedOn | date: 'mediumDate' : 'UTC' }
             "
             (click)="remove(entry)"
           >

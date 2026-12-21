@@ -21,6 +21,8 @@ import { readJson, writeJson } from '@app/core/browser/browser-storage';
 import { ConfirmService } from '@app/core/dialog/confirm.service';
 import { JournalApiService } from '@app/data-access/journal-api.service';
 import { Button } from '@app/shared/ui/button/button';
+import { localizeMinutes } from '@app/core/i18n/localize-steps';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 const TIMER_KEY = 'hobbygrid.journal.timer.';
 
@@ -38,7 +40,7 @@ export function localDate(now = new Date()): string {
 @Component({
   selector: 'sc-project-journal',
   standalone: true,
-  imports: [FormsModule, DatePipe, Button],
+  imports: [FormsModule, DatePipe, Button, TranslatePipe],
   templateUrl: './project-journal.component.html',
   styleUrl: './project-journal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,7 +52,8 @@ export class ProjectJournalComponent {
   private readonly confirmer = inject(ConfirmService);
 
   protected readonly limits = JOURNAL_LIMITS;
-  protected readonly formatMinutes = formatMinutes;
+  /** "2 h 15 min" in the user's language. */
+  protected readonly formatMinutes = (minutes: number) => localizeMinutes(formatMinutes(minutes));
   protected readonly entries = signal<JournalEntry[]>([]);
   protected readonly totalMinutes = signal(0);
   protected readonly loading = signal(true);

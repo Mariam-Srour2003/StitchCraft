@@ -1,16 +1,23 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import type { ApplicationConfig } from '@angular/core';
-import { APP_INITIALIZER, provideZoneChangeDetection } from '@angular/core';
+import { registerLocaleData } from '@angular/common';
+import localeAr from '@angular/common/locales/ar';
+import { APP_INITIALIZER, LOCALE_ID, provideZoneChangeDetection } from '@angular/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 
 import { authInterceptor } from '@app/core/auth/auth.interceptor';
 import { AuthStore } from '@app/core/auth/auth.store';
 import { errorInterceptor } from '@app/core/error/error.interceptor';
+import { currentLanguage } from '@app/core/i18n/language';
 
 import { routes } from './app.routes';
 
+registerLocaleData(localeAr);
+
 export const appConfig: ApplicationConfig = {
   providers: [
+    // Dates and numbers in the chosen language (Arabic locale data ships with Angular).
+    { provide: LOCALE_ID, useValue: currentLanguage() === 'ar' ? 'ar' : 'en-US' },
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),

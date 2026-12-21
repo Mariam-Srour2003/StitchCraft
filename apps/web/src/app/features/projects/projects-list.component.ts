@@ -53,6 +53,7 @@ import {
 import { Button } from '@app/shared/ui/button/button';
 import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
 import { Modal } from '@app/shared/ui/modal/modal';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /**
  * Square pegboards people commonly have: Perler's large board (29 x 29,
@@ -69,7 +70,15 @@ const BOARD_PRESETS = [
 @Component({
   selector: 'sc-projects-list',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, TitleCasePipe, Button, EmptyState, Modal],
+  imports: [
+    TranslatePipe,
+    ReactiveFormsModule,
+    RouterLink,
+    TitleCasePipe,
+    Button,
+    EmptyState,
+    Modal,
+  ],
   templateUrl: './projects-list.component.html',
   styleUrl: './projects-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

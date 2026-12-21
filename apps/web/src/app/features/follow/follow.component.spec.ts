@@ -1,3 +1,4 @@
+import { useLanguageForTesting } from '@app/core/i18n/language';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
@@ -125,5 +126,27 @@ describe('FollowComponent', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
     await new Promise((r) => setTimeout(r));
     expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads in Arabic, right to left, with the arrow keys swapped', async () => {
+    useLanguageForTesting('ar');
+    document.documentElement.dir = 'rtl';
+    try {
+      const fixture = await setup();
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.textContent).toContain('الصف 1 من 2');
+      expect(text(fixture)).toBe('2 A، 1 B');
+      expect(el.textContent).toContain('تم ✓ التالي');
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+      fixture.detectChanges();
+      expect(el.textContent).toContain('الصف 2 من 2');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      fixture.detectChanges();
+      expect(el.textContent).toContain('الصف 1 من 2');
+    } finally {
+      useLanguageForTesting('en');
+      document.documentElement.dir = 'ltr';
+    }
   });
 });
