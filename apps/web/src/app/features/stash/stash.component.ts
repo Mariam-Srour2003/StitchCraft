@@ -12,6 +12,7 @@ import { ImportResult, StashStore } from '@app/data-access/stash.store';
 import { DmcThreadSearchComponent } from '@app/shared/dmc-thread-search/dmc-thread-search.component';
 import { Button } from '@app/shared/ui/button/button';
 import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 @Component({
   selector: 'sc-stash',
@@ -87,6 +88,6 @@ export class StashComponent {
   }
 
   clearAll(): void {
-    if (this.confirmer.confirm('Remove everything from your stash?')) this.stash.clear();
+    if (this.confirmer.confirm(translate('Remove everything from your stash?'))) this.stash.clear();
   }
 }

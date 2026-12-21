@@ -19,25 +19,28 @@ import { PATTERN_TYPE_LABELS } from '@app/domain/pattern/pattern-rules';
 import { Button } from '@app/shared/ui/button/button';
 import { Modal } from '@app/shared/ui/modal/modal';
 import { translate } from '@app/core/i18n/language';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /** Picks one of the viewer's gallery patterns and enters it in a challenge. */
 @Component({
   selector: 'sc-challenge-submit-dialog',
   standalone: true,
-  imports: [Button, Modal, RouterLink],
+  imports: [TranslatePipe, Button, Modal, RouterLink],
   template: `
-    <sc-modal heading="Enter a pattern" (closed)="closed.emit()">
+    <sc-modal [heading]="'Enter a pattern' | t" (closed)="closed.emit()">
       @if (loading()) {
-        <p class="sc-muted">Loading your gallery patterns…</p>
+        <p class="sc-muted">{{ 'Loading your gallery patterns…' | t }}</p>
       } @else if (patterns().length === 0) {
         <p>
-          Only patterns published in the gallery can be entered. Publish one from its pattern page
-          (Share → Public gallery), then come back.
+          {{
+            'Only patterns published in the gallery can be entered. Publish one from its pattern page (Share → Public gallery), then come back.'
+              | t
+          }}
         </p>
-        <a routerLink="/projects">Go to my projects</a>
+        <a routerLink="/projects">{{ 'Go to my projects' | t }}</a>
       } @else {
         <fieldset class="challenges__crafts">
-          <legend>Your gallery patterns</legend>
+          <legend>{{ 'Your gallery patterns' | t }}</legend>
           <ul class="challenges__choices">
             @for (p of patterns(); track p.patternId) {
               <li>
@@ -50,9 +53,9 @@ import { translate } from '@app/core/i18n/language';
                     [disabled]="p.reason !== null"
                     (change)="selected.set(p.patternId)"
                   />
-                  {{ p.title }} <span class="sc-muted">· {{ typeLabels[p.type] }}</span>
+                  {{ p.title }} <span class="sc-muted">· {{ typeLabels[p.type] | t }}</span>
                   @if (p.reason) {
-                    <span class="sc-muted"> — {{ p.reason }}</span>
+                    <span class="sc-muted"> — {{ p.reason | t }}</span>
                   }
                 </label>
               </li>
@@ -61,11 +64,13 @@ import { translate } from '@app/core/i18n/language';
         </fieldset>
       }
       @if (error(); as message) {
-        <p class="challenges__error" role="alert">{{ message }}</p>
+        <p class="challenges__error" role="alert">{{ message | t }}</p>
       }
       <div class="sc-actions">
-        <sc-button [disabled]="!canSubmit()" (pressed)="submit()">Enter pattern</sc-button>
-        <sc-button variant="ghost" (pressed)="closed.emit()">Cancel</sc-button>
+        <sc-button [disabled]="!canSubmit()" (pressed)="submit()">{{
+          'Enter pattern' | t
+        }}</sc-button>
+        <sc-button variant="ghost" (pressed)="closed.emit()">{{ 'Cancel' | t }}</sc-button>
       </div>
     </sc-modal>
   `,

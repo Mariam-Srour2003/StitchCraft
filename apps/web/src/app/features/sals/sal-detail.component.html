@@ -94,7 +94,7 @@
         </div>
       }
       @if (notice(); as message) {
-        <p role="status">{{ message }}</p>
+        <p role="status">{{ message | t }}</p>
       }
     </section>
 
@@ -203,7 +203,7 @@
                   <sc-countdown
                     [target]="part.unlocksAt"
                     [offsetMs]="offsetMs()"
-                    [label]="'Part ' + (part.index + 1) + ' opens in'"
+                    [label]="'Part {n} opens in' | t: { n: part.index + 1 }"
                     (reached)="load()"
                   />
                 </span>

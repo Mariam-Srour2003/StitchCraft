@@ -42,4 +42,11 @@ describe('local time helpers', () => {
   ])('formats %p ms as %p', (ms, text) => {
     expect(formatCountdown(ms)).toBe(text);
   });
+
+  it('writes the units another language gives it', () => {
+    const arabic = (value: string, unit: string) =>
+      `${value} ${{ d: 'ي', h: 'س', m: 'د', s: 'ث' }[unit]}`;
+    expect(formatCountdown(3 * 86_400_000 + 4 * 3_600_000, arabic, 'الآن')).toBe('3 ي 4 س');
+    expect(formatCountdown(0, arabic, 'الآن')).toBe('الآن');
+  });
 });

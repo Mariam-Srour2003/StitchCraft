@@ -16,6 +16,7 @@ import {
   previewExtent,
   previewFaces,
 } from '@app/domain/bead-3d/bead-3d-project';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /** Degrees turned per arrow-key press or button click. */
 const ROTATE_STEP = 15;
@@ -27,6 +28,7 @@ const ROTATE_STEP = 15;
  * keys, or the buttons to turn it. No WebGL or 3D library needed.
  */
 @Component({
+  imports: [TranslatePipe],
   selector: 'sc-bead-3d-preview',
   standalone: true,
   template: `
@@ -60,11 +62,17 @@ const ROTATE_STEP = 15;
         </div>
       </div>
       <div class="preview__controls">
-        <button type="button" (click)="turn(-step, 0)" aria-label="Turn left">⟲</button>
-        <button type="button" (click)="turn(0, step)" aria-label="Tilt up">⤒</button>
-        <button type="button" (click)="reset()">Reset view</button>
-        <button type="button" (click)="turn(0, -step)" aria-label="Tilt down">⤓</button>
-        <button type="button" (click)="turn(step, 0)" aria-label="Turn right">⟳</button>
+        <button type="button" (click)="turn(-step, 0)" [attr.aria-label]="'Turn left' | t">
+          ⟲
+        </button>
+        <button type="button" (click)="turn(0, step)" [attr.aria-label]="'Tilt up' | t">⤒</button>
+        <button type="button" (click)="reset()">{{ 'Reset view' | t }}</button>
+        <button type="button" (click)="turn(0, -step)" [attr.aria-label]="'Tilt down' | t">
+          ⤓
+        </button>
+        <button type="button" (click)="turn(step, 0)" [attr.aria-label]="'Turn right' | t">
+          ⟳
+        </button>
       </div>
     </div>
   `,

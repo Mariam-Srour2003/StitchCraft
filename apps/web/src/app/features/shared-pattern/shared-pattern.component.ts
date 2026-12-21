@@ -209,7 +209,7 @@ export class SharedPatternComponent {
       this.setSeo(pattern);
     } catch {
       this.notFound.set(true);
-      this.titleService.setTitle('Pattern not found · Hobbygrid');
+      this.titleService.setTitle(translate('Pattern not found · Hobbygrid'));
     } finally {
       this.loading.set(false);
     }

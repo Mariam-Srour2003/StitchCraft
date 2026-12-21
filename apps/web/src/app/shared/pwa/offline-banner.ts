@@ -1,15 +1,17 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { NetworkStatus } from '@app/core/pwa/network-status.service';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /** A slim notice while the browser is offline. */
 @Component({
+  imports: [TranslatePipe],
   selector: 'sc-offline-banner',
   standalone: true,
   template: `
     <div role="status" aria-live="polite">
       @if (!network.online()) {
-        <p class="offline-banner">You're offline — open patterns still work.</p>
+        <p class="offline-banner">{{ "You're offline — open patterns still work." | t }}</p>
       }
     </div>
   `,

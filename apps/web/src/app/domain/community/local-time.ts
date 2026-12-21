@@ -50,16 +50,28 @@ export function evenSchedule(first: string, count: number, intervalDays: number)
   });
 }
 
-/** "3d 4h", "4h 05m", "5m 09s", "9s"; "now" at or below zero. */
-export function formatCountdown(ms: number): string {
-  if (ms <= 0) return 'now';
+/** Writes one part of a countdown: 3 and 'd' gives "3d" in English. */
+export type CountdownUnit = (value: string, unit: 'd' | 'h' | 'm' | 's') => string;
+
+const ENGLISH_UNIT: CountdownUnit = (value, unit) => `${value}${unit}`;
+
+/**
+ * "3d 4h", "4h 05m", "5m 09s", "9s"; `now` at or below zero. Other
+ * languages pass their own unit writer and word for now.
+ */
+export function formatCountdown(
+  ms: number,
+  unit: CountdownUnit = ENGLISH_UNIT,
+  now = 'now',
+): string {
+  if (ms <= 0) return now;
   const total = Math.ceil(ms / 1000);
   const days = Math.floor(total / 86_400);
   const hours = Math.floor((total % 86_400) / 3_600);
   const minutes = Math.floor((total % 3_600) / 60);
   const seconds = total % 60;
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${pad(minutes)}m`;
-  if (minutes > 0) return `${minutes}m ${pad(seconds)}s`;
-  return `${seconds}s`;
+  if (days > 0) return `${unit(String(days), 'd')} ${unit(String(hours), 'h')}`;
+  if (hours > 0) return `${unit(String(hours), 'h')} ${unit(pad(minutes), 'm')}`;
+  if (minutes > 0) return `${unit(String(minutes), 'm')} ${unit(pad(seconds), 's')}`;
+  return unit(String(seconds), 's');
 }

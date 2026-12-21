@@ -1082,7 +1082,7 @@ export class ConverterComponent {
           if (this.visionFile !== this.selectedFile()) return;
           const message =
             error instanceof HttpErrorResponse && typeof error.error?.message === 'string'
-              ? error.error.message
+              ? translate(error.error.message)
               : translate('The AI could not look at this photo right now.');
           this.visionError.set(message);
           this.visionState.set('error');

@@ -180,7 +180,7 @@
     }
 
     @if (error(); as message) {
-      <p class="sals__error" role="alert">{{ message }}</p>
+      <p class="sals__error" role="alert">{{ message | t }}</p>
     }
     <div class="sc-actions">
       @if (step() !== 'pattern') {

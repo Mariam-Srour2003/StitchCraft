@@ -2,18 +2,19 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { AppUpdatesService } from '@app/core/pwa/app-updates.service';
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /** "Update available - reload" when a new release has installed and is waiting. */
 @Component({
   selector: 'sc-update-toast',
   standalone: true,
-  imports: [Button],
+  imports: [TranslatePipe, Button],
   template: `
     <div role="status" aria-live="polite">
       @if (updates.updateAvailable()) {
         <div class="update-toast">
-          <span>Update available</span>
-          <sc-button (pressed)="updates.applyUpdate()">Reload</sc-button>
+          <span>{{ 'Update available' | t }}</span>
+          <sc-button (pressed)="updates.applyUpdate()">{{ 'Reload' | t }}</sc-button>
         </div>
       }
     </div>

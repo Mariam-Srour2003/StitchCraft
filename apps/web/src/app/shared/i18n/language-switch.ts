@@ -1,14 +1,16 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 import { currentLanguage, type Language, LANGUAGES, switchLanguage } from '@app/core/i18n/language';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /** English / العربية. Switching reloads the app in the chosen language. */
 @Component({
+  imports: [TranslatePipe],
   selector: 'sc-language-switch',
   standalone: true,
   template: `
     <label class="sc-language-switch">
-      <span class="sc-visually-hidden">Language / اللغة</span>
+      <span class="sc-visually-hidden">{{ 'Language / اللغة' | t }}</span>
       <select (change)="choose($any($event.target).value)" data-testid="language-switch">
         @for (language of languages; track language.value) {
           <option

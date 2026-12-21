@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { InstallPromptService } from '@app/core/pwa/install-prompt.service';
 import { Button } from '@app/shared/ui/button/button';
+import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 /**
  * "Install app" where the browser can install (Chrome, Edge, Android), a
@@ -11,17 +12,19 @@ import { Button } from '@app/shared/ui/button/button';
 @Component({
   selector: 'sc-install-button',
   standalone: true,
-  imports: [Button],
+  imports: [TranslatePipe, Button],
   template: `
     @if (install.canInstall()) {
-      <sc-button variant="secondary" (pressed)="promptInstall()">Install app</sc-button>
+      <sc-button variant="secondary" (pressed)="promptInstall()">{{ 'Install app' | t }}</sc-button>
     } @else if (install.showIosHint()) {
       <p class="install-hint" role="note">
-        Install: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
+        {{ 'Install: tap' | t }} <strong>{{ 'Share' | t }}</strong
+        >{{ ', then' | t }} <strong>{{ 'Add to Home Screen' | t }}</strong
+        >.
         <button
           type="button"
           class="install-hint__dismiss"
-          aria-label="Hide install hint"
+          [attr.aria-label]="'Hide install hint' | t"
           (click)="install.dismissIosHint()"
         >
           ×

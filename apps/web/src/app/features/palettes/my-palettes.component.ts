@@ -11,6 +11,7 @@ import { EmptyState } from '@app/shared/ui/empty-state/empty-state';
 import { Modal } from '@app/shared/ui/modal/modal';
 import { PaletteGrid } from '@app/shared/ui/palette-grid/palette-grid';
 import { TranslatePipe } from '@app/core/i18n/translate.pipe';
+import { translate } from '@app/core/i18n/language';
 
 @Component({
   selector: 'sc-my-palettes',
@@ -27,7 +28,7 @@ export class MyPalettesComponent {
   protected readonly loading = signal(true);
 
   protected readonly creating = signal(false);
-  protected readonly newName = signal('My palette');
+  protected readonly newName = signal(translate('My palette'));
   protected readonly newEntries = signal<PaletteEntry[]>([]);
 
   constructor() {
@@ -44,7 +45,7 @@ export class MyPalettesComponent {
   }
 
   openCreate(): void {
-    this.newName.set('My palette');
+    this.newName.set(translate('My palette'));
     this.newEntries.set([]);
     this.creating.set(true);
   }
