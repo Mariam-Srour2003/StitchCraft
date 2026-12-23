@@ -86,11 +86,20 @@ export const BOARD_SHAPE_VALUES: readonly BoardShape[] = ['square', 'hexagon', '
 /** Pegs along one side of a standard square pegboard for 5 mm beads (29 x 29). */
 export const DEFAULT_BOARD_PEGS = 29;
 
+/** Diamond painting drill shapes. */
+export const DRILL_SHAPES = ['square', 'round'] as const;
+export type DrillShape = (typeof DRILL_SHAPES)[number];
+
+/** Usual drill size for each shape, in mm. */
+export const DRILL_SIZE_FOR_SHAPE: Record<DrillShape, number> = { square: 2.5, round: 2.8 };
+
 export interface PatternMeta {
   /** Aida fabric count (stitches per inch), cross-stitch/color-by-number only. */
   fabricCount?: number;
   /** Physical drill size in millimetres, diamond painting only (typically 2.5-2.8mm). */
   drillSizeMm?: number;
+  /** Diamond painting only: square drills sit edge to edge; round ones sparkle more. Square when absent. */
+  drillShape?: DrillShape;
   /** Fuse beads only: which bead line the palette comes from (a BeadCatalogue id, e.g. 'hama-midi'). */
   beadCatalogueId?: string;
   /**

@@ -29,6 +29,9 @@ import {
 import {
   BeadStitch,
   BoardShape,
+  DRILL_SHAPES,
+  DRILL_SIZE_FOR_SHAPE,
+  type DrillShape,
   encodeGrid,
   GroutColor,
   GROUT_COLOR_VALUES,
@@ -134,6 +137,7 @@ export class ProjectsListComponent {
       nonNullable: true,
       validators: [Validators.required, Validators.min(0.1)],
     }),
+    drillShape: new FormControl<DrillShape>('square', { nonNullable: true }),
     // Fuse beads: the bead line (sets bead size and colours) and the pegboard.
     beadCatalogueId: new FormControl(DEFAULT_BEAD_CATALOGUE_ID, { nonNullable: true }),
     boardPegs: new FormControl(29, {
@@ -394,6 +398,18 @@ export class ProjectsListComponent {
     }
   }
 
+  protected readonly drillShapes: readonly DrillShape[] = DRILL_SHAPES;
+  protected readonly drillShapeLabels: Record<DrillShape, string> = {
+    square: 'Square drills',
+    round: 'Round drills',
+  };
+
+  /** Square drills are usually 2.5 mm and round ones 2.8 mm: follow the shape. */
+  setDrillShape(shape: DrillShape): void {
+    this.newPatternForm.controls.drillShape.setValue(shape);
+    this.newPatternForm.controls.drillSizeMm.setValue(DRILL_SIZE_FOR_SHAPE[shape]);
+  }
+
   async createPattern(): Promise<void> {
     const projectId = this.newPatternProjectId();
     if (!projectId || this.newPatternForm.invalid) return;
@@ -405,6 +421,7 @@ export class ProjectsListComponent {
       height,
       fabricCount,
       drillSizeMm,
+      drillShape,
       stitchGauge,
       rowGauge,
       knitMethod,
@@ -423,8 +440,9 @@ export class ProjectsListComponent {
         : { ...craft, meshCount: meshCount ?? undefined },
       { stitchGauge, rowGauge, knitMethod },
     );
+    const drills = craftProfile(type).sizing === 'drill-size' ? { drillShape } : {};
     const pattern = await firstValueFrom(
-      this.patternsApi.create({ projectId, name, type, ...size, meta }),
+      this.patternsApi.create({ projectId, name, type, ...size, meta: { ...meta, ...drills } }),
     );
     this.closeNewPattern();
     await this.router.navigate(['/editor', pattern.id]);

@@ -8,7 +8,7 @@ import type {
   PublicPattern,
   PublicPatternMeta,
 } from '@hobbygrid/types';
-import { MOSAIC_MATERIAL_VALUES, sharedPatternAllowsCopy } from '@hobbygrid/types';
+import { DRILL_SHAPES, MOSAIC_MATERIAL_VALUES, sharedPatternAllowsCopy } from '@hobbygrid/types';
 
 import { buildPatternPreview } from './pattern-preview';
 
@@ -47,6 +47,7 @@ export function toPublicMeta(meta: unknown): PublicPatternMeta {
   const out: PublicPatternMeta = {};
   if (typeof m.fabricCount === 'number') out.fabricCount = m.fabricCount;
   if (typeof m.drillSizeMm === 'number') out.drillSizeMm = m.drillSizeMm;
+  if (m.drillShape && DRILL_SHAPES.includes(m.drillShape)) out.drillShape = m.drillShape;
   if (typeof m.beadCatalogueId === 'string') out.beadCatalogueId = m.beadCatalogueId;
   if (typeof m.boardPegs === 'number') out.boardPegs = m.boardPegs;
   if (Array.isArray(m.backstitches)) out.backstitches = m.backstitches;

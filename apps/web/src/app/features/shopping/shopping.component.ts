@@ -336,6 +336,7 @@ export class ShoppingComponent {
   }
 
   protected lineLabel(line: ShoppingLine): string {
-    return line.dmc ? `DMC ${line.key}` : line.hex;
+    // The key can carry a size or "round " prefix; the shop code is the DMC code.
+    return line.dmc ? `DMC ${line.dmc.code || line.key}` : line.hex;
   }
 }

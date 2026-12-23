@@ -83,6 +83,7 @@
           [progress]="store.progress()"
           [boldEvery]="boldEvery()"
           [theme]="theme()"
+          [drillShape]="store.meta().drillShape"
           (cellEdit)="store.applyTool($event.x, $event.y)"
           (strokeEnd)="store.endStroke()"
         />

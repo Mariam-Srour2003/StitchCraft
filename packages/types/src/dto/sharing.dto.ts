@@ -2,7 +2,7 @@ import type { Backstitch } from '../models/backstitch';
 import type { EncodedRow } from '../models/grid';
 import type { PaletteEntry } from '../models/palette.model';
 import type { PartialStitch } from '../models/partial-stitch';
-import type { PatternType, MosaicMaterial } from '../models/pattern.model';
+import type { DrillShape, MosaicMaterial, PatternType } from '../models/pattern.model';
 
 /** Licences a pattern can be published to the gallery under. */
 export type GalleryLicence = 'cc_by_4' | 'cc_by_nc_4' | 'cc0' | 'all_rights_reserved';
@@ -133,6 +133,7 @@ export interface PublicPattern {
 export interface PublicPatternMeta {
   fabricCount?: number;
   drillSizeMm?: number;
+  drillShape?: DrillShape;
   beadCatalogueId?: string;
   boardPegs?: number;
   backstitches?: Backstitch[];

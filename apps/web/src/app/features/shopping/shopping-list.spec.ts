@@ -289,6 +289,26 @@ describe('orderListText', () => {
     expect(list.drills[0].shopItem).toEqual({ brand: 'dmc-drill', code: '321', name: 'Red' });
   });
 
+  it('diamond painting: keeps square and round drills apart', () => {
+    const square = pattern('S', 'diamond', new Array(150).fill(1));
+    const round = {
+      ...pattern('R', 'diamond', new Array(150).fill(1)),
+      meta: { createdFrom: 'blank' as const, drillShape: 'round' as const },
+    };
+    const owned = jest.fn().mockReturnValue(0);
+    const list = buildShoppingList([square, round], owned);
+    expect(list.drills.map((l) => [l.key, l.drillShape, l.count])).toEqual([
+      ['321', 'square', 150],
+      ['round 321', 'round', 150],
+    ]);
+    // Square drills keep the plain code, so a stash saved before shapes still counts.
+    expect(owned).toHaveBeenCalledWith('321', expect.anything());
+    expect(orderListText(list)).toBe(
+      'DMC diamond drill 321 Red, 1 bag\nDMC diamond drill 321 Red (round drills), 1 bag\n',
+    );
+    expect(shoppingListText(list)).toContain('- DMC 321 (round) Red × 1');
+  });
+
   it('fuse beads: bead line, code and packs; brand from the catalogue', () => {
     const list = buildShoppingList(
       [beadPattern('hama-midi', 'H18', 1200), beadPattern('artkal-s', 'S01', 10)],

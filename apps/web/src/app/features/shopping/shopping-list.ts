@@ -28,7 +28,14 @@ import {
   tilesPerSheet,
   tilesWithSpare,
 } from '@hobbygrid/color';
-import type { BeadCatalogue, DmcColor, Pattern, StashEntry, StashKind } from '@hobbygrid/types';
+import type {
+  BeadCatalogue,
+  DmcColor,
+  DrillShape,
+  Pattern,
+  StashEntry,
+  StashKind,
+} from '@hobbygrid/types';
 import { backstitchLengthByIndex, isDmcColor, partialThreadByIndex } from '@hobbygrid/types';
 
 import { beadCatalogueFor, usesBeads } from '@app/domain/pattern/pattern-rules';
@@ -69,6 +76,8 @@ export interface ShoppingLine {
   patterns: string[];
   /** Fuse beads: the bead line (BeadCatalogue id) the bead comes from; null otherwise. */
   beadCatalogueId: string | null;
+  /** Diamond drills: square or round, which are bought separately. */
+  drillShape?: DrillShape;
   /** Unit it's bought in (from the craft profile); null when not bought by count. */
   unit: CraftProfile['shopping']['unit'];
   /** What shops list it as, for "where to buy" links; null for custom colors and paints. */
@@ -124,6 +133,7 @@ interface Accumulator {
   mosaic?: MosaicSettings;
   patterns: Set<string>;
   beadCatalogueId: string | null;
+  drillShape?: DrillShape;
   unit: CraftProfile['shopping']['unit'];
   shopItem: ShopItem | null;
   brandLabel: string | null;
@@ -197,12 +207,17 @@ export function buildShoppingList(
           : 0;
     const mosaic = profile.sizing === 'tile-size' ? mosaicSettings(pattern.meta) : undefined;
     // A red tile, a red brick and a red sticky note are different things to buy.
+    // Square and round drills are different products; square keeps the plain key.
+    const drillShape =
+      profile.sizing === 'drill-size' ? (pattern.meta.drillShape ?? 'square') : undefined;
     const sizePrefix =
-      profile.sizing === 'tile-size'
-        ? `${size} mm ${mosaic && mosaic.material !== 'tile' ? `${mosaic.material} ` : ''}`
-        : profile.sizing === 'quilt-square'
-          ? `${formatInches(size)}" `
-          : '';
+      drillShape === 'round'
+        ? 'round '
+        : profile.sizing === 'tile-size'
+          ? `${size} mm ${mosaic && mosaic.material !== 'tile' ? `${mosaic.material} ` : ''}`
+          : profile.sizing === 'quilt-square'
+            ? `${formatInches(size)}" `
+            : '';
     const fabricCount = pattern.meta.fabricCount ?? options.defaultFabricCount ?? 14;
     const mesh = canvasMesh(pattern.type, pattern.meta.meshCount);
     const lineLengths = backstitchLengthByIndex(pattern.meta.backstitches, pattern.palette.length);
@@ -246,6 +261,7 @@ export function buildShoppingList(
           mosaic,
           patterns: new Set<string>(),
           beadCatalogueId: beadCatalogue?.id ?? null,
+          ...(drillShape ? { drillShape } : {}),
         } satisfies Accumulator);
       acc.count += count;
       if (count > 0) {
@@ -339,6 +355,7 @@ export function buildShoppingList(
           stashKind,
           patterns: [...acc.patterns],
           beadCatalogueId: acc.beadCatalogueId,
+          ...(acc.drillShape ? { drillShape: acc.drillShape } : {}),
           ...(detail ? { detail } : {}),
           ...(kind === 'tile'
             ? { sizeLabel: mosaicSizeLabel(acc), neededUnit: mosaicBuyUnit(acc) }
@@ -376,8 +393,11 @@ export function shoppingListText(list: ShoppingList): string {
   const drillsToBuy = list.drills.filter((l) => l.toBuy > 0);
   if (drillsToBuy.length) {
     lines.push('Drills (bags of 200):');
-    for (const l of drillsToBuy)
-      lines.push(`- ${l.dmc ? `DMC ${l.key}` : l.hex} ${l.label} × ${l.toBuy}`);
+    for (const l of drillsToBuy) {
+      const code = l.dmc ? `DMC ${l.dmc.code || l.key}` : l.hex;
+      const shape = l.drillShape === 'round' ? ' (round)' : '';
+      lines.push(`- ${code}${shape} ${l.label} × ${l.toBuy}`);
+    }
   }
   const beadsToBuy = list.beads.filter((l) => l.toBuy > 0);
   if (beadsToBuy.length) {
@@ -486,8 +506,9 @@ export function orderListText(
     const quantity = options.includeCovered ? line.needed : line.toBuy;
     if (quantity <= 0) continue;
     const [one, many] = UNIT_NAMES[line.unit];
+    const shape = line.drillShape === 'round' ? ' (round drills)' : '';
     lines.push(
-      `${line.brandLabel} ${line.shopItem.code} ${line.shopItem.name}, ${quantity} ${quantity === 1 ? one : many}`,
+      `${line.brandLabel} ${line.shopItem.code} ${line.shopItem.name}${shape}, ${quantity} ${quantity === 1 ? one : many}`,
     );
   }
   return lines.length ? lines.join('\n') + '\n' : '';

@@ -312,6 +312,9 @@
                     <td>
                       <span class="sc-chip" [style.background]="line.hex"></span>
                       {{ lineLabel(line) }} {{ line.label | t }}
+                      @if (line.drillShape === 'round') {
+                        <sc-badge>{{ 'round' | t }}</sc-badge>
+                      }
                     </td>
                     <td class="sc-num">{{ line.count }}</td>
                     <td class="sc-num">

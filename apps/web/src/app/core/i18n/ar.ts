@@ -1974,4 +1974,7 @@ export const AR: Readonly<Record<string, string>> = {
   Yellow: 'أصفر',
   Blue: 'أزرق',
   Brown: 'بني',
+  'Drill shape': 'شكل الحبيبات',
+  'Square drills': 'حبيبات مربعة',
+  'Round drills': 'حبيبات مستديرة',
 };
