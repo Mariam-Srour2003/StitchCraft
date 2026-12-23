@@ -4,17 +4,19 @@ import { RouterLink } from '@angular/router';
 
 import {
   BEAD_CATALOGUES,
-  BeadSubstitute,
   beadSizeClass,
+  BeadSubstitute,
   compatibleCatalogues,
   findBeadCatalogue,
   findSubstitutes,
   formatYards,
   hexToRgb,
   LATCH_HOOK_PIECES_PER_PACK,
+  type PaintMix,
   SHOP_REGION_LABELS,
   type ShopLink,
   shopLinks,
+  suggestMix,
 } from '@hobbygrid/color';
 
 import { downloadText } from '@app/core/browser/download';
@@ -318,6 +320,20 @@ export class ShoppingComponent {
 
   /** Yarn: "120 stitches, 40 tiles". */
   protected readonly amounts = amountsText;
+
+  /** Paint-by-number: show a mix from a basic set for each colour (computed on demand). */
+  protected readonly showMixes = signal(false);
+  protected readonly mixMatchLabels: Record<PaintMix['match'], string> = {
+    close: 'close match',
+    near: 'near match',
+    rough: 'rough match',
+  };
+  private readonly mixes = new Map<string, PaintMix | null>();
+
+  protected mixFor(hex: string): PaintMix | null {
+    if (!this.mixes.has(hex)) this.mixes.set(hex, suggestMix(hexToRgb(hex)));
+    return this.mixes.get(hex) ?? null;
+  }
 
   protected lineLabel(line: ShoppingLine): string {
     return line.dmc ? `DMC ${line.key}` : line.hex;

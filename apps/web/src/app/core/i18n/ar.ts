@@ -1963,4 +1963,15 @@ export const AR: Readonly<Record<string, string>> = {
   'No edges to outline with these settings.': 'لا توجد حواف لتحديدها بهذه الإعدادات.',
   'Added {n} outline line.': 'أُضيف {n} خط تحديد.',
   'Added {n} outline lines.': 'أُضيفت {n} خطوط تحديد.',
+  'Suggest mixes from a basic paint set': 'اقترح خلطات من مجموعة ألوان أساسية',
+  'Starting points from white, black, red, yellow, blue and brown. Paints differ by brand and dry a little darker, so test a dab first.':
+    'نقاط بداية من الأبيض والأسود والأحمر والأصفر والأزرق والبني. تختلف الألوان حسب العلامة وتجفّ أغمق قليلًا، فجرّب قليلًا أولًا.',
+  'Mixed colour': 'اللون المخلوط',
+  'close match': 'تطابق قريب',
+  'near match': 'تطابق مقارب',
+  'rough match': 'تطابق تقريبي',
+  Red: 'أحمر',
+  Yellow: 'أصفر',
+  Blue: 'أزرق',
+  Brown: 'بني',
 };

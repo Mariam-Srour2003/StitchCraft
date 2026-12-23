@@ -86,6 +86,32 @@ describe('ShoppingComponent', () => {
     return fixture;
   };
 
+  it('suggests paint mixes for paint by number only when asked', async () => {
+    const paints: Pattern = {
+      ...pattern('pbn', [0, 1]),
+      type: 'color_by_number',
+      palette: [
+        { index: 0, symbol: '1', color: { hex: '#F5F5F0', rgb: { r: 245, g: 245, b: 240 } } },
+        { index: 1, symbol: '2', color: { hex: '#556B2F', rgb: { r: 85, g: 107, b: 47 } } },
+      ],
+    };
+    const fixture = await setup([paints]);
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('[data-testid="paint-mix"]')).toBeNull();
+    const box = el.querySelector<HTMLInputElement>('[data-testid="show-mixes"]')!;
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    const mixes = [...el.querySelectorAll('[data-testid="paint-mix"]')].map((m) =>
+      m.textContent!.replace(/\s+/g, ' ').trim(),
+    );
+    expect(mixes).toHaveLength(2);
+    expect(mixes[0]).toContain('1 White');
+    expect(mixes[1]).toMatch(/Blue/);
+    expect(mixes[1]).toMatch(/Yellow/);
+    expect(mixes[1]).toContain('(close match)');
+  });
+
   it('estimates the cost from the unit prices entered, in the chosen currency', async () => {
     const fixture = await setup();
     const el: HTMLElement = fixture.nativeElement;

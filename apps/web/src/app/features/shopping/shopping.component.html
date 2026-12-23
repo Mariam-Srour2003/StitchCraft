@@ -713,11 +713,45 @@
             <p class="sc-muted">
               {{ 'Paint-by-number colors used (amounts depend on your paint and brush).' | t }}
             </p>
+            <label>
+              <input
+                type="checkbox"
+                [checked]="showMixes()"
+                (change)="showMixes.set($any($event.target).checked)"
+                data-testid="show-mixes"
+              />
+              {{ 'Suggest mixes from a basic paint set' | t }}
+            </label>
+            @if (showMixes()) {
+              <p class="sc-muted">
+                {{
+                  'Starting points from white, black, red, yellow, blue and brown. Paints differ by brand and dry a little darker, so test a dab first.'
+                    | t
+                }}
+              </p>
+            }
             <ul class="shopping__paints">
               @for (line of list().paints; track line.key) {
                 <li>
                   <span class="sc-chip" [style.background]="line.hex"></span> {{ lineLabel(line) }}
                   {{ line.label | t }}
+                  @if (showMixes() && mixFor(line.hex); as mix) {
+                    <span class="sc-muted" data-testid="paint-mix">
+                      ≈
+                      @for (part of mix.parts; track part.paint.name; let last = $last) {
+                        {{ part.parts }} {{ part.paint.name | t }}
+                        @if (!last) {
+                          +
+                        }
+                      }
+                      <span
+                        class="sc-chip"
+                        [style.background]="mix.hex"
+                        [attr.title]="'Mixed colour' | t"
+                      ></span>
+                      ({{ mixMatchLabels[mix.match] | t }})
+                    </span>
+                  }
                 </li>
               }
             </ul>

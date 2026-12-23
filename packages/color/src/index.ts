@@ -32,3 +32,4 @@ export * from './vision/color-vision';
 export * from './symbols/symbol-assign';
 export * from './text/localized-text';
 export * from './formats/oxs';
+export * from './paint/paint-mix';
