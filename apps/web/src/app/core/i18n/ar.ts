@@ -1954,4 +1954,13 @@ export const AR: Readonly<Record<string, string>> = {
   '{n} {things}': '{n} {things}',
   'One label per colour, with its chart symbol. Cut them out and stick them on drill bags, bead trays, floss bobbins or yarn so what you pick up matches the chart.':
     'ملصق لكل لون مع رمزه في المخطط. قصّها وألصقها على أكياس الحبيبات أو صواني الخرز أو بكرات الخيوط أو الصوف، ليطابق ما تلتقطه المخطط.',
+  'Outline with backstitch': 'حدّد بالغرزة الخلفية',
+  'Adds backstitch along the edges between shapes, the way designers outline a motif. Lone stitches are left alone.':
+    'يضيف غرزة خلفية على الحواف بين الأشكال، كما يحدّد المصممون الزخرفة. تُترك الغرز المنفردة كما هي.',
+  'Outline every colour change, not only strong ones': 'حدّد كل تغيّر في اللون، لا الواضح فقط',
+  'Outline where stitches meet bare fabric': 'حدّد حيث تلتقي الغرز بالقماش الفارغ',
+  'Add outline': 'أضف التحديد',
+  'No edges to outline with these settings.': 'لا توجد حواف لتحديدها بهذه الإعدادات.',
+  'Added {n} outline line.': 'أُضيف {n} خط تحديد.',
+  'Added {n} outline lines.': 'أُضيفت {n} خطوط تحديد.',
 };

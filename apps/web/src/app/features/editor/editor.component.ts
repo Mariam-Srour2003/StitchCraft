@@ -119,6 +119,7 @@ import { WordChart } from '@app/shared/ui/word-chart/word-chart';
 import { BEGINNER_TOOLS, BeginnerEditor } from './beginner-editor.component';
 import { EditorStore } from './editor.store';
 import { translate, translateOptions } from '@app/core/i18n/language';
+import { darkestColor } from '@app/domain/grid/auto-outline';
 import { TranslatePipe } from '@app/core/i18n/translate.pipe';
 
 const DRAW_TOOLS: SegmentedToggleOption<EditorTool>[] = [
@@ -727,6 +728,34 @@ export class EditorComponent {
   }
 
   /** Picking a drawing tool always leaves stitching mode, so the click does what the tool says. */
+  /** Outline thread chosen in the Tidy panel; null means the darkest colour. */
+  protected readonly outlineColor = signal<number | null>(null);
+  protected readonly outlineAll = signal(false);
+  protected readonly outlineFabric = signal(true);
+  protected readonly outlineThread = computed(() => {
+    const chosen = this.outlineColor();
+    const palette = this.store.palette();
+    return chosen !== null && chosen < palette.length ? chosen : darkestColor(palette);
+  });
+
+  /** Backstitch along the edges between shapes, in one thread, as one undo step. */
+  addOutline(): void {
+    const paletteIndex = this.outlineThread();
+    if (paletteIndex < 0) return;
+    const added = this.store.addOutline({
+      paletteIndex,
+      strength: this.outlineAll() ? 'all' : 'strong',
+      againstFabric: this.outlineFabric(),
+    });
+    this.tidyMessage.set(
+      added === 0
+        ? translate('No edges to outline with these settings.')
+        : translate(added === 1 ? 'Added {n} outline line.' : 'Added {n} outline lines.', {
+            n: added,
+          }),
+    );
+  }
+
   tidyStrays(): void {
     const changed = this.store.removeStrayStitches();
     this.tidyMessage.set(

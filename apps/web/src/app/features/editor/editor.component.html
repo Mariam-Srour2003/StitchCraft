@@ -512,6 +512,52 @@
                 <sc-button variant="secondary" type="submit">{{ 'Merge' | t }}</sc-button>
               </form>
             }
+            @if (!staggered() && store.palette().length > 0) {
+              <form
+                class="editor-page__outline"
+                style="display: grid; gap: 0.5rem; justify-items: start"
+                (submit)="$event.preventDefault(); addOutline()"
+                data-testid="outline-form"
+              >
+                <h3>{{ 'Outline with backstitch' | t }}</h3>
+                <p class="editor-page__muted">
+                  {{
+                    'Adds backstitch along the edges between shapes, the way designers outline a motif. Lone stitches are left alone.'
+                      | t
+                  }}
+                </p>
+                <label class="editor-page__tidy-field">
+                  {{ 'Thread' | t }}
+                  <select
+                    [value]="outlineThread()"
+                    (change)="outlineColor.set(+$any($event.target).value)"
+                  >
+                    @for (entry of store.palette(); track entry.index; let i = $index) {
+                      <option [value]="i" [selected]="i === outlineThread()">
+                        {{ entry.symbol }} {{ colorLabel(entry.color) }}
+                      </option>
+                    }
+                  </select>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="outlineAll()"
+                    (change)="outlineAll.set($any($event.target).checked)"
+                  />
+                  {{ 'Outline every colour change, not only strong ones' | t }}
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="outlineFabric()"
+                    (change)="outlineFabric.set($any($event.target).checked)"
+                  />
+                  {{ 'Outline where stitches meet bare fabric' | t }}
+                </label>
+                <sc-button variant="secondary" type="submit">{{ 'Add outline' | t }}</sc-button>
+              </form>
+            }
             @if (tidyMessage(); as message) {
               <p class="editor-page__muted" role="status">{{ message }}</p>
             }

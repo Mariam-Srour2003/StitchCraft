@@ -54,6 +54,7 @@ import {
   sameLine,
   usedLineColors,
 } from '@app/domain/grid/backstitch';
+import { outlineBackstitches, type OutlineOptions } from '@app/domain/grid/auto-outline';
 import type { CellPosition } from '@app/domain/grid/cell';
 import {
   applyChanges,
@@ -667,6 +668,18 @@ export class EditorStore {
       before,
       before.filter((_, i) => i !== index),
     );
+  }
+
+  /**
+   * Outlines shapes with backstitch (see `outlineBackstitches`), as one undo
+   * step. Returns how many lines were added.
+   */
+  addOutline(options: OutlineOptions): number {
+    const before = this.backstitchesSignal();
+    const after = outlineBackstitches(this.gridSignal(), this.paletteSignal(), before, options);
+    if (after.length === before.length) return 0;
+    this.commitLines(before, after);
+    return after.length - before.length;
   }
 
   private commitLines(before: Backstitch[], after: Backstitch[]): void {
