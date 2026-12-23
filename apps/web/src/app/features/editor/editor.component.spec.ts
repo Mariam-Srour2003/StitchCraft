@@ -1054,6 +1054,30 @@ describe('EditorComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Merged 1 rarely used color');
   });
 
+  it('Tidy: outlines a shape with backstitch in the darkest thread, as one undo step', () => {
+    const store = fixture.componentInstance['store'];
+    store.addColorToPalette({ hex: '#000000', rgb: { r: 0, g: 0, b: 0 } });
+    store.setSelectedPaletteIndex(0);
+    for (let x = 1; x < 3; x++) for (let y = 1; y < 3; y++) store.paintCell(x, y);
+    store.endStroke();
+    fixture.detectChanges();
+    const form = fixture.nativeElement.querySelector('[data-testid="outline-form"]');
+    expect(form.querySelector('select').value).toBe('1'); // black, the darkest
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    // A red 2 x 2 square on bare fabric: four sides, one line each, in black.
+    expect(store.backstitches()).toHaveLength(4);
+    expect(store.backstitches().every((l) => l.paletteIndex === 1)).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Added 4 outline lines.');
+
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(store.backstitches()).toHaveLength(4);
+    expect(fixture.nativeElement.textContent).toContain('No edges to outline');
+    store.undo();
+    expect(store.backstitches()).toHaveLength(0);
+  });
+
   it('after a conversion, explains what was cleaned up and what can be edited', async () => {
     patternsApi.get.mockReturnValue(
       of({
