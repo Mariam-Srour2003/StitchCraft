@@ -6,6 +6,8 @@ import {
   ImageAnalysis,
   Pattern,
   Project,
+  SavedSettings,
+  SyncedSettings,
   User,
 } from '@hobbygrid/types';
 
@@ -38,6 +40,14 @@ export async function mockApi(page: Page): Promise<void> {
   const projects = new Map<string, Project>();
   const patterns = new Map<string, Pattern>();
 
+  // Anything not mocked below gets a 404 instead of reaching a locally running
+  // API, whose 401 to the fake token would sign the test out. Registered first:
+  // Playwright tries the most recently added route first.
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => route.fulfill({ status: 404, json: { message: 'Not mocked' } }),
+  );
+
   await page.route('**/api/auth/login', (route) =>
     route.fulfill({
       json: {
@@ -49,6 +59,16 @@ export async function mockApi(page: Page): Promise<void> {
   );
 
   await page.route('**/api/users/me', (route) => route.fulfill({ json: TEST_USER }));
+
+  // Settings that follow the account: null until the first save.
+  let savedSettings: SavedSettings | null = null;
+  await page.route('**/api/users/me/settings', (route) => {
+    if (route.request().method() === 'PUT') {
+      const settings = route.request().postDataJSON() as SyncedSettings;
+      savedSettings = { settings, updatedAt: new Date().toISOString() };
+    }
+    return route.fulfill({ json: savedSettings });
+  });
 
   await page.route('**/api/projects', async (route) => {
     if (route.request().method() === 'POST') {
