@@ -121,6 +121,18 @@
         }
         @if (newPatternSizing() === 'drill-size') {
           <label>
+            {{ 'Drill shape' | t }}
+            <select
+              [value]="newPatternForm.controls.drillShape.value"
+              (change)="setDrillShape($any($event.target).value)"
+              data-testid="drill-shape"
+            >
+              @for (shape of drillShapes; track shape) {
+                <option [value]="shape">{{ drillShapeLabels[shape] | t }}</option>
+              }
+            </select>
+          </label>
+          <label>
             {{ 'Drill size (mm)' | t }}
             <input type="number" step="0.1" min="0.1" formControlName="drillSizeMm" />
           </label>

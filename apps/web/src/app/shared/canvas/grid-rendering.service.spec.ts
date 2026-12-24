@@ -63,6 +63,8 @@ function createMockCtx() {
     fill: jest.fn(() => fillPathCalls.push({ fillStyle: ctx.fillStyle })),
     setLineDash: jest.fn(),
     arc: jest.fn(),
+    ellipse: jest.fn(),
+    rect: jest.fn(),
     strokeRect: jest.fn(),
     roundRect: jest.fn(),
     arcTo: jest.fn(),
@@ -170,13 +172,26 @@ describe('GridRenderingService', () => {
     expect(cellStroke).toBeDefined();
   });
 
-  it('renderAll fills a rhombus path with the palette hex in diamond mode, on a neutral backing', () => {
-    const { ctx, fillRectCalls, fillPathCalls } = createMockCtx();
-    service.renderAll(ctx, baseParams({ mode: 'diamond', grid: [Int16Array.from([0])], width: 1 }));
-
-    const backing = fillRectCalls.find((c) => c.x === 0 && c.y === 0);
+  it('renderAll draws square drills by default and round ones when asked, on a neutral backing', () => {
+    const square = createMockCtx();
+    service.renderAll(
+      square.ctx,
+      baseParams({ mode: 'diamond', grid: [Int16Array.from([0])], width: 1 }),
+    );
+    const backing = square.fillRectCalls.find((c) => c.x === 0 && c.y === 0);
     expect(backing?.fillStyle).toBe(theme.paintedCellFill);
-    expect(fillPathCalls).toContainEqual({ fillStyle: '#FF0000' });
+    expect(square.fillPathCalls).toContainEqual({ fillStyle: '#FF0000' });
+    expect(square.ctx.rect).toHaveBeenCalled();
+    expect(square.ctx.ellipse).not.toHaveBeenCalled();
+
+    const round = createMockCtx();
+    service.renderAll(
+      round.ctx,
+      baseParams({ mode: 'diamond', grid: [Int16Array.from([0])], width: 1, drillShape: 'round' }),
+    );
+    expect(round.fillPathCalls).toContainEqual({ fillStyle: '#FF0000' });
+    expect(round.ctx.ellipse).toHaveBeenCalled();
+    expect(round.ctx.rect).not.toHaveBeenCalled();
   });
 
   it('renderAll draws the palette symbol glyph in symbol mode', () => {

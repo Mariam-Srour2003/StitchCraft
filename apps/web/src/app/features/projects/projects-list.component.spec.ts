@@ -102,10 +102,24 @@ describe('ProjectsListComponent', () => {
       type: 'diamond',
       width: 50,
       height: 60,
-      meta: { drillSizeMm: 2.5 },
+      meta: { drillSizeMm: 2.5, drillShape: 'square' },
     });
     expect(router.navigate).toHaveBeenCalledWith(['/editor', 'pattern-1']);
     expect(fixture.componentInstance.newPatternProjectId()).toBeNull();
+  });
+
+  it('round drills take the usual 2.8 mm size, and the shape is saved', async () => {
+    patternsApi.create.mockReturnValueOnce(of(pattern));
+    fixture.componentInstance.openNewPattern('proj-1');
+    fixture.componentInstance.newPatternForm.patchValue({ name: 'Cat', type: 'diamond' });
+    fixture.componentInstance.setDrillShape('round');
+    expect(fixture.componentInstance.newPatternForm.controls.drillSizeMm.value).toBe(2.8);
+
+    await fixture.componentInstance.createPattern();
+
+    expect(patternsApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({ meta: { drillSizeMm: 2.8, drillShape: 'round' } }),
+    );
   });
 
   it('creates a fuse-bead pattern with its bead line and pegboard', async () => {

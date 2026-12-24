@@ -16,10 +16,11 @@ import {
   Backstitch,
   CellLattice,
   ConfettiMap,
-  isOffsetLattice,
+  DrillShape,
   PaletteEntry,
   PartialStitch,
   SQUARE_LATTICE,
+  isOffsetLattice,
 } from '@hobbygrid/types';
 
 import type { EditorTool } from '@app/domain/editor/tools';
@@ -97,6 +98,8 @@ export class GridCanvas {
   readonly mirror = input(false);
   /** Tile mode: grout colour and gap (mosaics); defaults when null. */
   readonly tileStyle = input<{ groutColor: string; groutFraction: number } | null>(null);
+  /** Diamond view: square or round drills (square when absent). */
+  readonly drillShape = input<DrillShape | undefined>(undefined);
   /** False for read-only viewers: no pointer input, default cursor. */
   readonly interactive = input(true);
   /** Backstitch lines, drawn on an overlay above the cells. */
@@ -191,6 +194,7 @@ export class GridCanvas {
       const lattice = this.lattice();
       const size = this.canvasSize();
       const tile = this.tileStyle();
+      const drillShape = this.drillShape();
 
       const canvasEl = this.canvasRef().nativeElement;
       const ctx = canvasEl.getContext('2d');
@@ -222,6 +226,7 @@ export class GridCanvas {
         lattice.cellAspect,
         tile?.groutColor,
         tile?.groutFraction,
+        drillShape,
       ].join(':');
       const params: GridRenderParams = {
         grid,
@@ -239,6 +244,7 @@ export class GridCanvas {
         cellAspect,
         lattice,
         tile,
+        drillShape,
       };
 
       const needsFull =

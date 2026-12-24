@@ -3,8 +3,13 @@ import { Injectable } from '@angular/core';
 import {
   Backstitch,
   CellLattice,
-  computeRegions,
   ConfettiMap,
+  DrillShape,
+  PART_SEGMENT,
+  PaletteEntry,
+  PartialStitch,
+  RegionMap,
+  computeRegions,
   isOffsetLattice,
   isRegionEdge,
   latticeCellBox,
@@ -14,10 +19,6 @@ import {
   latticeGuideLines,
   latticeHasCell,
   latticeOutlinePolygon,
-  PaletteEntry,
-  PART_SEGMENT,
-  PartialStitch,
-  RegionMap,
 } from '@hobbygrid/types';
 
 import {
@@ -66,6 +67,8 @@ export interface GridRenderParams {
   lattice?: CellLattice;
   /** Tile mode: grout colour and the grout's share of a cell's side. */
   tile?: { groutColor: string; groutFraction: number } | null;
+  /** Diamond mode: square drills (the default) or round ones. */
+  drillShape?: DrillShape;
 }
 
 /** Tile mode without settings: 20 mm tiles with 2 mm mid-grey grout. */
@@ -479,23 +482,29 @@ export class GridRenderingService {
     }
 
     if (mode === 'diamond') {
-      // A faceted resin "drill" is a small gem rather than a flat square -
-      // approximate that with a rotated square (rhombus) on a neutral
-      // backing, distinct from block mode's flush-filled cell.
+      // A resin drill from above on the sticky canvas: square drills sit
+      // almost edge to edge, round ones leave canvas showing between them.
+      // A light facet across the top-left reads as the gem's cut face.
       ctx.fillStyle = theme.paintedCellFill;
       ctx.fillRect(left, top, cw, ch);
-      const cx = left + cw / 2;
-      const cy = top + ch / 2;
-      const rx = cw * 0.42;
-      const ry = ch * 0.42;
       ctx.fillStyle = hex;
       ctx.beginPath();
-      ctx.moveTo(cx, cy - ry);
-      ctx.lineTo(cx + rx, cy);
-      ctx.lineTo(cx, cy + ry);
-      ctx.lineTo(cx - rx, cy);
-      ctx.closePath();
+      if (params.drillShape === 'round') {
+        ctx.ellipse(left + cw / 2, top + ch / 2, cw * 0.44, ch * 0.44, 0, 0, Math.PI * 2);
+      } else {
+        const inset = Math.max(0.5, cw * 0.04);
+        ctx.rect(left + inset, top + inset, cw - 2 * inset, ch - 2 * inset);
+      }
       ctx.fill();
+      if (cellSize >= 8) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.beginPath();
+        ctx.moveTo(left + cw * 0.22, top + ch * 0.22);
+        ctx.lineTo(left + cw * 0.5, top + ch * 0.22);
+        ctx.lineTo(left + cw * 0.22, top + ch * 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
       return;
     }
 
